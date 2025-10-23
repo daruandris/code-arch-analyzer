@@ -51,9 +51,8 @@ exclude = [
 # A teljes lista: https://docs.astral.sh/ruff/rules/
 select = ["E", "W", "F", "I", "B", "C4", "UP"]
 
-# Szabályok, amiket *nem* akarsz használni.
-# Ezeket testre kell szabnod. Példák:
-ignore = ["T201"]
+# Enegdélyezni a printet, nem kell new-line a fájl végén
+ignore = ["T201","W292"]
 
 # Allow unused variables when underscore-prefixed.
 #dummy-variable-rgx = "^(_+|(_+[a-zA-Z0-9_]*[a-zA-Z0-9]+?))$"
