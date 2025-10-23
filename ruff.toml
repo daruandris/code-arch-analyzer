@@ -52,7 +52,7 @@ exclude = [
 select = ["E", "W", "F", "I", "B", "C4", "UP"]
 
 # Enegdélyezni a printet, nem kell new-line a fájl végén
-ignore = ["T201","W292"]
+ignore = ["T201","W292","W191"]
 
 # Allow unused variables when underscore-prefixed.
 #dummy-variable-rgx = "^(_+|(_+[a-zA-Z0-9_]*[a-zA-Z0-9]+?))$"
