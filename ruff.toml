@@ -1,0 +1,88 @@
+# Dokumentáció: https://docs.astral.sh/ruff/configuration/
+
+# Alapbeállítások
+# =================
+
+# Maximális sorhossz.
+line-length = 100
+
+# Melyik Python verziót célozzuk? Ez segít a ruff-nak, hogy
+# csak az adott verzióra érvényes szabályokat alkalmazza.
+# Pl. 'py310' = Python 3.10
+#target-version = "py310"
+
+# Mappák/fájlok, amiket a ruff-nak teljesen figyelmen kívül kell hagynia.
+# Mindig tedd bele a virtuális környezet mappáját!
+exclude = [
+    ".bzr",
+    ".direnv",
+    ".eggs",
+    ".git",
+    ".hg",
+    ".mypy_cache",
+    ".nox",
+    ".pants.d",
+    ".ruff_cache",
+    ".svn",
+    ".tox",
+    ".venv",
+    "venv",
+    "__pypackages__",
+    "_build",
+    "buck-out",
+    "build",
+    "dist",
+    "node_modules",
+]
+
+
+# Lint (Ellenőrzés) beállítások
+# =============================
+[lint]
+
+# A szabályok, amiket a `ruff check` futtatni fog.
+# Ez egy jó "kezdőcsomag":
+# E, W: PEP 8 stílus (Error, Warning)
+# F: Pyflakes (logikai hibák, pl. nem használt változó)
+# I: isort (importok rendezése)
+# B: Bugbear (gyakori hibák, potenciális bugok)
+# C4: comprehensions (felesleges list/dict/set comprehension-ök)
+# UP: pyupgrade (modern Python szintaxis javaslatok)
+# A teljes lista: https://docs.astral.sh/ruff/rules/
+select = ["E", "W", "F", "I", "B", "C4", "UP"]
+
+# Szabályok, amiket *nem* akarsz használni.
+# Ezeket testre kell szabnod. Példák:
+ignore = [
+    # Engedélyezzük a 'print' használatát (alapból tiltja)
+    "T201",
+]
+
+# Ha bizonyos szabályokat csak adott fájlokban akarsz felülbírálni:
+#[lint.per-file-ignores]
+# A teszt fájlokban (tests/) engedélyezzük az 'assert' használatát
+#"tests/*" = ["S101"]
+
+
+# Specifikus szabályok beállításai
+# ------------------------------
+
+# 'isort' (Import rendezés) beállításai
+[lint.isort]
+# Tedd egy sorba azokat az importokat, amik ugyanabból a modulból jönnek
+force-single-line = true
+
+# Formázó (Formatter) beállítások
+# ===============================
+# Ezeket a `ruff format` parancs használja.
+[format]
+
+# Használjon-e idézőjelet (') vagy dupla idézőjelet (").
+# A 'double' (alapértelmezett) konzisztens a Black-kel.
+quote-style = "double"
+
+# Tördelje-e a sorokat a vesszők után.
+trailing-comma = "all"
+
+# Használjon-e dupla idézőjelet a docstring-eknél (Python szabvány).
+docstring-code-format = true
