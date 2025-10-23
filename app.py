@@ -1,0 +1,31 @@
+from flask import Flask, render_template, request, jsonify
+import analyzer.analyzer
+import os
+import webbrowser
+import threading
+
+app = Flask(__name__)
+
+@app.route("/")
+def index():
+    return render_template("index.html")
+
+@app.route("/analyze", methods=["POST"])
+def api_endpoint():
+    data = request.get_json()
+    folder_path = data.get('path')
+
+    if not os.path.isdir(folder_path):
+        return jsonify({"error": "Incorrect path"}), 400
+    
+    #analízálás
+
+    return jsonify({"a": "c", "b": "d"})
+
+def open_browser():
+    webbrowser.open_new("http://127.0.0.1:5000")
+
+if __name__ == "__main__":
+    threading.Timer(1.0, open_browser).start()
+    app.run(port=5000)
+    

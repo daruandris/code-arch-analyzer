@@ -1,0 +1,40 @@
+body {
+      background-color: #f8f9fa;
+      font-family: "Segoe UI", Roboto, sans-serif;
+    }
+
+    .container {
+      background: white;
+      border-radius: 16px;
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.1);
+    }
+
+    h1 {
+      font-weight: 600;
+      margin-bottom: 30px;
+      color: #0d6efd;
+    }
+
+    #output {
+      background: #f4f6f9;
+      border-radius: 10px;
+      padding: 20px;
+      font-family: monospace;
+      color: #333;
+    }
+
+    #graph_container {
+      margin-top: 20px;
+      min-height: 250px;
+      border: 1px dashed #ccc;
+      border-radius: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #888;
+    }
+
+    button {
+      padding: 10px 25px;
+      font-weight: 500;
+    }
