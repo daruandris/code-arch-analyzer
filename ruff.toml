@@ -4,7 +4,7 @@
 # =================
 
 # Maximális sorhossz.
-line-length = 100
+line-length = 88
 
 # Melyik Python verziót célozzuk? Ez segít a ruff-nak, hogy
 # csak az adott verzióra érvényes szabályokat alkalmazza.
@@ -53,10 +53,10 @@ select = ["E", "W", "F", "I", "B", "C4", "UP"]
 
 # Szabályok, amiket *nem* akarsz használni.
 # Ezeket testre kell szabnod. Példák:
-ignore = [
-    # Engedélyezzük a 'print' használatát (alapból tiltja)
-    "T201",
-]
+ignore = ["T201"]
+
+# Allow unused variables when underscore-prefixed.
+#dummy-variable-rgx = "^(_+|(_+[a-zA-Z0-9_]*[a-zA-Z0-9]+?))$"
 
 # Ha bizonyos szabályokat csak adott fájlokban akarsz felülbírálni:
 #[lint.per-file-ignores]
@@ -77,12 +77,13 @@ force-single-line = true
 # Ezeket a `ruff format` parancs használja.
 [format]
 
-# Használjon-e idézőjelet (') vagy dupla idézőjelet (").
-# A 'double' (alapértelmezett) konzisztens a Black-kel.
+# Használjon dupla idézőjelet (").
 quote-style = "double"
 
-# Tördelje-e a sorokat a vesszők után.
-trailing-comma = "all"
+# Like Black, indent with spaces, rather than tabs.
+indent-style = "tab"
+# Like Black, respect magic trailing commas.
+skip-magic-trailing-comma = false
 
-# Használjon-e dupla idézőjelet a docstring-eknél (Python szabvány).
-docstring-code-format = true
+# Like Black, automatically detect the appropriate line ending.
+line-ending = "auto"
