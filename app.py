@@ -1,5 +1,5 @@
 from flask import Flask, render_template, request, jsonify
-import analyzer.analyzer
+from analyzer.code_parser import CodeParser
 import os
 import webbrowser
 import threading
@@ -18,9 +18,10 @@ def api_endpoint():
     if not os.path.isdir(folder_path):
         return jsonify({"error": "Incorrect path"}), 400
     
-    #analízálás
+    code_parser = CodeParser(folder_path)
+    raw_data = code_parser.analyze()
 
-    return jsonify({"a": "c", "b": "d"})
+    return jsonify(raw_data)
 
 def open_browser():
     webbrowser.open_new("http://127.0.0.1:5000")
