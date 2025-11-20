@@ -26,7 +26,10 @@ document.querySelector("#upload_form").addEventListener("submit", async (e) => {
                         const t = ele.data("type");
                         if (t === "class" || t === "class_declaration") return "#4CC9F0";
                         if (t === "external_class") return "#FFA500";
-                        if (t === "method_definition" || t === "function_declaration" || t === "function_expression") return "#43AA8B";
+                        if (t === "method_definition" || 
+                            t === "function_declaration" || 
+                            t === "function_expression" || 
+                            t === "arrow_function") return "#43AA8B";
                         return "#999";
                     },
                     "label": "data(label)",
@@ -34,7 +37,9 @@ document.querySelector("#upload_form").addEventListener("submit", async (e) => {
                     "font-size": 12,
                     "text-valign": "center",
                     "text-outline-color": "#333",
-                    "text-outline-width": 2
+                    "text-outline-width": 2,
+                    "text-wrap": "wrap",
+                    "text-max-width": "120px"
                 }
             },
             {
@@ -46,11 +51,85 @@ document.querySelector("#upload_form").addEventListener("submit", async (e) => {
                     "target-arrow-shape": "triangle",
                     "curve-style": "bezier"
                 }
+            },
+            {
+                selector: ":selected",
+                style : {
+                    "border-width" : 3,
+                    "border-color" : "#FFD700",
+                    "line-color": "#333",
+                    "target-arrow-color": "#333"
+                }
             }
         ]
     });
 
     cy.on("dblclick", () => cy.fit());
+
+    let activeTippy = null;
+
+    const makeTippy = (ele, textContent) => {
+        if (typeof ele.popperRef !== 'function') {
+            console.error("Cytoscape Popper kiegészítő nincs betöltve!");
+            return null;
+        }
+        const ref = ele.popperRef();
+        const dummyDomEle = document.createElement('div');
+        const tip = tippy(dummyDomEle, {
+            getReferenceClientRect: ref.getBoundingClientRect,
+            trigger: 'manual',
+            content: () => {
+                const div = document.createElement('div');
+                div.innerHTML = textContent;
+                div.style.textAlign = 'left';
+                div.style.background = '#333';
+                div.style.color = 'white';
+                div.style.padding = '5px';
+                div.style.borderRadius = '4px';
+                return div;
+            },
+            arrow: true,
+            placement: 'bottom',
+            hideOnClick: false,
+            interactive: true,
+            appendTo: document.body
+        });
+
+        return tip;
+    };
+
+    cy.on('tap', (evt) => {
+        if (activeTippy) {
+            activeTippy.destroy();
+            activeTippy = null;
+        }
+
+        const ele = evt.target;
+        if (ele === cy) return;
+
+        const data = ele.data();
+        let contentHtml = "";
+
+        if (ele.isNode()) {
+            contentHtml = `
+                <div style="font-family: monospace; font-size: 12px;">
+                    <strong style="color: #4CC9F0;">NODE</strong><br>
+                    <b>Name:</b> ${data.label}<br>
+                    <b>Type:</b> ${data.type}<br>
+                </div>
+            `;
+        } else if (ele.isEdge()) {
+            contentHtml = `
+                <div style="font-family: monospace; font-size: 12px;">
+                    <strong style="color: #FFA500;">EDGE</strong><br>
+                    <b>Type:</b> ${data.label || 'Rel'}<br>
+                </div>
+            `;
+        }
+
+        activeTippy = makeTippy(ele, contentHtml);
+        activeTippy.show();
+    });
 
     const renderGraph = () => {
         const showFunctions = toggleBtn.checked;
@@ -77,7 +156,14 @@ document.querySelector("#upload_form").addEventListener("submit", async (e) => {
             elementsToAdd = [...validNodes, ...validEdges];
         }
         cy.add(elementsToAdd);
-        cy.layout({ name: "cose", animate: true }).run();
+        cy.layout(
+            { 
+                name: "cose", 
+                animate: true,
+                nodeOverlap: 20,
+                componentSpacing: 100,
+                gravity: 0.25,
+            }).run();
     };
     renderGraph();
     toggleBtn.addEventListener('change', () => {
