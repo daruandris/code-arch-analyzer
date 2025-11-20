@@ -25,7 +25,7 @@ document.querySelector("#upload_form").addEventListener("submit", async (e) => {
                     "background-color": ele => {
                         const t = ele.data("type");
                         if (t === "class" || t === "class_declaration") return "#4CC9F0";
-                        if (t === "external_class") return "#FFA500";
+                        if (t === "module") return "#FFA500";
                         if (t === "method_definition" || 
                             t === "function_declaration" || 
                             t === "function_expression" || 
@@ -38,8 +38,6 @@ document.querySelector("#upload_form").addEventListener("submit", async (e) => {
                     "text-valign": "center",
                     "text-outline-color": "#333",
                     "text-outline-width": 2,
-                    "text-wrap": "wrap",
-                    "text-max-width": "120px"
                 }
             },
             {
@@ -158,11 +156,13 @@ document.querySelector("#upload_form").addEventListener("submit", async (e) => {
         cy.add(elementsToAdd);
         cy.layout(
             { 
-                name: "cose", 
-                animate: true,
-                nodeOverlap: 20,
-                componentSpacing: 100,
-                gravity: 0.25,
+                name: 'cose',
+                idealEdgeLength: 30,
+                nodeRepulsion: 150000,
+                edgeElasticity: 90,
+                nestingFactor: 5,
+                gravity: 80,
+                numIter: 1000,
             }).run();
     };
     renderGraph();

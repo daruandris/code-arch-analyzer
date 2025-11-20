@@ -20,7 +20,12 @@ class JSParser:
         import_source = None
         imported_names = []
 
-        if node_type in ('function_declaration', 'class_declaration', 'method_definition'):
+        if node_type == "program":
+            name = self.module_name
+            unique_id = self.module_name
+            graph_node_type = "module"
+        
+        elif node_type in ('function_declaration', 'class_declaration', 'method_definition'):
             name_node = node.child_by_field_name('name')
             if name_node:
                 name = name_node.text.decode("utf8")
@@ -181,6 +186,10 @@ class JSParser:
                 self.edges.append((parent_id, item['id'], "CONTAINS"))
 
             self.nodes.append(item)
+        print("-------------------------------------------")
+        print(extra_nodes)
+        print("-------------------------------------------")
+
         self.nodes.extend(extra_nodes)
 
     def analyze_file(self, file_path: str, module_name: str):
