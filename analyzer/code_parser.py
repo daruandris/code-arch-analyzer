@@ -1,12 +1,32 @@
 import os
 from analyzer.js_parser import JSParser
+from analyzer.ts_parser import TSParser
+from analyzer.cpp_parser import CPPParser
+from analyzer.cs_parser import CSParser
+from analyzer.java_parser import JAVAParser
+from analyzer.py_parser import PYParser
+from analyzer.php_parser import PHPParser
 
 class CodeParser:
     def __init__(self, path):
+        EXCLUDE_DIRS = {".git", "node_modules", "dist", "build", "vendor", "__pycache__", ".idea", ".vscode"}
         if not os.path.isdir(path):
             raise ValueError(f"A megadott útvonal nem létezik vagy nem mappa: {path}")
         self.path = os.path.abspath(path)
-        self.js_parser = JSParser()
+        self.parsers = {
+            '.js': JSParser(),
+            '.jsx': JSParser(),
+            '.ts': TSParser(),
+            '.tsx': TSParser(),
+            '.cpp': CPPParser(),
+            '.hpp': CPPParser(),
+            '.c': CPPParser(),
+            '.h': CPPParser(),
+            '.cs': CSParser(),
+            '.java': JAVAParser(),
+            '.py': PYParser(),
+            '.php': PHPParser()
+        }
         self.nodes = []
         self.edges = []
         self.export_registry = {}
@@ -33,16 +53,21 @@ class CodeParser:
 
     # --- 1. fázis: Szkennelés ---
     def _scan_project(self):
-        for dir_path, _, file_names in os.walk(self.path):
-            js_files = [f for f in file_names if f.endswith('.js')]
-            for filename in js_files:
+        for dir_path, dirs, file_names in os.walk(self.path):
+            dirs[:] = [d for d in dirs if d not in self.EXCLUDE_DIRS]
+            for filename in file_names:
                 self._process_file(dir_path, filename)
 
     def _process_file(self, dir_path, filename):
+        _, ext = os.path.splitext(filename)
+        parser = self.parsers.get(ext.lower())
+        if not parser:
+            return
+        
         full_path = os.path.join(dir_path, filename)
         rel_path = os.path.relpath(full_path, self.path).replace("\\", "/")
         
-        result = self.js_parser.analyze_file(full_path, rel_path)
+        result = parser.analyze_file(full_path, rel_path)
         if not result:
             return
 
