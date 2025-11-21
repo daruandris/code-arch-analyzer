@@ -1,225 +1,213 @@
 import tree_sitter_javascript as tsjavascript
+from analyzer.abstract_parser import AbstractParser
 from tree_sitter import Language, Parser, Node
 import ntpath
 
-class JSParser:
+class JSParser(AbstractParser):
     def __init__(self):
-        self.JS_LANGUAGE = Language(tsjavascript.language())
-        self.parser = Parser(self.JS_LANGUAGE)
-        self.module_name = ""
-        self._collected_items = [] 
-        self.nodes = []
-        self.edges = []
-
-    def _identify_node(self, node: Node):
-        node_type = node.type
-        name = "[Anonymous]"
-        unique_id = f"{self.module_name}@{node.id}"
-        graph_node_type = node_type
-        is_exported = False
-        import_source = None
-        imported_names = []
-
-        if node_type == "program":
-            name = self.module_name
-            unique_id = self.module_name
-            graph_node_type = "module"
-        
-        elif node_type in ('function_declaration', 'class_declaration', 'method_definition'):
-            name_node = node.child_by_field_name('name')
-            if name_node:
-                name = name_node.text.decode("utf8")
-            
-            if node.parent and node.parent.type == 'export_statement':
-                is_exported = True
-
-        elif node_type == 'import_statement':            
-            source_node = node.child_by_field_name('source')
-            if not source_node: return None
-            
-            source_text = source_node.text.decode("utf8")[1:-1]
-            import_source = source_text
-            
-            clause_text = ""
-            for child in node.children:
-                if child.type == 'import_clause':
-                    for subchild in child.children:
-                        if subchild.type == "named_imports":
-                            for specifier in subchild.children:
-                                if specifier.type == 'import_specifier':
-                                    imp_name_node = specifier.child_by_field_name('name')
-                                    if imp_name_node:
-                                        imp_name = imp_name_node.text.decode("utf8")
-                                        imported_names.append(imp_name)
-                                        clause_text += imp_name + ","
-                        elif subchild.type == "identifier":
-                            imp_name = subchild.text.decode("utf8")
-                            imported_names.append(imp_name)
-                            clause_text += imp_name + ","
-
-            name = f"{source_text}>{clause_text[:-1]}" if clause_text else f"{source_text}>"
-            graph_node_type = "import"
-        
-        elif node_type == 'variable_declarator':
-            value_node = node.child_by_field_name('value')
-            if value_node and value_node.type in ('arrow_function', 'function_expression', 'class'):
-                name_node = node.child_by_field_name('name')
-                if name_node:
-                    name = name_node.text.decode("utf8")
-                graph_node_type = value_node.type
-                
-                if (node.parent and node.parent.parent and 
-                    node.parent.parent.type == 'export_statement'):
-                    is_exported = True
-            else:
-                return None
-
-        elif node_type in ('lexical_declaration', 'variable_declaration'):
-             declarator = node.child(0)
-             if declarator and declarator.type == 'variable_declarator':
-                 value_node = declarator.child_by_field_name('value')
-                 if value_node and value_node.type not in ('arrow_function', 'function_expression', 'class'):
-                     name_node = declarator.child_by_field_name('name')
-                     if name_node:
-                         name = name_node.text.decode("utf8")
-                         graph_node_type = "variable"
-                         
-                         if node.parent and node.parent.type == 'export_statement':
-                            is_exported = True
-                     else:
-                         return None
-                 else:
-                     return None
-             else:
-                return None
-             
-        elif node_type == 'class_heritage':
-            if node.child_count > 1:
-                name = node.child(1).text.decode("utf8")
-                graph_node_type = 'class_heritage'
-            else:
-                return None
-        
-        elif node_type == 'export_statement':
-            return None
-
-        else:
-            return None
-
-        return {
-            "id": unique_id,
-            "name": name,
-            "type": graph_node_type,
-            "ts_node": node,
-            "is_exported": is_exported,
-            "import_source": import_source,
-            "imported_names": imported_names
+        self._language = Language(tsjavascript.language())
+        self._parser = Parser(self._language)
+        self._module_name = ""
+        self._collected_nodes = [] 
+        self._graph_nodes = []
+        self._graph_edges = []
+        self._handlers = {
+            'program' : self._module_details,
+            'function_declaration' : self._declaration_details,
+            'class_declaration' : self._declaration_details,
+            'method_definition' : self._declaration_details,
+            'import_statement': self._import_details,
+            'variable_declarator': self._variable_declarator_details,
+            'lexical_declaration': self._lexical_declaration_details,
+            'variable_declaration': self._lexical_declaration_details,
+            'class_heritage': self._heritage_details
         }
 
-    def _collect_nodes(self, cursor):
-        while True:
-            node = cursor.node
-            details = self._identify_node(node)
-            
-            if details:
-                self._collected_items.append(details)
+    #helper methods
+    def _get_node_name(self, node):
+        name_node = node.child_by_field_name('name')
+        return name_node.text.decode("utf8") if name_node else None
+    
+    def _is_exported(self, node):
+        return (node.parent and 
+        (node.parent.type == 'export_statement' or 
+        (node.parent.parent and node.parent.parent.type == 'export_statement')))
+    
+    def _get_import_name(self, node):
+        if node.type == "identifier":
+            return node.text.decode("utf8")
+        if node.type == "import_specifier":
+            return self._get_node_name(node)
+        
+    def _find_graph_parent(self, node):
+        current = node['ts_node'].parent
+        while current:
+            for candidate in self._collected_nodes:
+                if candidate['ts_node'].id == current.id:
+                    return candidate
+            current = current.parent
+        return None
+    
+    def _find_class_by_name(self, name):
+        for node in self._collected_nodes:
+            if node['name'] == name and node['type'] in ("class_declaration", "class"):
+                return node['id']
+        return None
+    
+    def _find_import_by_name(self, name):
+        for node in self._collected_nodes:
+            if node['type'] == 'import' and name in node['imported_names']:
+                return node['id']
+        return None
+    
+    def ensure_external_node(self, name, extra_nodes):
+            ext_id = f"external_{name}"
+            exists = any(n['id'] == ext_id for n in self._graph_nodes) or \
+                    any(n['id'] == ext_id for n in extra_nodes)
+            if not exists:
+                extra_nodes.append({
+                    "id": ext_id,
+                    "name": name,
+                    "type": "external_class",
+                    "is_exported": False
+                })
+            return ext_id
 
-            if node.type != 'import_statement' and cursor.goto_first_child():
-                continue
-            if cursor.goto_next_sibling():
-                continue
-            while True:
-                if not cursor.goto_parent():
-                    return
-                if cursor.goto_next_sibling():
-                    break
+    #node details methods
+    def _module_details(self, node):
+        id = self._module_name
+        return {"name" : id,
+                "type" : "module"}
+    
+    def _declaration_details(self, node):
+        return {"name": self._get_node_name(node), 
+               "type" : node.type, 
+               "is_exported" : self._is_exported(node)}
+    
+    def _import_details(self, node):
+        source_node = node.child_by_field_name('source')
+        if not source_node: return None
+        source_text = source_node.text.decode("utf8")[1:-1]
+        imported = [
+            name
+            for child in node.children if child.type == "import_clause"
+            for sub in child.children
+            for spec in 
+                (sub.children if sub.type == "named_imports"
+                else [sub] if sub.type == "identifier"
+                else [])
+            if (name := self._get_import_name(spec)) is not None
+        ]
+        clause_text = ",".join(imported)
+        name = f"{source_text}>{clause_text[:-1]}" if clause_text else f"{source_text}>"
+        return {"name" : name,
+                "type" : "import",
+                "import_source" : source_text,
+                "imported_names" : imported}
 
-    def _build_local_relationships(self):
-        def find_graph_parent(item):
-            current = item['ts_node'].parent
-            while current:
-                for candidate in self._collected_items:
-                    if candidate['ts_node'].id == current.id:
-                        return candidate
-                current = current.parent
+    def _variable_declarator_details(self, node):
+        value_node = node.child_by_field_name('value')
+        if not (value_node and value_node.type in ('arrow_function', 'function_expression', 'class')):
             return None
+        return {"name" : self._get_node_name(node), 
+                "type" : value_node.type, 
+                "is_exported" : self._is_exported(node)}
+    
+    def _lexical_declaration_details(self, node):
+        declarator = node.child(0)
+        if not (declarator and declarator.type == 'variable_declarator'):
+            return None
+        value_node = declarator.child_by_field_name('value')
+        if not (value_node and value_node.type not in ('arrow_function', 'function_expression', 'class')):
+            return None
+        name = self._get_node_name(declarator)
+        if not name:
+            return None
+        return {"name" : name,
+                "type" : "variable",
+                "is_exported" : self._is_exported(node)}
 
+    
+    def _heritage_details(self, node):
+        if node.child_count <= 1:
+            return None
+        return {"name" : node.child(1).text.decode("utf8"),
+                "type" :  "class_heritage"}
+
+    #main methods
+    def _identify_node(self, node: Node):
+        handler = self._handlers.get(node.type)
+        if not handler:
+            return None
+        result = handler(node)
+        if result:
+            result["id"] = f"{self._module_name}@{node.id}" if result["type"] != "module" else self._module_name
+            result["ts_node"] = node
+            result.setdefault("is_exported", False)
+            result.setdefault("import_source", None)
+            result.setdefault("imported_names", [])
+        return result
+
+    def _collect_nodes(self, cursor):
+        node = cursor.node
+        details = self._identify_node(node)
+        if details:
+            self._collected_nodes.append(details)
+        if node.type == 'import_statement':
+            return
+        if cursor.goto_first_child():
+            while cursor.goto_next_sibling():
+                self._collect_nodes(cursor)
+            cursor.goto_parent()
+
+    def _collect_edges(self):
         extra_nodes = []
-
-        for item in self._collected_items:
-            parent_item = find_graph_parent(item)
-            parent_id = parent_item['id'] if parent_item else None
-
-            if parent_id:
-                if item['type'] == "class_heritage":
-                    heritage_name = item['name']
-                    target_id = None
-                    
-                    for existing in self._collected_items:
-                         if (existing['name'] == heritage_name and 
-                            existing['type'] in ("class_declaration", "class")):
-                             target_id = existing['id']
-                             break
-                    
-                    if not target_id:
-                        for existing in self._collected_items:
-                            if existing['type'] == 'import':
-                                if heritage_name in existing['imported_names']:
-                                    target_id = existing['id']
-                                    break
-                    
-                    if not target_id:
-                        target_id = f"external_{heritage_name}"
-                        
-                        if not any(n['id'] == target_id for n in self.nodes) and \
-                           not any(n['id'] == target_id for n in extra_nodes):
-                            extra_nodes.append({
-                                "id": target_id,
-                                "name": heritage_name,
-                                "type": "external_class",
-                                "is_exported": False
-                            })
-
-                    self.edges.append((target_id, parent_id, "HERITAGE"))
-                    continue 
-
-                self.edges.append((parent_id, item['id'], "CONTAINS"))
-
-            self.nodes.append(item)
-        print("-------------------------------------------")
-        print(extra_nodes)
-        print("-------------------------------------------")
-
-        self.nodes.extend(extra_nodes)
+        for node in self._collected_nodes:
+            parent = self._find_graph_parent(node)
+            parent_id = parent['id'] if parent else None
+            #Ha nincs szülő
+            if not parent_id:
+                self._graph_nodes.append(node)
+                continue
+            #öröklődés kezekése
+            if node['type'] == "class_heritage":
+                heritage_name = node['name']
+                parent['extends'] = heritage_name
+                target_id = self._find_class_by_name(heritage_name)
+                # Ha nincs nézzük az importokat
+                if not target_id:
+                    target_id = self._find_import_by_name(heritage_name)
+                # Ha még mindig nincs új external node
+                if not target_id:
+                    target_id = self._ensure_external_node(heritage_name)
+                self._graph_edges.append((target_id, parent_id, "HERITAGE"))
+                continue
+            self._graph_edges.append((parent_id, node['id'], "CONTAINS"))
+            self._graph_nodes.append(node)
+        self._graph_nodes.extend(extra_nodes)
 
     def analyze_file(self, file_path: str, module_name: str):
-        if not self.JS_LANGUAGE:
-            return None
-            
-        self.nodes = []
-        self.edges = []
-        self._collected_items = []
-        self.module_name = module_name
-        self.file_path = file_path
-
+        if not self._language:
+            return None     
+        self._graph_nodes = []
+        self._graph_edges = []
+        self._collected_nodes = []
+        self._module_name = module_name
         try:
             with open(file_path, 'rb') as f:
                 source_bytes = f.read()
         except Exception as e:
             print(f"Hiba a fájl olvasásakor: {e}")
             return None
-            
-        tree = self.parser.parse(source_bytes)
+        tree = self._parser.parse(source_bytes)
         cursor = tree.walk()
-        
         self._collect_nodes(cursor)
-        self._build_local_relationships()
-
+        self._collect_edges()
         final_nodes = []
-        for n in self.nodes:
+        for n in self._graph_nodes:
             node_copy = n.copy()
             if 'ts_node' in node_copy:
                 del node_copy['ts_node']
             final_nodes.append(node_copy)
 
-        return {"nodes": final_nodes, "edges": self.edges}
+        return {"nodes": final_nodes, "edges": self._graph_edges}

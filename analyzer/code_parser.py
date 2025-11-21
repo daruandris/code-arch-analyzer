@@ -6,179 +6,208 @@ class CodeParser:
         if not os.path.isdir(path):
             raise ValueError(f"A megadott útvonal nem létezik vagy nem mappa: {path}")
         self.path = os.path.abspath(path)
-        self.javascriptParser = JSParser()
+        self.js_parser = JSParser()
+        self.nodes = []
+        self.edges = []
+        self.export_registry = {}
+        self.pending_imports = []
+        self.import_resolution_map = {}
+        self._external_modules = {}
+        self._external_items = {}
 
-    def _resolve_import_path(self, current_file_dir, import_source):
-        if not (import_source.startswith('./') or import_source.startswith('../')):
+    def analyze(self):
+        self._reset_state()
+        self._scan_project()
+        self._resolve_all_imports()
+        self._rewire_heritage_edges()
+        return self._format_output()
+
+    def _reset_state(self):
+        self.nodes = []
+        self.edges = []
+        self.export_registry = {}
+        self.pending_imports = []
+        self.import_resolution_map = {}
+        self._external_modules = {}
+        self._external_items = {}
+
+    # --- 1. fázis: Szkennelés ---
+    def _scan_project(self):
+        for dir_path, _, file_names in os.walk(self.path):
+            js_files = [f for f in file_names if f.endswith('.js')]
+            for filename in js_files:
+                self._process_file(dir_path, filename)
+
+    def _process_file(self, dir_path, filename):
+        full_path = os.path.join(dir_path, filename)
+        rel_path = os.path.relpath(full_path, self.path).replace("\\", "/")
+        
+        result = self.js_parser.analyze_file(full_path, rel_path)
+        if not result:
+            return
+
+        self.nodes.extend(result["nodes"])
+        self.edges.extend(result["edges"])
+        
+        # Exportok és Importok regisztrálása
+        if rel_path not in self.export_registry:
+            self.export_registry[rel_path] = {}
+
+        for node in result["nodes"]:
+            if node.get("is_exported"):
+                self.export_registry[rel_path][node["name"]] = node["id"]
+            
+            if node["type"] == "import":
+                self.pending_imports.append({
+                    "node_id": node["id"],
+                    "source_module_id": rel_path,
+                    "dir_path": dir_path,
+                    "source": node.get("import_source"),
+                    "names": node.get("imported_names", [])
+                })
+
+    # --- 2. fázis: Import Feloldás ---
+    def _resolve_all_imports(self):
+        for imp in self.pending_imports:
+            target_rel_path = self._resolve_file_path(imp["dir_path"], imp["source"])
+            
+            # Döntés: Belső vagy Külső import?
+            is_internal = target_rel_path and target_rel_path in self.export_registry
+            
+            if is_internal:
+                self._handle_internal_import(imp, target_rel_path)
+            else:
+                self._handle_external_import(imp)
+
+    def _handle_internal_import(self, imp, target_rel_path):
+        target_exports = self.export_registry[target_rel_path]
+        found_names = []
+        
+        for name in imp["names"]:
+            if name in target_exports:
+                target_id = target_exports[name]
+                self._add_import_edge(imp, target_id, name)
+                found_names.append(name)
+        if not found_names and not imp["names"]:
+             pass 
+
+    def _handle_external_import(self, imp):
+        lib_name = imp["source"]
+        mod_id = self._get_or_create_ext_module(lib_name)
+        
+        if imp["names"]:
+            for name in imp["names"]:
+                item_id = self._get_or_create_ext_item(lib_name, name, mod_id)
+                self._add_import_edge(imp, item_id, name)
+        else:
+            # Teljes könyvtár import
+            self._ensure_edge(imp["source_module_id"], mod_id, "IMPORT")
+
+    def _add_import_edge(self, imp, target_id, name):
+        self.edges.append((imp["source_module_id"], target_id, "IMPORT"))
+        
+        if imp["node_id"] not in self.import_resolution_map:
+            self.import_resolution_map[imp["node_id"]] = {}
+        self.import_resolution_map[imp["node_id"]][name] = target_id
+
+    # --- Segédfüggvények a külső elemekhez ---
+    def _get_or_create_ext_module(self, lib_name):
+        if lib_name in self._external_modules:
+            return self._external_modules[lib_name]
+        
+        mod_id = f"ext_mod_{lib_name}"
+        self.nodes.append({
+            "id": mod_id, "name": lib_name, "type": "module", "is_exported": False
+        })
+        self._external_modules[lib_name] = mod_id
+        return mod_id
+
+    def _get_or_create_ext_item(self, lib_name, item_name, parent_mod_id):
+        key = (lib_name, item_name)
+        if key in self._external_items:
+            return self._external_items[key]
+        
+        item_id = f"ext_item_{lib_name}_{item_name}"
+        self.nodes.append({
+            "id": item_id, "name": item_name, "type": "class", "is_exported": False
+        })
+        self.edges.append((parent_mod_id, item_id, "CONTAINS"))
+        self._external_items[key] = item_id
+        return item_id
+
+    # --- 3. fázis: Heritage Javítás ---
+    def _rewire_heritage_edges(self):
+        import_node_ids = {node["id"] for node in self.nodes if node["type"] == "import"}
+        rewired_edges = []
+        node_lookup = {n["id"]: n for n in self.nodes}
+
+        for source, target, label in self.edges:
+            if label == "HERITAGE" and source in import_node_ids:
+                # Megpróbáljuk javítani
+                new_source = self._find_real_heritage_source(source, target, node_lookup)
+                if new_source:
+                    rewired_edges.append((new_source, target, label))
+                    continue
+            
+            rewired_edges.append((source, target, label))
+        
+        self.edges = rewired_edges
+
+    def _find_real_heritage_source(self, import_source_id, child_id, node_lookup):
+        child_node = node_lookup.get(child_id)
+        if not child_node or 'extends' not in child_node:
             return None
-        full_path = os.path.normpath(os.path.join(current_file_dir, import_source))
-        if not full_path.endswith('.js'):
-            full_path += '.js'
-        if full_path.startswith(self.path):
-            rel_path = os.path.relpath(full_path, self.path).replace("\\", "/")
-            return rel_path
+            
+        needed_name = child_node['extends']
+        
+        if (import_source_id in self.import_resolution_map and 
+            needed_name in self.import_resolution_map[import_source_id]):
+            return self.import_resolution_map[import_source_id][needed_name]
             
         return None
 
-    def analyze(self):
-        global_nodes = []
-        global_edges = []
-        export_registry = {} 
-        pending_imports = []
-
-        for dir_path, _, file_names in os.walk(self.path):
-            for filename in file_names:
-                name, ext = os.path.splitext(filename)
-                if ext == ".js":
-                  full_path = os.path.join(dir_path, filename)
-                  
-                  rel_path = os.path.relpath(full_path, self.path).replace("\\", "/")
-                  
-                  result = self.javascriptParser.analyze_file(full_path, rel_path)
-                  
-                  if result:
-                      global_nodes.extend(result["nodes"])
-                      global_edges.extend(result["edges"])
-                      
-                      if rel_path not in export_registry:
-                          export_registry[rel_path] = {}
-
-                      for node in result["nodes"]:
-                          if node.get("is_exported"):
-                              export_registry[rel_path][node["name"]] = node["id"]
-                          
-                          if node["type"] == "import":
-                              print("Pending import: ")
-                              print(node)
-                              pending_imports.append({
-                                  "node_id": node["id"],
-                                  "source_module_id": rel_path,
-                                  "dir_path": dir_path,
-                                  "source": node.get("import_source"),
-                                  "names": node.get("imported_names", [])
-                              })
-
-        created_external_modules = {}
-        created_external_items = {}
-        new_nodes_buffer = []
-
-        def get_or_create_ext_module(lib_name):
-            if lib_name in created_external_modules:
-                return created_external_modules[lib_name]
-            
-            mod_id = f"ext_mod_{lib_name}"
-            mod_node = {
-                "id": mod_id,
-                "name": lib_name,
-                "type": "module",
-                "is_exported": False
-            }
-            created_external_modules[lib_name] = mod_id
-            new_nodes_buffer.append(mod_node)
-            return mod_id
-
-        def get_or_create_ext_item(lib_name, item_name, parent_mod_id):
-            key = (lib_name, item_name)
-            if key in created_external_items:
-                return created_external_items[key]
-            
-            item_id = f"ext_item_{lib_name}_{item_name}"
-            item_node = {
-                "id": item_id,
-                "name": item_name,
-                "type": "class",
-                "is_exported": False
-            }
-            created_external_items[key] = item_id
-            new_nodes_buffer.append(item_node)
-            global_edges.append((parent_mod_id, item_id, "CONTAINS"))
-
-            return item_id
-
-        for imp in pending_imports:
-            target_rel_path = self._resolve_import_path(imp["dir_path"], imp["source"])
-            import_source_name = imp["source"]
-
-            if target_rel_path and target_rel_path in export_registry:
-                target_exports = export_registry[target_rel_path]
-                
-                found_all = True
-                for imported_name in imp["names"]:
-                    if imported_name in target_exports:
-                        target_node_id = target_exports[imported_name]
-                        global_edges.append((imp["source_module_id"], target_node_id, "IMPORT"))
-                    else:
-                        found_all = False
-                
-                if found_all and len(imp["names"]) > 0:
-                    continue
-
-            ext_mod_id = get_or_create_ext_module(import_source_name)
-
-            if imp["names"]:
-                for imported_name in imp["names"]:
-                    item_id = get_or_create_ext_item(import_source_name, imported_name, ext_mod_id)
-                    global_edges.append((imp["source_module_id"], item_id, "IMPORT"))
-
-            else:
-                edge_exists = False
-                for edge in global_edges:
-                    if edge[0] == imp["source_module_id"] and edge[1] == ext_mod_id and edge[2] == "IMPORT":
-                        edge_exists = True
-                        break
-                
-                if not edge_exists:
-                    global_edges.append((imp["source_module_id"], ext_mod_id, "IMPORT"))
-            
-        global_nodes.extend(new_nodes_buffer)
-
-        final_nodes = []
-        import_node_ids = set()
-
-        for node in global_nodes:
-            if node["type"] == "import":
-                import_node_ids.add(node["id"])
-            else:
-                final_nodes.append(node)
-
-        final_edges = []
-        for edge in global_edges:
-            source, target, label = edge
-            if target in import_node_ids:
-                continue
-            if source in import_node_ids:
-                continue
-            final_edges.append(edge)
-
+    # --- 4. fázis: Formázás ---
+    def _format_output(self):
+        import_node_ids = {node["id"] for node in self.nodes if node["type"] == "import"}
         elements = []
 
-        for node in final_nodes:
-            elements.append({
-                "data": {
-                    "id": str(node["id"]),
-                    "label": node.get("name", str(node["id"])),
-                    "type": node.get("type", "")
-                }
-            })
+        # Node-ok hozzáadása (Importok nélkül)
+        for node in self.nodes:
+            if node["type"] != "import":
+                elements.append({
+                    "data": {
+                        "id": str(node["id"]),
+                        "label": node.get("name", str(node["id"])),
+                        "type": node.get("type", "")
+                    }
+                })
 
-        for i, edge in enumerate(final_edges):
-            elements.append({
-                "data": {
-                    "id": f"e{i}",
-                    "source": str(edge[0]),
-                    "target": str(edge[1]),
-                    "label": edge[2]
-                }
-            })
+        # Élek hozzáadása (Import node-hoz kapcsolódók nélkül)
+        for i, (source, target, label) in enumerate(self.edges):
+            if source not in import_node_ids and target not in import_node_ids:
+                elements.append({
+                    "data": {
+                        "id": f"e{i}",
+                        "source": str(source),
+                        "target": str(target),
+                        "label": label
+                    }
+                })
 
         return {"elements": elements}
 
-if __name__ == "__main__":
-    try:
-        test_path = "C:\\Users\\darua\\Documents\\egyetem\\6.félév\\szakdolgozat\\test"
-        if os.path.exists(test_path):
-            parser = CodeParser(test_path)
-            graph = parser.analyze()
-            print(f"Elemzés kész. Elemek száma: {len(graph['elements'])}")
-    except Exception as e:
-        print(f"Hiba: {e}")
+    # --- Egyéb Utility ---
+    def _resolve_file_path(self, current_dir, import_source):
+        if not (import_source.startswith('./') or import_source.startswith('../')):
+            return None
+        full_path = os.path.normpath(os.path.join(current_dir, import_source))
+        if not full_path.endswith('.js'):
+            full_path += '.js'
+        if full_path.startswith(self.path):
+            return os.path.relpath(full_path, self.path).replace("\\", "/")
+        return None
+
+    def _ensure_edge(self, source, target, label):
+        edge = (source, target, label)
+        if edge not in self.edges:
+            self.edges.append(edge)
