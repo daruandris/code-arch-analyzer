@@ -129,30 +129,69 @@ document.querySelector("#upload_form").addEventListener("submit", async (e) => {
         activeTippy.show();
     });
 
+    const filterElements = (elements, showFunctions) => {
+        const nodes = elements.filter(el => !el.data.source);
+        const edges = elements.filter(el => el.data.source);
+
+        const parentMap = {};
+        edges.forEach(edge => {
+            if (edge.data.label === 'CONTAINS') {
+                parentMap[edge.data.target] = edge.data.source;
+            }
+        });
+
+        const functionTypes = ["function_declaration", "function_expression", "method_definition", "arrow_function"];
+        const isExplicitlyHidden = (node) => {
+            const type = node.data.type;
+            if (!showFunctions && functionTypes.includes(type)) {
+                return true;
+            }
+            return false;
+        };
+
+        const visibilityCache = {};
+
+        const isHidden = (nodeId) => {
+            if (visibilityCache[nodeId] !== undefined) {
+                return visibilityCache[nodeId];
+            }
+
+            const node = nodes.find(n => n.data.id === nodeId);
+            if (!node) return true;
+
+            if (isExplicitlyHidden(node)) {
+                visibilityCache[nodeId] = true;
+                return true;
+            }
+
+            const parentId = parentMap[nodeId];
+            if (parentId) {
+                const parentHidden = isHidden(parentId);
+                if (parentHidden) {
+                    visibilityCache[nodeId] = true;
+                    return true;
+                }
+            }
+
+            visibilityCache[nodeId] = false;
+            return false;
+        };
+
+        const visibleNodes = nodes.filter(node => !isHidden(node.data.id));
+        const visibleNodeIds = new Set(visibleNodes.map(n => n.data.id));
+
+        const visibleEdges = edges.filter(edge => 
+            visibleNodeIds.has(edge.data.source) && visibleNodeIds.has(edge.data.target)
+        );
+
+        return [...visibleNodes, ...visibleEdges];
+    };
+
     const renderGraph = () => {
         const showFunctions = toggleBtn.checked;
         cy.elements().remove();
-
-        let elementsToAdd = [];
-
-        if (showFunctions) {
-            elementsToAdd = allElements;
-        } else {
-            const functionTypes = ["function_declaration", "function_expression", "method_definition", "arrow_function"];
-            const validNodes = allElements.filter(ele => {
-                if (ele.data.source) return false;
-
-                const type = ele.data.type;
-                return !functionTypes.includes(type);
-            });
-            const validNodeIds = new Set(validNodes.map(n => n.data.id));
-            const validEdges = allElements.filter(ele => {
-                if (!ele.data.source) return false;
-
-                return validNodeIds.has(ele.data.source) && validNodeIds.has(ele.data.target);
-            });
-            elementsToAdd = [...validNodes, ...validEdges];
-        }
+        const elementsToAdd = filterElements(allElements, showFunctions);
+        
         cy.add(elementsToAdd);
         cy.layout(
             { 
@@ -165,6 +204,7 @@ document.querySelector("#upload_form").addEventListener("submit", async (e) => {
                 numIter: 1000,
             }).run();
     };
+    
     renderGraph();
     toggleBtn.addEventListener('change', () => {
         renderGraph();

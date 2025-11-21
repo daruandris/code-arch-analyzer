@@ -61,6 +61,7 @@ class CodeParser:
                 self._process_file(dir_path, filename)
 
     def _process_file(self, dir_path, filename):
+        print(f"Processing file: {filename}")
         _, ext = os.path.splitext(filename)
         parser = self.parsers.get(ext.lower())
         if not parser:
