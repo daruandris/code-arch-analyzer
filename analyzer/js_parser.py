@@ -87,23 +87,29 @@ class JSParser(AbstractParser):
     def _import_details(self, node):
         source_node = node.child_by_field_name('source')
         if not source_node: return None
+        
         source_text = source_node.text.decode("utf8")[1:-1]
-        imported = [
-            name
-            for child in node.children if child.type == "import_clause"
-            for sub in child.children
-            for spec in 
-                (sub.children if sub.type == "named_imports"
-                else [sub] if sub.type == "identifier"
-                else [])
-            if (name := self._get_import_name(spec)) is not None
-        ]
+        imported = []
+
+        for child in node.children:
+            if child.type == "import_clause":
+                for sub in child.children:
+                    if sub.type == "named_imports":
+                        for spec in sub.children:
+                            name = self._get_import_name(spec)
+                            if name: imported.append(name)
+                    elif sub.type == "identifier":
+                        imported.append(sub.text.decode("utf8"))
+        
         clause_text = ",".join(imported)
-        name = f"{source_text}>{clause_text[:-1]}" if clause_text else f"{source_text}>"
-        return {"name" : name,
-                "type" : "import",
-                "import_source" : source_text,
-                "imported_names" : imported}
+        name = f"{source_text}>{clause_text}" if clause_text else f"{source_text}>"
+        
+        return {
+            "name" : name,
+            "type" : "import",
+            "import_source" : source_text,
+            "imported_names" : imported
+        }
 
     def _variable_declarator_details(self, node):
         value_node = node.child_by_field_name('value')
@@ -156,6 +162,7 @@ class JSParser(AbstractParser):
         if node.type == 'import_statement':
             return
         if cursor.goto_first_child():
+            self._collect_nodes(cursor)
             while cursor.goto_next_sibling():
                 self._collect_nodes(cursor)
             cursor.goto_parent()
@@ -179,7 +186,7 @@ class JSParser(AbstractParser):
                     target_id = self._find_import_by_name(heritage_name)
                 # Ha még mindig nincs új external node
                 if not target_id:
-                    target_id = self._ensure_external_node(heritage_name)
+                    target_id = self.ensure_external_node(heritage_name, extra_nodes)
                 self._graph_edges.append((target_id, parent_id, "HERITAGE"))
                 continue
             self._graph_edges.append((parent_id, node['id'], "CONTAINS"))

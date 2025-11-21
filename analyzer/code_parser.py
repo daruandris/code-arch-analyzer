@@ -28,6 +28,7 @@ class CodeParser:
             '.py': PYParser(),
             '.php': PHPParser()
         }
+        self.supported_extensions = list(self.parsers.keys())
         self.nodes = []
         self.edges = []
         self.export_registry = {}
@@ -97,25 +98,21 @@ class CodeParser:
         for imp in self.pending_imports:
             target_rel_path = self._resolve_file_path(imp["dir_path"], imp["source"])
             
-            # Döntés: Belső vagy Külső import?
-            is_internal = target_rel_path and target_rel_path in self.export_registry
-            
-            if is_internal:
+            if target_rel_path and target_rel_path in self.export_registry:
                 self._handle_internal_import(imp, target_rel_path)
             else:
                 self._handle_external_import(imp)
 
     def _handle_internal_import(self, imp, target_rel_path):
         target_exports = self.export_registry[target_rel_path]
-        found_names = []
-        
+        linked_specific_item = False
         for name in imp["names"]:
             if name in target_exports:
                 target_id = target_exports[name]
                 self._add_import_edge(imp, target_id, name)
-                found_names.append(name)
-        if not found_names and not imp["names"]:
-             pass 
+                linked_specific_item = True
+        if not linked_specific_item:
+            self._ensure_edge(imp["source_module_id"], target_rel_path, "IMPORT")
 
     def _handle_external_import(self, imp):
         lib_name = imp["source"]
@@ -224,11 +221,30 @@ class CodeParser:
 
     # --- Egyéb Utility ---
     def _resolve_file_path(self, current_dir, import_source):
-        if not (import_source.startswith('./') or import_source.startswith('../')):
-            return None
-        full_path = os.path.normpath(os.path.join(current_dir, import_source))
-        if not full_path.endswith('.js'):
-            full_path += '.js'
+        base_path = os.path.normpath(os.path.join(current_dir, import_source))
+
+        if os.path.isfile(base_path):
+            full_path = base_path
+        else:
+            found = False
+            for ext in self.supported_extensions:
+                candidate = base_path + ext
+                if os.path.isfile(candidate):
+                    full_path = candidate
+                    found = True
+                    break
+
+            if not found and os.path.isdir(base_path):
+                 for ext in self.supported_extensions:
+                    candidate = os.path.join(base_path, f"index{ext}")
+                    if os.path.isfile(candidate):
+                        full_path = candidate
+                        found = True
+                        break
+            
+            if not found:
+                return None
+
         if full_path.startswith(self.path):
             return os.path.relpath(full_path, self.path).replace("\\", "/")
         return None
