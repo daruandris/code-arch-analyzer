@@ -56,4 +56,8 @@ EXCLUDED_DIRECTORIES = {
     "log",
     "vendor",
     "docs",
+    "examples",
+    "example",
+    "test",
+    "tests"
 }

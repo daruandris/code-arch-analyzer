@@ -1,7 +1,9 @@
 document.querySelector("#upload_form").addEventListener("submit", async (e) => {
     e.preventDefault()
     const folderPath = document.querySelector("#path_input").value
-    const toggleBtn = document.querySelector("#showFunctionsToggle");
+    
+    const funcToggleBtn = document.querySelector("#showFunctionsToggle");
+    const classToggleBtn = document.querySelector("#showClassesToggle");
 
     const res = await fetch('/analyze', {
         method: 'POST',
@@ -17,6 +19,10 @@ document.querySelector("#upload_form").addEventListener("submit", async (e) => {
     cyContainer.innerHTML = "";
     const cy = cytoscape({
         container: cyContainer,
+        textureOnViewport: true,
+        pixelRatio: 1,
+        hideEdgesOnViewport: true,
+        motionBlur: true,
         elements: [],
         style: [
             {
@@ -38,6 +44,7 @@ document.querySelector("#upload_form").addEventListener("submit", async (e) => {
                     "text-valign": "center",
                     "text-outline-color": "#333",
                     "text-outline-width": 2,
+                    "min-zoomed-font-size": 10,
                 }
             },
             {
@@ -129,7 +136,7 @@ document.querySelector("#upload_form").addEventListener("submit", async (e) => {
         activeTippy.show();
     });
 
-    const filterElements = (elements, showFunctions) => {
+    const filterElements = (elements, showFunctions, showClasses) => {
         const nodes = elements.filter(el => !el.data.source);
         const edges = elements.filter(el => el.data.source);
 
@@ -141,11 +148,19 @@ document.querySelector("#upload_form").addEventListener("submit", async (e) => {
         });
 
         const functionTypes = ["function_declaration", "function_expression", "method_definition", "arrow_function"];
+        const classTypes = ["class", "class_declaration"];
+
         const isExplicitlyHidden = (node) => {
             const type = node.data.type;
+            
             if (!showFunctions && functionTypes.includes(type)) {
                 return true;
             }
+            
+            if (!showClasses && classTypes.includes(type)) {
+                return true;
+            }
+
             return false;
         };
 
@@ -163,7 +178,6 @@ document.querySelector("#upload_form").addEventListener("submit", async (e) => {
                 visibilityCache[nodeId] = true;
                 return true;
             }
-
             const parentId = parentMap[nodeId];
             if (parentId) {
                 const parentHidden = isHidden(parentId);
@@ -188,25 +202,26 @@ document.querySelector("#upload_form").addEventListener("submit", async (e) => {
     };
 
     const renderGraph = () => {
-        const showFunctions = toggleBtn.checked;
+        const showFunctions = funcToggleBtn.checked;
+        const showClasses = classToggleBtn.checked;
+
         cy.elements().remove();
-        const elementsToAdd = filterElements(allElements, showFunctions);
+        const elementsToAdd = filterElements(allElements, showFunctions, showClasses);
         
         cy.add(elementsToAdd);
         cy.layout(
             { 
-                name: 'cose',
-                idealEdgeLength: 30,
-                nodeRepulsion: 150000,
-                edgeElasticity: 90,
-                nestingFactor: 5,
-                gravity: 80,
-                numIter: 1000,
+                name: 'fcose',
+                quality: "proof",
+                randomize: true, 
+                animate: false,
+                fit: true,
+                nodeDimensionsIncludeLabels: true,
             }).run();
     };
     
     renderGraph();
-    toggleBtn.addEventListener('change', () => {
-        renderGraph();
-    });
+    
+    funcToggleBtn.addEventListener('change', renderGraph);
+    classToggleBtn.addEventListener('change', renderGraph);
 });
