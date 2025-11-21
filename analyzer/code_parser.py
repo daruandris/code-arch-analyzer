@@ -7,9 +7,10 @@ from analyzer.java_parser import JAVAParser
 from analyzer.py_parser import PYParser
 from analyzer.php_parser import PHPParser
 
+from analyzer.excluded_dirs import EXCLUDED_DIRECTORIES
+
 class CodeParser:
     def __init__(self, path):
-        EXCLUDE_DIRS = {".git", "node_modules", "dist", "build", "vendor", "__pycache__", ".idea", ".vscode"}
         if not os.path.isdir(path):
             raise ValueError(f"A megadott útvonal nem létezik vagy nem mappa: {path}")
         self.path = os.path.abspath(path)
@@ -54,7 +55,7 @@ class CodeParser:
     # --- 1. fázis: Szkennelés ---
     def _scan_project(self):
         for dir_path, dirs, file_names in os.walk(self.path):
-            dirs[:] = [d for d in dirs if d not in self.EXCLUDE_DIRS]
+            dirs[:] = [d for d in dirs if d not in EXCLUDED_DIRECTORIES]
             for filename in file_names:
                 self._process_file(dir_path, filename)
 
