@@ -59,5 +59,11 @@ EXCLUDED_DIRECTORIES = {
     "examples",
     "example",
     "test",
-    "tests"
+    "tests",
+    "manual",
+    "playground",
+    "utils",
+    "lib",
+    "libs",
+    "editor"
 }

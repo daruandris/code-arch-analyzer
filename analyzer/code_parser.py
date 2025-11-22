@@ -56,12 +56,13 @@ class CodeParser:
     # --- 1. fázis: Szkennelés ---
     def _scan_project(self):
         for dir_path, dirs, file_names in os.walk(self.path):
+            print(dir_path)
             dirs[:] = [d for d in dirs if d not in EXCLUDED_DIRECTORIES]
             for filename in file_names:
                 self._process_file(dir_path, filename)
 
     def _process_file(self, dir_path, filename):
-        print(f"Processing file: {filename}")
+        #print(f"Processing file: {filename}")
         _, ext = os.path.splitext(filename)
         parser = self.parsers.get(ext.lower())
         if not parser:
