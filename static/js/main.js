@@ -110,15 +110,61 @@ function renderGraph(){
     cy.elements().remove();
     const elementsToAdd = filterElements(allElements, showFunctions, showClasses, showExternal);
     
+    // 1. Megszámoljuk, mennyi NODE (csomópont) van a látható gráfban
+    // Fontos: csak a node-okat számoljuk, az éleket nem, mert a node-ok foglalják a helyet.
+    const nodeCount = elementsToAdd.filter(el => !el.data.source).length;
+
     cy.add(elementsToAdd);
-    cy.layout({ 
+
+    // 2. Beállítjuk a változókat a méret alapján
+    let layoutConfig = {
         name: 'fcose',
         quality: "proof",
         randomize: true, 
         animate: false,
-        fit: true,
         nodeDimensionsIncludeLabels: true,
-    }).run();
+        // Alapértelmezett értékek (ezeket írjuk felül lentebb)
+        fit: true,
+        nodeRepulsion: node => 4500,
+        idealEdgeLength: edge => 50,
+        nodeSeparation: 75,
+        gravity: 0.25,
+        numIter: 2500
+    };
+
+    console.log(`Aktív node-ok száma: ${nodeCount}`);
+
+    if (nodeCount < 50) {
+        //Kicsi gráf
+        layoutConfig.fit = true;
+        layoutConfig.nodeRepulsion = node => 4500;
+        layoutConfig.idealEdgeLength = edge => 50;
+        layoutConfig.gravity = 0.5;
+        layoutConfig.numIter = 1000;
+        
+    } else if (nodeCount < 100) {
+        //Közepes gráf
+        layoutConfig.fit = false;
+        layoutConfig.nodeRepulsion = node => 15000; 
+        layoutConfig.idealEdgeLength = edge => 100;
+        layoutConfig.gravity = 0.2;
+        layoutConfig.numIter = 2500;
+
+    } else {
+        //Nagy gráf
+        layoutConfig.fit = false;
+        layoutConfig.nodeRepulsion = node => 45000;
+        layoutConfig.idealEdgeLength = edge => 200;
+        layoutConfig.gravity = 0.1;
+        layoutConfig.numIter = 5000;
+    }
+
+    cy.layout(layoutConfig).run();
+    
+    if (!layoutConfig.fit) {
+        cy.zoom(1);
+        cy.center();
+    }
 }
 
 function initCytoscape(){
@@ -134,6 +180,8 @@ function initCytoscape(){
             {
                 selector: "node",
                 style: {
+                    "width": ele => 20 + (ele.degree() * 1.1),
+                    "height": ele => 20 + (ele.degree() * 1.1),
                     "background-color": ele => {
                         const t = ele.data("type");
                         if (CLASS_TYPES.includes(t)) return "#4CC9F0";
