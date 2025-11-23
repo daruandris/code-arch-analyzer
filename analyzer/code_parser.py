@@ -142,7 +142,7 @@ class CodeParser:
         
         mod_id = f"ext_mod_{lib_name}"
         self.nodes.append({
-            "id": mod_id, "name": lib_name, "type": "module", "is_exported": False
+            "id": mod_id, "name": lib_name, "type": "external_module", "is_exported": False
         })
         self._external_modules[lib_name] = mod_id
         return mod_id

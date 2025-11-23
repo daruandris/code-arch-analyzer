@@ -20,7 +20,8 @@ class JSParser(AbstractParser):
             'variable_declarator': self._variable_declarator_details,
             'lexical_declaration': self._lexical_declaration_details,
             'variable_declaration': self._lexical_declaration_details,
-            'class_heritage': self._heritage_details
+            'class_heritage': self._heritage_details,
+            'expression_statement': self._expression_details
         }
 
     #helper methods
@@ -110,35 +111,114 @@ class JSParser(AbstractParser):
             "import_source" : source_text,
             "imported_names" : imported
         }
+    
 
     def _variable_declarator_details(self, node):
         value_node = node.child_by_field_name('value')
-        if not (value_node and value_node.type in ('arrow_function', 'function_expression', 'class')):
+        if not value_node: return None
+
+        #require
+        source, accessed_property = self._find_require_info(value_node)
+        if source:
+            return self._create_require_node(node, source, accessed_property)
+        
+        if not value_node.type in ('arrow_function', 'function_expression', 'class'):
             return None
         return {"name" : self._get_node_name(node), 
                 "type" : value_node.type, 
                 "is_exported" : self._is_exported(node)}
     
+    def _find_require_info(self, value_node):
+        current_node = value_node
+        accessed_property = None
+        
+        while current_node:
+            if current_node.type == 'call_expression':
+                func_node = current_node.child_by_field_name('function')
+                if func_node and func_node.text.decode("utf8") == 'require':
+                    args = current_node.child_by_field_name('arguments')
+                    if args:
+                        for child in args.children:
+                            if child.type == 'string':
+                                return child.text.decode("utf8")[1:-1], accessed_property
+                    return None, None
+                current_node = func_node
+            
+            elif current_node.type == 'member_expression':
+                if not accessed_property:
+                    prop_node = current_node.child_by_field_name('property')
+                    if prop_node:
+                        accessed_property = prop_node.text.decode("utf8")
+                current_node = current_node.child_by_field_name('object')
+            
+            else:
+                break
+        
+        return None, None
+    
+    def _create_require_node(self, node, source_text, accessed_property):
+        name_node = node.child_by_field_name('name')
+        imported_names = []
+
+        clause_text = ",".join(imported_names)
+        name = f"{source_text}>{clause_text}" if clause_text else f"{source_text}>"
+
+        return {
+            "name": name,
+            "type": "import",
+            "import_source": source_text,
+            "imported_names": imported_names
+        }
+    
     def _lexical_declaration_details(self, node):
         declarator = node.child(0)
-        if not (declarator and declarator.type == 'variable_declarator'):
-            return None
-        value_node = declarator.child_by_field_name('value')
-        if not (value_node and value_node.type not in ('arrow_function', 'function_expression', 'class')):
-            return None
-        name = self._get_node_name(declarator)
-        if not name:
-            return None
-        return {"name" : name,
-                "type" : "variable",
-                "is_exported" : self._is_exported(node)}
+        if not (declarator and declarator.type == 'variable_declarator'): return None
 
+        value_node = declarator.child_by_field_name('value')
+        if not value_node: return None
+
+        source, _ = self._find_require_info(value_node)
+        if source: return None
+
+        if value_node.type not in ('arrow_function', 'function_expression', 'class'):
+            name = self._get_node_name(declarator)
+            if not name: return None
+            return {"name" : name,
+                    "type" : "variable",
+                    "is_exported" : self._is_exported(node)}
+        
+        return None
     
     def _heritage_details(self, node):
         if node.child_count <= 1:
             return None
         return {"name" : node.child(1).text.decode("utf8"),
                 "type" :  "class_heritage"}
+    
+    def _expression_details(self, node):
+        if node.child_count == 0: return None
+        expression = node.child(0)
+
+        if expression.type == 'assignment_expression':
+            right_node = expression.child_by_field_name('right')
+            source, accessed_property = self._find_require_info(right_node)
+            
+            if source:
+                imported_names = []
+                if accessed_property:
+                    imported_names.append(accessed_property)
+                
+                clause_text = ",".join(imported_names)
+                name = f"{source}>{clause_text}" if clause_text else f"{source}>"
+
+                return {
+                    "name": name,
+                    "type": "import",
+                    "import_source": source,
+                    "imported_names": imported_names
+                }
+        
+        return None
 
     #main methods
     def _identify_node(self, node: Node):

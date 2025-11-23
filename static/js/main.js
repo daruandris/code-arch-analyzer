@@ -1,11 +1,14 @@
 const FUNCTION_TYPES = ["function_declaration", "function_expression", "method_definition", "arrow_function"];
 const CLASS_TYPES = ["class", "class_declaration"];
+const EXTERNAL_TYPES = ["external_module", "external_class"];
+
 let allElements = [];
 let cy = null;
 
 // DOM elemek
 const funcToggleBtn = document.querySelector("#showFunctionsToggle");
 const classToggleBtn = document.querySelector("#showClassesToggle");
+const extToggleBtn = document.querySelector("#showExternalToggle"); 
 const cyContainer = document.querySelector("#cy");
 const uploadForm = document.querySelector("#upload_form");
 const pathInput = document.querySelector("#path_input");
@@ -36,27 +39,28 @@ function makeTippy(ele, textContent){
     });
 }
 
-function isExplicitlyHidden(node, showFunctions, showClasses){
+function isExplicitlyHidden(node, showFunctions, showClasses, showExternal){
     const type = node.data.type;
     if (!showFunctions && FUNCTION_TYPES.includes(type)) return true;
     if (!showClasses && CLASS_TYPES.includes(type)) return true;
+    if (!showExternal && EXTERNAL_TYPES.includes(type)) return true;
     return false;
 }
 
-function isHidden(nodeId, nodes, parentMap, visibilityCache, showFunctions, showClasses){
+function isHidden(nodeId, nodes, parentMap, visibilityCache, showFunctions, showClasses, showExternal){
     if (visibilityCache[nodeId] !== undefined) return visibilityCache[nodeId];
 
     const node = nodes.find(n => n.data.id === nodeId);
     if (!node) return true;
 
-    if (isExplicitlyHidden(node, showFunctions, showClasses)) {
+    if (isExplicitlyHidden(node, showFunctions, showClasses, showExternal)) {
         visibilityCache[nodeId] = true;
         return true;
     }
 
     const parentId = parentMap[nodeId];
     if (parentId) {
-        const parentHidden = isHidden(parentId, nodes, parentMap, visibilityCache, showFunctions, showClasses);
+        const parentHidden = isHidden(parentId, nodes, parentMap, visibilityCache, showFunctions, showClasses, showExternal);
         if (parentHidden) {
             visibilityCache[nodeId] = true;
             return true;
@@ -67,7 +71,7 @@ function isHidden(nodeId, nodes, parentMap, visibilityCache, showFunctions, show
     return false;
 }
 
-function filterElements(elements, showFunctions, showClasses){
+function filterElements(elements, showFunctions, showClasses, showExternal){
     const nodes = elements.filter(el => !el.data.source);
     const edges = elements.filter(el => el.data.source);
 
@@ -80,7 +84,7 @@ function filterElements(elements, showFunctions, showClasses){
 
     const visibilityCache = {};
     const visibleNodes = nodes.filter(node => 
-        !isHidden(node.data.id, nodes, parentMap, visibilityCache, showFunctions, showClasses)
+        !isHidden(node.data.id, nodes, parentMap, visibilityCache, showFunctions, showClasses, showExternal)
     );
 
     const visibleNodeIds = new Set(visibleNodes.map(n => n.data.id));
@@ -97,13 +101,14 @@ function renderGraph(){
 
     const showFunctions = funcToggleBtn.checked;
     const showClasses = classToggleBtn.checked;
+    const showExternal = extToggleBtn ? extToggleBtn.checked : true; 
 
     if (!cy) {
         initCytoscape();
     }
 
     cy.elements().remove();
-    const elementsToAdd = filterElements(allElements, showFunctions, showClasses);
+    const elementsToAdd = filterElements(allElements, showFunctions, showClasses, showExternal);
     
     cy.add(elementsToAdd);
     cy.layout({ 
@@ -134,6 +139,7 @@ function initCytoscape(){
                         if (CLASS_TYPES.includes(t)) return "#4CC9F0";
                         if (t === "module") return "#FFA500";
                         if (FUNCTION_TYPES.includes(t)) return "#43AA8B";
+                        if (EXTERNAL_TYPES.includes(t)) return "#FF0000";
                         return "#999";
                     },
                     "label": "data(label)",
@@ -202,10 +208,15 @@ funcToggleBtn.addEventListener('change', () => {
     }
     renderGraph();
 });
+
 classToggleBtn.addEventListener('change', () => {
     if (!classToggleBtn.checked) {
         funcToggleBtn.checked = false;
     }
+    renderGraph();
+});
+
+extToggleBtn.addEventListener('change', () => {
     renderGraph();
 });
 
