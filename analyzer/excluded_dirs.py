@@ -18,8 +18,6 @@ EXCLUDED_DIRECTORIES = {
     ".next",
     ".nuxt",
     ".cache",
-    "public",
-    "static",
 
     # --- Python ---
     "__pycache__",
@@ -63,7 +61,6 @@ EXCLUDED_DIRECTORIES = {
     "manual",
     "playground",
     "utils",
-    "lib",
-    "libs",
-    "editor"
+    "editor",
+    "benchmarks"
 }
