@@ -34,6 +34,8 @@ jobs:
     - name: Display Coverage Report
       run: |
         coverage report -m
+        TOTAL=$(coverage report | tail -n 1 | awk '{print $NF}')
+        echo "Code Coverage: $TOTAL" >> $GITHUB_STEP_SUMMARY
         
     - name: Generate HTML Report
       run: |
