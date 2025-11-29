@@ -24,12 +24,12 @@ jobs:
     - name: Install dependencies
       run: |
         python -m pip install --upgrade pip
-        if [ -f requirements.txt ]; then pip install -r requirements.txt; fi
+        pip install -e .
         pip install coverage
 
     - name: Run Tests with Coverage
       run: |
-        coverage run --source=analyzer -m unittest discover -s tests -p "test_*.py"
+        coverage run --source=code_arch_analyzer -m unittest discover -s tests -p "test_*.py"
 
     - name: Display Coverage Report
       run: |
