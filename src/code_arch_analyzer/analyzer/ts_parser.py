@@ -1,6 +1,6 @@
-from analyzer.abstract_parser import AbstractParser
+from code_arch_analyzer.analyzer.abstract_parser import AbstractParser
 
-class CSParser(AbstractParser):
+class TSParser(AbstractParser):
     def __init__(self):
         super().__init__()
 

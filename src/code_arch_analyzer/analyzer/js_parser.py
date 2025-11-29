@@ -1,5 +1,5 @@
 import tree_sitter_javascript as tsjavascript
-from analyzer.abstract_parser import AbstractParser
+from code_arch_analyzer.analyzer.abstract_parser import AbstractParser
 from tree_sitter import Language, Parser, Node
 import ntpath
 

@@ -2,7 +2,7 @@ import unittest
 import os
 import shutil
 import tempfile
-from analyzer.code_parser import CodeParser
+from src.code_arch_analyzer.analyzer.code_parser import CodeParser
 
 FOO_JS_CONTENT = """
 import { ExternalClass } from "./koala.js";

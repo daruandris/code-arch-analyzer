@@ -1,13 +1,13 @@
 import os
-from analyzer.js_parser import JSParser
-from analyzer.ts_parser import TSParser
-from analyzer.cpp_parser import CPPParser
-from analyzer.cs_parser import CSParser
-from analyzer.java_parser import JAVAParser
-from analyzer.py_parser import PYParser
-from analyzer.php_parser import PHPParser
+from code_arch_analyzer.analyzer.js_parser import JSParser
+from code_arch_analyzer.analyzer.ts_parser import TSParser
+from code_arch_analyzer.analyzer.cpp_parser import CPPParser
+from code_arch_analyzer.analyzer.cs_parser import CSParser
+from code_arch_analyzer.analyzer.java_parser import JAVAParser
+from code_arch_analyzer.analyzer.py_parser import PYParser
+from code_arch_analyzer.analyzer.php_parser import PHPParser
 
-from analyzer.excluded_dirs import EXCLUDED_DIRECTORIES
+from code_arch_analyzer.analyzer.excluded_dirs import EXCLUDED_DIRECTORIES
 
 class CodeParser:
     def __init__(self, path):

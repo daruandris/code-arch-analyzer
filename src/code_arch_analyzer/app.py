@@ -1,10 +1,14 @@
 from flask import Flask, render_template, request, jsonify
-from analyzer.code_parser import CodeParser
+from code_arch_analyzer.analyzer.code_parser import CodeParser
 import os
 import webbrowser
 import threading
 
-app = Flask(__name__)
+base_dir = os.path.dirname(os.path.abspath(__file__))
+app = Flask(__name__,
+            template_folder=os.path.join(base_dir, 'templates'),
+            static_folder=os.path.join(base_dir, 'static'))
+
 
 @app.route("/")
 def index():
@@ -26,7 +30,10 @@ def api_endpoint():
 def open_browser():
     webbrowser.open_new("http://127.0.0.1:5000")
 
-if __name__ == "__main__":
+def main():
     threading.Timer(1.0, open_browser).start()
     app.run(port=5000)
+
+if __name__ == "__main__":
+    main()
     

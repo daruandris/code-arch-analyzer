@@ -1,0 +1,9 @@
+graft src/code_arch_analyzer/static
+graft src/code_arch_analyzer/templates
+graft src/code_arch_analyzer/queries
+graft src/code_arch_analyzer/analyzer
+
+global-exclude *.pyc
+global-exclude pycache
+exclude venv
+exclude tests
