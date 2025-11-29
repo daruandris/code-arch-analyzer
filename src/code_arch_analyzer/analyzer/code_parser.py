@@ -1,6 +1,7 @@
 import os
 from code_arch_analyzer.analyzer.js_parser import JSParser
 from code_arch_analyzer.analyzer.ts_parser import TSParser
+from code_arch_analyzer.analyzer.tsx_parser import TSXParser
 from code_arch_analyzer.analyzer.cpp_parser import CPPParser
 from code_arch_analyzer.analyzer.cs_parser import CSParser
 from code_arch_analyzer.analyzer.java_parser import JAVAParser
@@ -18,7 +19,7 @@ class CodeParser:
             '.js': JSParser(),
             '.jsx': JSParser(),
             '.ts': TSParser(),
-            '.tsx': TSParser(),
+            '.tsx': TSXParser(),
             '.cpp': CPPParser(),
             '.hpp': CPPParser(),
             '.c': CPPParser(),

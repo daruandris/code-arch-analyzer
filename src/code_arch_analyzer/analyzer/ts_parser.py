@@ -1,17 +1,17 @@
-from code_arch_analyzer.analyzer.abstract_parser import AbstractParser
+from code_arch_analyzer.analyzer.js_parser import JSParser
+import tree_sitter_typescript as tstypescript
+from tree_sitter import Language, Parser, Node
 
-class TSParser(AbstractParser):
+class TSParser(JSParser):
     def __init__(self):
         super().__init__()
-
-    def _identify_node(self, node):
-        pass
-
-    def _collect_nodes(self, cursor):
-        pass
-
-    def _collect_edges(self):
-        pass
-
-    def analyze_file(self, file_path, module_name):
-        return {"nodes": [], "edges": []}
+        self._language = Language(tstypescript.language_typescript())
+        self._parser = Parser(self._language)
+        self._handlers.update({
+            'interface_declaration': self._declaration_details,
+            'type_alias_declaration': self._declaration_details,
+            'enum_declaration': self._declaration_details,
+            'abstract_class_declaration': self._declaration_details,
+            'implements_clause': self._heritage_details,
+            'extends_clause': self._heritage_details
+        })
