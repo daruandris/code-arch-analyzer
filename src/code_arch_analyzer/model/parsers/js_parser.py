@@ -1,9 +1,9 @@
 import tree_sitter_javascript as tsjavascript
-from code_arch_analyzer.analyzer.abstract_parser import AbstractParser
 from tree_sitter import Language, Parser, Node
 import ntpath
+from code_arch_analyzer.model.parsers.base_parser import BaseParser
 
-class JSParser(AbstractParser):
+class JSParser(BaseParser):
     def __init__(self):
         self._language = Language(tsjavascript.language())
         self._parser = Parser(self._language)
@@ -51,7 +51,8 @@ class JSParser(AbstractParser):
     
     def _find_class_by_name(self, name):
         for node in self._collected_nodes:
-            if node['name'] == name and node['type'] in ("class_declaration", "class"):
+            # Csak a leképezett "class" típust keressük
+            if node['name'] == name and node['type'] == "class":
                 return node['id']
         return None
     
@@ -62,17 +63,17 @@ class JSParser(AbstractParser):
         return None
     
     def ensure_external_node(self, name, extra_nodes):
-            ext_id = f"external_{name}"
-            exists = any(n['id'] == ext_id for n in self._graph_nodes) or \
-                    any(n['id'] == ext_id for n in extra_nodes)
-            if not exists:
-                extra_nodes.append({
-                    "id": ext_id,
-                    "name": name,
-                    "type": "external_class",
-                    "is_exported": False
-                })
-            return ext_id
+        ext_id = f"external_{name}"
+        exists = any(n['id'] == ext_id for n in self._graph_nodes) or \
+                any(n['id'] == ext_id for n in extra_nodes)
+        if not exists:
+            extra_nodes.append({
+                "id": ext_id,
+                "name": name,
+                "type": "external_class", # Az új listád alapján external class
+                "is_exported": False
+            })
+        return ext_id
 
     #node details methods
     def _module_details(self, node):
@@ -81,8 +82,17 @@ class JSParser(AbstractParser):
                 "type" : "module"}
     
     def _declaration_details(self, node):
+        # Típusok leképezése az új modellre
+        mapped_type = node.type
+        if node.type == 'function_declaration':
+            mapped_type = 'function'
+        elif node.type == 'class_declaration':
+            mapped_type = 'class'
+        elif node.type == 'method_definition':
+            mapped_type = 'method'
+            
         return {"name": self._get_node_name(node), 
-               "type" : node.type, 
+               "type" : mapped_type, 
                "is_exported" : self._is_exported(node)}
     
     def _import_details(self, node):
@@ -112,7 +122,6 @@ class JSParser(AbstractParser):
             "imported_names" : imported
         }
     
-
     def _variable_declarator_details(self, node):
         value_node = node.child_by_field_name('value')
         if not value_node: return None
@@ -124,8 +133,12 @@ class JSParser(AbstractParser):
         
         if not value_node.type in ('arrow_function', 'function_expression', 'class'):
             return None
+            
+        # Típusok leképezése az új modellre
+        mapped_type = 'function' if value_node.type in ('arrow_function', 'function_expression') else 'class'
+        
         return {"name" : self._get_node_name(node), 
-                "type" : value_node.type, 
+                "type" : mapped_type, 
                 "is_exported" : self._is_exported(node)}
     
     def _find_require_info(self, value_node):
@@ -181,11 +194,9 @@ class JSParser(AbstractParser):
         if source: return None
 
         if value_node.type not in ('arrow_function', 'function_expression', 'class'):
-            name = self._get_node_name(declarator)
-            if not name: return None
-            return {"name" : name,
-                    "type" : "variable",
-                    "is_exported" : self._is_exported(node)}
+            # Mivel a 'variable' típus kikerült az elvárt csúcsok közül, 
+            # egyszerűen ignoráljuk a normál változókat.
+            return None
         
         return None
     
@@ -256,7 +267,7 @@ class JSParser(AbstractParser):
             if not parent_id:
                 self._graph_nodes.append(node)
                 continue
-            #öröklődés kezekése
+            #öröklődés kezelése
             if node['type'] == "class_heritage":
                 heritage_name = node['name']
                 parent['extends'] = heritage_name
@@ -267,30 +278,36 @@ class JSParser(AbstractParser):
                 # Ha még mindig nincs új external node
                 if not target_id:
                     target_id = self.ensure_external_node(heritage_name, extra_nodes)
-                self._graph_edges.append((target_id, parent_id, "HERITAGE"))
+                # ITT cseréltük le a HERITAGE élt IMPLEMENTS-re a kérésed szerint
+                self._graph_edges.append((target_id, parent_id, "IMPLEMENTS"))
                 continue
+            
+            # Alapértelmezett tartalmazó él (CONTAINS)
             self._graph_edges.append((parent_id, node['id'], "CONTAINS"))
             self._graph_nodes.append(node)
+            
         self._graph_nodes.extend(extra_nodes)
 
-    def analyze_file(self, file_path: str, module_name: str):
-        if not self._language:
+    def analyze_file(self, path: str, code: str) -> dict:
+        if not self._language or not code:
             return None     
         self._graph_nodes = []
         self._graph_edges = []
         self._collected_nodes = []
-        self._module_name = module_name
+        self._module_name = path.replace("\\", "/")
+        
         try:
-            with open(file_path, 'rb') as f:
-                source_bytes = f.read()
+            source_bytes = code.encode('utf-8')
         except Exception as e:
-            print(f"Hiba a fájl olvasásakor: {e}")
+            print(f"Hiba a kódolásakor ({path}): {e}")
             return None
+            
         tree = self._parser.parse(source_bytes)
         cursor = tree.walk()
         self._collect_nodes(cursor)
         self._collect_edges()
         final_nodes = []
+        
         for n in self._graph_nodes:
             node_copy = n.copy()
             if 'ts_node' in node_copy:

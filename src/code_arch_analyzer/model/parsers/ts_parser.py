@@ -1,4 +1,4 @@
-from code_arch_analyzer.analyzer.js_parser import JSParser
+from code_arch_analyzer.model.parsers.js_parser import JSParser
 import tree_sitter_typescript as tstypescript
 from tree_sitter import Language, Parser, Node
 

@@ -1,6 +1,8 @@
-const FUNCTION_TYPES = ["function_declaration", "function_expression", "method_definition", "arrow_function"];
-const CLASS_TYPES = ["class", "class_declaration"];
+// Frissített típusok az új gráfmodell alapján
+const FUNCTION_TYPES = ["function", "method"];
+const CLASS_TYPES = ["class", "abstract_class"];
 const EXTERNAL_TYPES = ["external_module", "external_class"];
+const MODULE_TYPES = ["module"];
 
 let allElements = [];
 let cy = null;
@@ -110,20 +112,16 @@ function renderGraph(){
     cy.elements().remove();
     const elementsToAdd = filterElements(allElements, showFunctions, showClasses, showExternal);
     
-    // 1. Megszámoljuk, mennyi NODE (csomópont) van a látható gráfban
-    // Fontos: csak a node-okat számoljuk, az éleket nem, mert a node-ok foglalják a helyet.
     const nodeCount = elementsToAdd.filter(el => !el.data.source).length;
 
     cy.add(elementsToAdd);
 
-    // 2. Beállítjuk a változókat a méret alapján
     let layoutConfig = {
         name: 'fcose',
         quality: "proof",
         randomize: true, 
         animate: false,
         nodeDimensionsIncludeLabels: true,
-        // Alapértelmezett értékek (ezeket írjuk felül lentebb)
         fit: true,
         nodeRepulsion: node => 4500,
         idealEdgeLength: edge => 50,
@@ -135,23 +133,18 @@ function renderGraph(){
     console.log(`Aktív node-ok száma: ${nodeCount}`);
 
     if (nodeCount < 50) {
-        //Kicsi gráf
         layoutConfig.fit = true;
         layoutConfig.nodeRepulsion = node => 4500;
         layoutConfig.idealEdgeLength = edge => 50;
         layoutConfig.gravity = 0.5;
         layoutConfig.numIter = 1000;
-        
     } else if (nodeCount < 100) {
-        //Közepes gráf
         layoutConfig.fit = false;
         layoutConfig.nodeRepulsion = node => 15000; 
         layoutConfig.idealEdgeLength = edge => 100;
         layoutConfig.gravity = 0.2;
         layoutConfig.numIter = 2500;
-
     } else {
-        //Nagy gráf
         layoutConfig.fit = false;
         layoutConfig.nodeRepulsion = node => 45000;
         layoutConfig.idealEdgeLength = edge => 200;
@@ -182,10 +175,16 @@ function initCytoscape(){
                 style: {
                     "width": ele => 20 + (ele.degree() * 1.1),
                     "height": ele => 20 + (ele.degree() * 1.1),
+                    "shape": ele => {
+                        const t = ele.data("type");
+                        if (t === "abstract_class") return "diamond"; // Az Interface-ek / Absztrakt osztályok rombuszok
+                        if (t === "module" || t === "external_module") return "round-rectangle"; // Modulok téglaalapok
+                        return "ellipse"; // Minden más (osztály, függvény) kör
+                    },
                     "background-color": ele => {
                         const t = ele.data("type");
                         if (CLASS_TYPES.includes(t)) return "#4CC9F0";
-                        if (t === "module") return "#FFA500";
+                        if (MODULE_TYPES.includes(t)) return "#FFA500";
                         if (FUNCTION_TYPES.includes(t)) return "#43AA8B";
                         if (EXTERNAL_TYPES.includes(t)) return "#FF0000";
                         return "#999";
@@ -203,15 +202,34 @@ function initCytoscape(){
                 selector: "edge",
                 style: {
                     "width": 2,
-                    "line-color": "#888",
-                    "target-arrow-color": "#888",
+                    "curve-style": "bezier",
                     "target-arrow-shape": "triangle",
-                    "curve-style": "bezier"
+                    // Él színek az új típusok alapján
+                    "line-color": ele => {
+                        const l = ele.data("label");
+                        if (l === "IMPORT") return "#3498db";      // Kék az import
+                        if (l === "IMPLEMENTS") return "#9b59b6";  // Lila az öröklődés
+                        if (l === "CALLS") return "#e74c3c";       // Piros a hívás (későbbre)
+                        return "#888";                             // Szürke a CONTAINS
+                    },
+                    "target-arrow-color": ele => {
+                        const l = ele.data("label");
+                        if (l === "IMPORT") return "#3498db";
+                        if (l === "IMPLEMENTS") return "#9b59b6";
+                        if (l === "CALLS") return "#e74c3c";
+                        return "#888";
+                    },
+                    // Szaggatott vonal az Import és Implements élekhez
+                    "line-style": ele => {
+                        const l = ele.data("label");
+                        if (l === "IMPORT" || l === "IMPLEMENTS") return "dashed";
+                        return "solid";
+                    }
                 }
             },
             {
                 selector: ":selected",
-                style : { "border-width" : 3, "border-color" : "#FFD700", "line-color": "#333", "target-arrow-color": "#333" }
+                style : { "border-width" : 3, "border-color" : "#FFD700" }
             }
         ]
     });

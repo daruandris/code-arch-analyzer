@@ -8,7 +8,7 @@ requires-python = ">=3.9"
 dynamic = ["dependencies", "version"]
 
 [project.scripts]
-analyzer-start = "code_arch_analyzer.app:main"
+analyzer-start = "code_arch_analyzer.run:main"
 
 [tool.setuptools.dynamic]
 dependencies = {file = ["requirements.txt"]}
