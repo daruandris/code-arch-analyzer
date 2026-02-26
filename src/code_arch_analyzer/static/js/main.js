@@ -10,7 +10,8 @@ let cy = null;
 // DOM elemek
 const funcToggleBtn = document.querySelector("#showFunctionsToggle");
 const classToggleBtn = document.querySelector("#showClassesToggle");
-const extToggleBtn = document.querySelector("#showExternalToggle"); 
+const extToggleBtn = document.querySelector("#showExternalToggle");
+const callsToggleBtn = document.querySelector("#showCallsToggle");
 const cyContainer = document.querySelector("#cy");
 const uploadForm = document.querySelector("#upload_form");
 const pathInput = document.querySelector("#path_input");
@@ -73,7 +74,7 @@ function isHidden(nodeId, nodes, parentMap, visibilityCache, showFunctions, show
     return false;
 }
 
-function filterElements(elements, showFunctions, showClasses, showExternal){
+function filterElements(elements, showFunctions, showClasses, showExternal, showCalls){
     const nodes = elements.filter(el => !el.data.source);
     const edges = elements.filter(el => el.data.source);
 
@@ -91,9 +92,12 @@ function filterElements(elements, showFunctions, showClasses, showExternal){
 
     const visibleNodeIds = new Set(visibleNodes.map(n => n.data.id));
     
-    const visibleEdges = edges.filter(edge => 
-        visibleNodeIds.has(edge.data.source) && visibleNodeIds.has(edge.data.target)
-    );
+    const visibleEdges = edges.filter(edge => {
+        if (!showCalls && edge.data.label === 'CALLS') {
+            return false;
+        }
+        return visibleNodeIds.has(edge.data.source) && visibleNodeIds.has(edge.data.target);
+    });
 
     return [...visibleNodes, ...visibleEdges];
 }
@@ -104,13 +108,14 @@ function renderGraph(){
     const showFunctions = funcToggleBtn.checked;
     const showClasses = classToggleBtn.checked;
     const showExternal = extToggleBtn ? extToggleBtn.checked : true; 
+    const showCalls = callsToggleBtn ? callsToggleBtn.checked : true;
 
     if (!cy) {
         initCytoscape();
     }
 
     cy.elements().remove();
-    const elementsToAdd = filterElements(allElements, showFunctions, showClasses, showExternal);
+    const elementsToAdd = filterElements(allElements, showFunctions, showClasses, showExternal, showCalls);
     
     const nodeCount = elementsToAdd.filter(el => !el.data.source).length;
 
@@ -175,12 +180,7 @@ function initCytoscape(){
                 style: {
                     "width": ele => 20 + (ele.degree() * 1.1),
                     "height": ele => 20 + (ele.degree() * 1.1),
-                    "shape": ele => {
-                        const t = ele.data("type");
-                        if (t === "abstract_class") return "diamond"; // Az Interface-ek / Absztrakt osztályok rombuszok
-                        if (t === "module" || t === "external_module") return "round-rectangle"; // Modulok téglaalapok
-                        return "ellipse"; // Minden más (osztály, függvény) kör
-                    },
+                    "shape": ele => "ellipse",
                     "background-color": ele => {
                         const t = ele.data("type");
                         if (CLASS_TYPES.includes(t)) return "#4CC9F0";
@@ -283,6 +283,10 @@ classToggleBtn.addEventListener('change', () => {
 });
 
 extToggleBtn.addEventListener('change', () => {
+    renderGraph();
+});
+
+callsToggleBtn.addEventListener('change', () => {
     renderGraph();
 });
 

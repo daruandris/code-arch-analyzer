@@ -22,13 +22,14 @@ class ImportResolver:
                 self._handle_external_import(imp, graph_builder)
 
     def rewire_heritage_edges(self, graph_builder):
-        """A korábbi 'Heritage Javítás' fázis: kicseréli az import node-okra mutató öröklődési éleket a tényleges ősosztályokra."""
+        """Kicseréli az import node-okra mutató öröklődési éleket a tényleges ősosztályokra."""
         import_node_ids = {node["id"] for node in graph_builder.get_nodes() if node.get("type") == "import"}
         rewired_edges = []
         node_lookup = {n["id"]: n for n in graph_builder.get_nodes()}
 
         for source, target, label in graph_builder.get_edges():
-            if label == "HERITAGE" and source in import_node_ids:
+            # JAVÍTÁS: Itt HERITAGE volt, de korábban átírtuk IMPLEMENTS-re a JSParser-ben!
+            if label == "IMPLEMENTS" and source in import_node_ids:
                 new_source = self._find_real_heritage_source(source, target, node_lookup)
                 if new_source:
                     rewired_edges.append((new_source, target, label))
@@ -36,7 +37,6 @@ class ImportResolver:
             
             rewired_edges.append((source, target, label))
         
-        # Frissítjük a gráf éleit a javított listával
         graph_builder.set_edges(rewired_edges)
 
     # --- Privát segédmetódusok az Importokhoz ---
@@ -137,3 +137,99 @@ class ImportResolver:
             return self._resolution_map[import_source_id][needed_name]
             
         return None
+    def resolve_global_calls(self, graph_builder):
+        """Feloldja a hívásokat, objektum metódusokat, és eldobja a projektben nem létezőket."""
+        nodes = graph_builder.get_nodes()
+        edges = graph_builder.get_edges()
+        
+        contains_map = {}
+        implements_map = {}
+        node_lookup = {n["id"]: n for n in nodes}
+        name_to_id = {} # Osztályok és modulok nevei alapján kereséshez
+        
+        method_lookup = {} # methodName -> id
+        func_lookup = {}   # funcName -> id
+        
+        # 1. Térkép építése a gyors kereséshez
+        for n in nodes:
+            n_type = n.get("type")
+            n_name = n.get("name")
+            n_id = n["id"]
+            
+            if n_name:
+                name_to_id[n_name] = n_id
+                if n_type == "method":
+                    if n_name not in method_lookup: method_lookup[n_name] = []
+                    method_lookup[n_name].append(n_id)
+                elif n_type == "function":
+                    if n_name not in func_lookup: func_lookup[n_name] = []
+                    func_lookup[n_name].append(n_id)
+
+        # 2. Öröklődési és tartalmazási hierarchia felépítése
+        for src, trg, label in edges:
+            if label == "CONTAINS":
+                if src not in contains_map: contains_map[src] = []
+                contains_map[src].append(trg)
+            elif label == "IMPLEMENTS":
+                implements_map[trg] = src  # Trg a gyerek, src a szülő
+                
+        def find_method_in_class(class_id, method_name):
+            for child_id in contains_map.get(class_id, []):
+                child_node = node_lookup.get(child_id)
+                if child_node and child_node.get("type") == "method" and child_node.get("name") == method_name:
+                    return child_id
+            return None
+
+        def find_parent_class_of_caller(caller_id):
+            for parent_id, children in contains_map.items():
+                if caller_id in children:
+                    return parent_id
+            return None
+
+        resolved_edges = []
+        for src, trg, label in edges:
+            if label == "CALLS" and trg.startswith("UNRESOLVED_"):
+                parts = trg.split(":")
+                call_type = parts[0]
+                target_name = parts[1]
+                resolved_target = None
+                
+                # A: SUPER és THIS hívások (Pontos feloldás a hierarchiában)
+                if call_type in ("UNRESOLVED_SUPER", "UNRESOLVED_THIS"):
+                    caller_id = parts[2]
+                    class_id = find_parent_class_of_caller(caller_id)
+                    if class_id:
+                        if call_type == "UNRESOLVED_THIS":
+                            resolved_target = find_method_in_class(class_id, target_name)
+                        if not resolved_target and class_id in implements_map:
+                            parent_class_id = implements_map[class_id]
+                            resolved_target = find_method_in_class(parent_class_id, target_name)
+                            
+                # B: OBJEKTUM vagy KÜLSŐ MODUL metódus hívások (pl. myGarage.open() vagy ExternalClass.setup())
+                elif call_type == "UNRESOLVED_METHOD":
+                    receiver_name = parts[2]
+                    # Ha a pont előtti rész egy ismert osztály vagy külső modul neve
+                    if receiver_name in name_to_id:
+                        resolved_target = name_to_id[receiver_name]
+                    # Ha nem tudjuk mi az az objektum, de a projektben létezik ilyen metódus (best-effort tipp)
+                    elif target_name in method_lookup:
+                        resolved_target = method_lookup[target_name][0]
+                        
+                # C: GLOBÁLIS/LOKÁLIS függvények (pl. honk())
+                elif call_type == "UNRESOLVED_FUNC":
+                    if target_name in func_lookup:
+                        resolved_target = func_lookup[target_name][0]
+                    elif target_name in method_lookup: # Fallback, hátha valahol mégis létezik
+                        resolved_target = method_lookup[target_name][0]
+
+                # Ha sikerült feloldani, bekötjük. Ha nem (pl. console.log), akkor csendben eldobjuk!
+                if resolved_target:
+                    new_edge = (src, resolved_target, "CALLS")
+                    if new_edge not in resolved_edges:
+                        resolved_edges.append(new_edge)
+                continue
+            else:
+                if (src, trg, label) not in resolved_edges:
+                    resolved_edges.append((src, trg, label))
+                    
+        graph_builder.set_edges(resolved_edges)

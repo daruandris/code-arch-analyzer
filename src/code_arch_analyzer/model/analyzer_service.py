@@ -28,6 +28,7 @@ class AnalyzerService:
         
         self._import_resolver.resolve_imports(self.pending_imports, self.export_registry, self._graph_builder, path)
         self._import_resolver.rewire_heritage_edges(self._graph_builder)
+        self._import_resolver.resolve_global_calls(self._graph_builder)
         
         # Szabályellenőrzés
         # if self._rule_checker:
@@ -45,7 +46,7 @@ class AnalyzerService:
                 code = self._file_system.read_file(full_path)
                 
                 # A parser most már megkapja a kódot stringként az UML alapján
-                result = parser.analyze_file(full_path, code)
+                result = parser.analyze_file(rel_path, code)
                 
                 if not result:
                     continue

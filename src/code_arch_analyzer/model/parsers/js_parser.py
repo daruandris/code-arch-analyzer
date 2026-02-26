@@ -1,5 +1,6 @@
+import os
 import tree_sitter_javascript as tsjavascript
-from tree_sitter import Language, Parser, Node
+from tree_sitter import Language, Parser, Node, QueryCursor
 import ntpath
 from code_arch_analyzer.model.parsers.base_parser import BaseParser
 
@@ -23,6 +24,14 @@ class JSParser(BaseParser):
             'class_heritage': self._heritage_details,
             'expression_statement': self._expression_details
         }
+        
+        query_path = os.path.join(os.path.dirname(__file__), '..', 'queries', 'javascript.scm')
+        try:
+            with open(query_path, 'r', encoding='utf-8') as f:
+                self._query = self._language.query(f.read())
+        except Exception as e:
+            print(f"Figyelem: Nem található a javascript.scm lekérdezés: {e}")
+            self._query = None
 
     #helper methods
     def _get_node_name(self, node):
@@ -51,7 +60,6 @@ class JSParser(BaseParser):
     
     def _find_class_by_name(self, name):
         for node in self._collected_nodes:
-            # Csak a leképezett "class" típust keressük
             if node['name'] == name and node['type'] == "class":
                 return node['id']
         return None
@@ -70,10 +78,25 @@ class JSParser(BaseParser):
             extra_nodes.append({
                 "id": ext_id,
                 "name": name,
-                "type": "external_class", # Az új listád alapján external class
+                "type": "external_class",
                 "is_exported": False
             })
         return ext_id
+
+    def _find_target_by_name(self, name):
+        for node in self._collected_nodes:
+            if node['name'] == name and node['type'] in ('function', 'method', 'class'):
+                return node['id']
+        return None
+
+    def _find_enclosing_caller(self, ts_node):
+        current = ts_node.parent
+        while current:
+            for candidate in self._collected_nodes:
+                if candidate['ts_node'].id == current.id and candidate['type'] in ('function', 'method'):
+                    return candidate['id']
+            current = current.parent
+        return self._module_name
 
     #node details methods
     def _module_details(self, node):
@@ -82,7 +105,6 @@ class JSParser(BaseParser):
                 "type" : "module"}
     
     def _declaration_details(self, node):
-        # Típusok leképezése az új modellre
         mapped_type = node.type
         if node.type == 'function_declaration':
             mapped_type = 'function'
@@ -126,7 +148,6 @@ class JSParser(BaseParser):
         value_node = node.child_by_field_name('value')
         if not value_node: return None
 
-        #require
         source, accessed_property = self._find_require_info(value_node)
         if source:
             return self._create_require_node(node, source, accessed_property)
@@ -134,7 +155,6 @@ class JSParser(BaseParser):
         if not value_node.type in ('arrow_function', 'function_expression', 'class'):
             return None
             
-        # Típusok leképezése az új modellre
         mapped_type = 'function' if value_node.type in ('arrow_function', 'function_expression') else 'class'
         
         return {"name" : self._get_node_name(node), 
@@ -194,8 +214,6 @@ class JSParser(BaseParser):
         if source: return None
 
         if value_node.type not in ('arrow_function', 'function_expression', 'class'):
-            # Mivel a 'variable' típus kikerült az elvárt csúcsok közül, 
-            # egyszerűen ignoráljuk a normál változókat.
             return None
         
         return None
@@ -263,28 +281,65 @@ class JSParser(BaseParser):
         for node in self._collected_nodes:
             parent = self._find_graph_parent(node)
             parent_id = parent['id'] if parent else None
-            #Ha nincs szülő
             if not parent_id:
                 self._graph_nodes.append(node)
                 continue
-            #öröklődés kezelése
+            
             if node['type'] == "class_heritage":
                 heritage_name = node['name']
                 parent['extends'] = heritage_name
                 target_id = self._find_class_by_name(heritage_name)
-                # Ha nincs nézzük az importokat
                 if not target_id:
                     target_id = self._find_import_by_name(heritage_name)
-                # Ha még mindig nincs új external node
                 if not target_id:
                     target_id = self.ensure_external_node(heritage_name, extra_nodes)
-                # ITT cseréltük le a HERITAGE élt IMPLEMENTS-re a kérésed szerint
                 self._graph_edges.append((target_id, parent_id, "IMPLEMENTS"))
                 continue
             
-            # Alapértelmezett tartalmazó él (CONTAINS)
             self._graph_edges.append((parent_id, node['id'], "CONTAINS"))
             self._graph_nodes.append(node)
+            
+        self._graph_nodes.extend(extra_nodes)
+
+   # FRISSÍTVE: Az SCM query futtatása
+    def _process_calls(self, tree):
+        if not self._query: return
+        
+        query_cursor = QueryCursor(self._query)
+        matches = query_cursor.matches(tree.root_node)
+        
+        extra_nodes = []
+        
+        for pattern_index, match_dict in matches:
+            expr_nodes = match_dict.get("call.expr")
+            target_nodes = match_dict.get("call.target")
+            receiver_nodes = match_dict.get("call.receiver") # A pont előtti rész (pl. myGarage, ExternalClass)
+            
+            if not expr_nodes or not target_nodes:
+                continue
+                
+            expr_node = expr_nodes[0]
+            target_node = target_nodes[0]
+            target_name = target_node.text.decode('utf8')
+            receiver_name = receiver_nodes[0].text.decode('utf8') if receiver_nodes else None
+            
+            caller_id = self._find_enclosing_caller(expr_node)
+            target_id = self._find_target_by_name(target_name)
+            
+            if not target_id:
+                # Nyelvfüggetlen címkézés a resolver számára
+                if receiver_name == "super":
+                    target_id = f"UNRESOLVED_SUPER:{target_name}:{caller_id}"
+                elif receiver_name == "this":
+                    target_id = f"UNRESOLVED_THIS:{target_name}:{caller_id}"
+                elif receiver_name:
+                    # Objektumon vagy külső modulon hívott metódus
+                    target_id = f"UNRESOLVED_METHOD:{target_name}:{receiver_name}"
+                else:
+                    # Sima globális/lokális függvényhívás
+                    target_id = f"UNRESOLVED_FUNC:{target_name}"
+                
+            self._graph_edges.append((caller_id, target_id, "CALLS"))
             
         self._graph_nodes.extend(extra_nodes)
 
@@ -304,10 +359,15 @@ class JSParser(BaseParser):
             
         tree = self._parser.parse(source_bytes)
         cursor = tree.walk()
+        
+        # 1. Bejárjuk a fát (Csúcsok és strukturális élek)
         self._collect_nodes(cursor)
         self._collect_edges()
-        final_nodes = []
         
+        # 2. Lekérdezzük a hívásokat (CALLS élek)
+        self._process_calls(tree)
+        
+        final_nodes = []
         for n in self._graph_nodes:
             node_copy = n.copy()
             if 'ts_node' in node_copy:
