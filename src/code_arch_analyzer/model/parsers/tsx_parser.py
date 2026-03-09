@@ -1,6 +1,6 @@
 from code_arch_analyzer.model.parsers.ts_parser import TSParser
 import tree_sitter_typescript as tstypescript
-from tree_sitter import Language, Parser, Node
+from tree_sitter import Language, Parser
 
 
 class TSXParser(TSParser):

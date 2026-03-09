@@ -1,7 +1,6 @@
 import os
 import tree_sitter_javascript as tsjavascript
 from tree_sitter import Language, Parser, Node
-import ntpath
 from code_arch_analyzer.model.parsers.base_parser import BaseParser
 
 
@@ -170,7 +169,7 @@ class JSParser(BaseParser):
         if source:
             return self._create_require_node(node, source, accessed_property)
 
-        if not value_node.type in ("arrow_function", "function_expression", "class"):
+        if value_node.type not in ("arrow_function", "function_expression", "class"):
             return None
 
         mapped_type = (
@@ -217,7 +216,6 @@ class JSParser(BaseParser):
         return None, None
 
     def _create_require_node(self, node, source_text, accessed_property):
-        name_node = node.child_by_field_name("name")
         imported_names = []
 
         clause_text = ",".join(imported_names)
