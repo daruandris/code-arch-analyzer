@@ -1,5 +1,6 @@
 from code_arch_analyzer.model.parsers.base_parser import BaseParser
 
+
 class PHPParser(BaseParser):
     def __init__(self):
         super().__init__()

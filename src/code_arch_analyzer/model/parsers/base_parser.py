@@ -1,5 +1,6 @@
 from abc import ABC, abstractmethod
 
+
 class BaseParser(ABC):
     @abstractmethod
     def analyze_file(self, path: str, code: str) -> dict:

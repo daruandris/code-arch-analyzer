@@ -15,10 +15,10 @@ class GraphBuilder:
 
     def get_nodes(self):
         return self._nodes
-        
+
     def get_edges(self):
         return self._edges
-    
+
     def set_edges(self, new_edges: list):
         self._edges = new_edges
 
@@ -28,23 +28,27 @@ class GraphBuilder:
 
         for node in self._nodes:
             if node["type"] != "import":
-                elements.append({
-                    "data": {
-                        "id": str(node["id"]),
-                        "label": node.get("name", str(node["id"])),
-                        "type": node.get("type", "")
+                elements.append(
+                    {
+                        "data": {
+                            "id": str(node["id"]),
+                            "label": node.get("name", str(node["id"])),
+                            "type": node.get("type", ""),
+                        }
                     }
-                })
+                )
 
         for i, (source, target, label) in enumerate(self._edges):
             if source not in import_node_ids and target not in import_node_ids:
-                elements.append({
-                    "data": {
-                        "id": f"e{i}",
-                        "source": str(source),
-                        "target": str(target),
-                        "label": label
+                elements.append(
+                    {
+                        "data": {
+                            "id": f"e{i}",
+                            "source": str(source),
+                            "target": str(target),
+                            "label": label,
+                        }
                     }
-                })
+                )
 
         return {"elements": elements}

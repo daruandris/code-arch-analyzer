@@ -1,6 +1,7 @@
 import os
 
-EXCLUDED_DIRECTORIES = {"node_modules", "venv", ".git", "__pycache__"} 
+EXCLUDED_DIRECTORIES = {"node_modules", "venv", ".git", "__pycache__"}
+
 
 class FileSystem:
     def scan_directory(self, path: str):
@@ -11,7 +12,7 @@ class FileSystem:
 
     def read_file(self, path: str) -> str:
         try:
-            with open(path, 'r', encoding='utf-8', errors='ignore') as f:
+            with open(path, "r", encoding="utf-8", errors="ignore") as f:
                 return f.read()
         except Exception as e:
             print(f"Hiba a fájl olvasásakor: {e}")
