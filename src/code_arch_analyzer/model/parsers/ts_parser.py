@@ -10,7 +10,6 @@ class TSParser(JSParser):
         self._language = Language(tstypescript.language_typescript())
         self._parser = Parser(self._language)
         
-        # Betöltjük a TS specifikus lekérdezést
         query_path = os.path.join(
             os.path.dirname(__file__), "..", "queries", "typescript.scm"
         )

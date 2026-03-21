@@ -49,6 +49,126 @@ class ImportResolver:
 
         graph_builder.set_edges(rewired_edges)
 
+    def resolve_global_calls(self, graph_builder):
+        nodes = graph_builder.get_nodes()
+        edges = graph_builder.get_edges()
+
+        contains_map = {}
+        implements_map = {}
+        node_lookup = {n["id"]: n for n in nodes}
+        name_to_id = {}  
+        method_lookup = {}  
+        func_lookup = {}  
+
+        for n in nodes:
+            n_type = n.get("type")
+            n_name = n.get("name")
+            n_id = n["id"]
+
+            if n_name:
+                name_to_id[n_name] = n_id
+                if n_type == "method":
+                    if n_name not in method_lookup:
+                        method_lookup[n_name] = []
+                    method_lookup[n_name].append(n_id)
+                elif n_type == "function":
+                    if n_name not in func_lookup:
+                        func_lookup[n_name] = []
+                    func_lookup[n_name].append(n_id)
+
+        for src, trg, label, weight in edges:
+            if label == "contains":
+                if src not in contains_map:
+                    contains_map[src] = []
+                contains_map[src].append(trg)
+            elif label in ("implements", "inherits"):
+                implements_map[trg] = src  
+
+        resolved_edges = []
+        for src, trg, label, weight in edges:
+            if label == "calls" and trg.startswith("UNRESOLVED_"):
+                parts = trg.split(":")
+                call_type = parts[0]
+                target_name = parts[1]
+                resolved_target = None
+
+                if call_type in ("UNRESOLVED_SUPER", "UNRESOLVED_THIS"):
+                    caller_id = parts[2]
+                    class_id = self._find_parent_class_of_caller(caller_id, contains_map)
+                    if class_id:
+                        if call_type == "UNRESOLVED_THIS":
+                            resolved_target = self._find_method_in_class(class_id, target_name, contains_map, node_lookup)
+                        if not resolved_target and class_id in implements_map:
+                            parent_class_id = implements_map[class_id]
+                            resolved_target = self._find_method_in_class(parent_class_id, target_name, contains_map, node_lookup)
+
+                elif call_type == "UNRESOLVED_METHOD":
+                    receiver_name = parts[2]
+                    if receiver_name in name_to_id:
+                        resolved_target = name_to_id[receiver_name]
+                    elif target_name in method_lookup:
+                        resolved_target = method_lookup[target_name][0]
+
+                elif call_type == "UNRESOLVED_FUNC":
+                    if target_name in func_lookup:
+                        resolved_target = func_lookup[target_name][0]
+                    elif target_name in method_lookup:
+                        resolved_target = method_lookup[target_name][0]
+
+                if resolved_target:
+                    resolved_edges.append((src, resolved_target, "calls", weight))
+                continue
+
+            elif label == "references" and trg.startswith("UNRESOLVED_ATTR"):
+                parts = trg.split(":")
+                target_name = parts[1]
+                class_id = parts[2] if len(parts) > 2 and parts[2] != "None" else None
+                resolved_target = None
+                
+                if class_id:
+                    resolved_target = self._find_attr_in_class(class_id, target_name, contains_map, node_lookup)
+                    if not resolved_target and class_id in implements_map:
+                        parent_class_id = implements_map[class_id]
+                        resolved_target = self._find_attr_in_class(parent_class_id, target_name, contains_map, node_lookup)
+                        
+                if resolved_target:
+                    resolved_edges.append((src, resolved_target, "references", weight))
+                continue
+
+            else:
+                resolved_edges.append((src, trg, label, weight))
+
+        graph_builder.set_edges(resolved_edges)
+
+    def _resolve_path(
+        self, current_dir: str, import_source: str, project_root_path: str
+    ) -> str:
+        base_path = os.path.normpath(os.path.join(current_dir, import_source))
+        full_path = None
+
+        if os.path.isfile(base_path):
+            full_path = base_path
+        else:
+            found = False
+            for ext in self.supported_extensions:
+                candidate = base_path + ext
+                if os.path.isfile(candidate):
+                    full_path = candidate
+                    found = True
+                    break
+
+            if not found and os.path.isdir(base_path):
+                for ext in self.supported_extensions:
+                    candidate = os.path.join(base_path, f"index{ext}")
+                    if os.path.isfile(candidate):
+                        full_path = candidate
+                        found = True
+                        break
+
+        if full_path and full_path.startswith(project_root_path):
+            return os.path.relpath(full_path, project_root_path).replace("\\", "/")
+        return None
+
     def _handle_internal_import(
         self, imp, target_rel_path, export_registry, graph_builder
     ):
@@ -110,35 +230,6 @@ class ImportResolver:
         self._external_items[key] = item_id
         return item_id
 
-    def _resolve_path(
-        self, current_dir: str, import_source: str, project_root_path: str
-    ) -> str:
-        base_path = os.path.normpath(os.path.join(current_dir, import_source))
-        full_path = None
-
-        if os.path.isfile(base_path):
-            full_path = base_path
-        else:
-            found = False
-            for ext in self.supported_extensions:
-                candidate = base_path + ext
-                if os.path.isfile(candidate):
-                    full_path = candidate
-                    found = True
-                    break
-
-            if not found and os.path.isdir(base_path):
-                for ext in self.supported_extensions:
-                    candidate = os.path.join(base_path, f"index{ext}")
-                    if os.path.isfile(candidate):
-                        full_path = candidate
-                        found = True
-                        break
-
-        if full_path and full_path.startswith(project_root_path):
-            return os.path.relpath(full_path, project_root_path).replace("\\", "/")
-        return None
-
     def _find_real_heritage_sources(self, import_source_id, child_id, node_lookup, original_label):
         child_node = node_lookup.get(child_id)
         if not child_node or "heritage" not in child_node:
@@ -149,130 +240,35 @@ class ImportResolver:
         resolved = []
         if import_source_id in self._resolution_map:
             for rel_type, needed_name in heritage_list:
-                # Megvizsgáljuk, hogy az adott kapcsolat típusa egyezik-e (inherits/implements)
                 if rel_type == original_label and needed_name in self._resolution_map[import_source_id]:
                     resolved.append(self._resolution_map[import_source_id][needed_name])
-                    
+                   
         return resolved
 
-    def resolve_global_calls(self, graph_builder):
-        nodes = graph_builder.get_nodes()
-        edges = graph_builder.get_edges()
+    def _find_method_in_class(self, class_id, method_name, contains_map, node_lookup):
+        for child_id in contains_map.get(class_id, []):
+            child_node = node_lookup.get(child_id)
+            if (
+                child_node
+                and child_node.get("type") == "method"
+                and child_node.get("name") == method_name
+            ):
+                return child_id
+        return None
 
-        contains_map = {}
-        implements_map = {}
-        node_lookup = {n["id"]: n for n in nodes}
-        name_to_id = {}  
-        method_lookup = {}  
-        func_lookup = {}  
+    def _find_attr_in_class(self, class_id, attr_name, contains_map, node_lookup):
+        for child_id in contains_map.get(class_id, []):
+            child_node = node_lookup.get(child_id)
+            if (
+                child_node
+                and child_node.get("type") == "attribute"
+                and child_node.get("name") == attr_name
+            ):
+                return child_id
+        return None
 
-        for n in nodes:
-            n_type = n.get("type")
-            n_name = n.get("name")
-            n_id = n["id"]
-
-            if n_name:
-                name_to_id[n_name] = n_id
-                if n_type == "method":
-                    if n_name not in method_lookup:
-                        method_lookup[n_name] = []
-                    method_lookup[n_name].append(n_id)
-                elif n_type == "function":
-                    if n_name not in func_lookup:
-                        func_lookup[n_name] = []
-                    func_lookup[n_name].append(n_id)
-
-        for src, trg, label, weight in edges:
-            if label == "contains":
-                if src not in contains_map:
-                    contains_map[src] = []
-                contains_map[src].append(trg)
-            elif label in ("implements", "inherits"):
-                implements_map[trg] = src  
-
-        def find_method_in_class(class_id, method_name):
-            for child_id in contains_map.get(class_id, []):
-                child_node = node_lookup.get(child_id)
-                if (
-                    child_node
-                    and child_node.get("type") == "method"
-                    and child_node.get("name") == method_name
-                ):
-                    return child_id
-            return None
-
-        def find_attr_in_class(class_id, attr_name):
-            for child_id in contains_map.get(class_id, []):
-                child_node = node_lookup.get(child_id)
-                if (
-                    child_node
-                    and child_node.get("type") == "attribute"
-                    and child_node.get("name") == attr_name
-                ):
-                    return child_id
-            return None
-
-        def find_parent_class_of_caller(caller_id):
-            for parent_id, children in contains_map.items():
-                if caller_id in children:
-                    return parent_id
-            return None
-
-        resolved_edges = []
-        for src, trg, label, weight in edges:
-            # 1. HÍVÁSOK (CALLS)
-            if label == "calls" and trg.startswith("UNRESOLVED_"):
-                parts = trg.split(":")
-                call_type = parts[0]
-                target_name = parts[1]
-                resolved_target = None
-
-                if call_type in ("UNRESOLVED_SUPER", "UNRESOLVED_THIS"):
-                    caller_id = parts[2]
-                    class_id = find_parent_class_of_caller(caller_id)
-                    if class_id:
-                        if call_type == "UNRESOLVED_THIS":
-                            resolved_target = find_method_in_class(class_id, target_name)
-                        if not resolved_target and class_id in implements_map:
-                            parent_class_id = implements_map[class_id]
-                            resolved_target = find_method_in_class(parent_class_id, target_name)
-
-                elif call_type == "UNRESOLVED_METHOD":
-                    receiver_name = parts[2]
-                    if receiver_name in name_to_id:
-                        resolved_target = name_to_id[receiver_name]
-                    elif target_name in method_lookup:
-                        resolved_target = method_lookup[target_name][0]
-
-                elif call_type == "UNRESOLVED_FUNC":
-                    if target_name in func_lookup:
-                        resolved_target = func_lookup[target_name][0]
-                    elif target_name in method_lookup:
-                        resolved_target = method_lookup[target_name][0]
-
-                if resolved_target:
-                    resolved_edges.append((src, resolved_target, "calls", weight))
-                continue
-
-            # 2. HIVATKOZÁSOK (REFERENCES)
-            elif label == "references" and trg.startswith("UNRESOLVED_ATTR"):
-                parts = trg.split(":")
-                target_name = parts[1]
-                class_id = parts[2] if len(parts) > 2 and parts[2] != "None" else None
-                resolved_target = None
-                
-                if class_id:
-                    resolved_target = find_attr_in_class(class_id, target_name)
-                    if not resolved_target and class_id in implements_map:
-                        parent_class_id = implements_map[class_id]
-                        resolved_target = find_attr_in_class(parent_class_id, target_name)
-                        
-                if resolved_target:
-                    resolved_edges.append((src, resolved_target, "references", weight))
-                continue
-
-            # 3. NORMÁL ÉLEK
-            else:
-                resolved_edges.append((src, trg, label, weight))
-
-        graph_builder.set_edges(resolved_edges)
+    def _find_parent_class_of_caller(self, caller_id, contains_map):
+        for parent_id, children in contains_map.items():
+            if caller_id in children:
+                return parent_id
+        return None

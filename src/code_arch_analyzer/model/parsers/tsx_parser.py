@@ -10,7 +10,6 @@ class TSXParser(TSParser):
         self._language = Language(tstypescript.language_tsx())
         self._parser = Parser(self._language)
 
-        # Betöltjük a TSX specifikus lekérdezést
         query_path = os.path.join(
             os.path.dirname(__file__), "..", "queries", "typescript.scm"
         )
