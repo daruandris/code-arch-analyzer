@@ -22,3 +22,10 @@ where = ["src"]
 
 [tool.setuptools.package-data]
 "code_arch_analyzer" = ["static/**/*", "templates/**/*", "queries/**/*"]
+
+[tool.coverage.run]
+omit = [
+    "src/code_arch_analyzer/controllers/*",
+    "src/code_arch_analyzer/run.py",
+    "*/__init__.py"
+]
