@@ -1,6 +1,7 @@
-from code_arch_analyzer.analyzer.abstract_parser import AbstractParser
+from code_arch_analyzer.model.parsers.base_parser import BaseParser
 
-class PYParser(AbstractParser):
+
+class CSParser(BaseParser):
     def __init__(self):
         super().__init__()
 

@@ -1,3 +1,5 @@
+[![CI/CD pipeline](https://github.com/daruandris/code-arch-analyzer/actions/workflows/main.yml/badge.svg)](https://github.com/daruandris/code-arch-analyzer/actions/workflows/main.yml)
+
 # Code Architecture Analyzer
 
 Ez a projekt a Bsc szakdolgozatom keretében készült. Az alkalmazás célja szoftverprojektek forráskódjának statikus elemzése, komponens-gráfok generálása és architekturális metrikák vizualizációja.
