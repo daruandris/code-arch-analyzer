@@ -1,13 +1,12 @@
-; -- Alap JS Osztályok, függvények, metódusok --
+; -- Alap JS Osztályok, függvények, metódusok, attribútumok --
 (class_declaration) @decl.class
 (function_declaration) @decl.function
 (method_definition) @decl.method
+(public_field_definition name: (property_identifier) @decl.attribute)
 
 ; -- TypeScript specifikus deklarációk --
-(abstract_class_declaration) @decl.abstract_class
+(abstract_class_declaration) @decl.abstractclass
 (interface_declaration) @decl.interface
-(type_alias_declaration) @decl.type_alias
-(enum_declaration) @decl.enum
 
 ; -- Változóhoz rendelt függvény/osztály --
 (variable_declarator 
@@ -31,3 +30,9 @@
       property: (property_identifier) @call.target)
   ]
 ) @call.expr
+
+; -- Hivatkozások --
+(member_expression 
+  object: (this) 
+  property: (property_identifier) @ref.attribute
+)

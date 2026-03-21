@@ -3,11 +3,24 @@
 (function_declaration) @decl.function
 (method_definition) @decl.method
 
-; -- Változóhoz rendelt függvény/osztály (pl. const arrowFunc = () => {}) --
+; -- Változóhoz rendelt függvény/osztály --
 (variable_declarator 
   value: [(arrow_function) (function_expression)]) @decl.var_func
 (variable_declarator 
   value: (class)) @decl.var_class
+
+; -- Attribútumok (Osztály változók) --
+(field_definition property: (property_identifier) @decl.attribute)
+
+
+; Változó inicializálása a konstruktorban (pl. this.valami = ...)
+(expression_statement
+  (assignment_expression
+    left: (member_expression
+      object: (this)
+      property: (property_identifier) @decl.attribute)
+  )
+)
 
 ; -- ES6 Importok --
 (import_statement) @import.stmt
@@ -42,3 +55,9 @@
       property: (property_identifier) @call.target)
   ]
 ) @call.expr
+
+; -- Hivatkozások (Attribútum használata pl. this.prop) --
+(member_expression 
+  object: (this) 
+  property: (property_identifier) @ref.attribute
+)

@@ -1,8 +1,9 @@
-// Frissített típusok az új gráfmodell alapján
+// Frissített típusok az elméleti (matematikai) modell alapján
 const FUNCTION_TYPES = ["function", "method"];
-const CLASS_TYPES = ["class", "abstract_class"];
-const EXTERNAL_TYPES = ["external_module", "external_class"];
+const CLASS_TYPES = ["class", "abstractclass", "interface"];
+const EXTERNAL_TYPES = ["extmodule", "extclass"];
 const MODULE_TYPES = ["module"];
+const ATTRIBUTE_TYPES = ["attribute"];
 
 let allElements = [];
 let cy = null;
@@ -12,11 +13,12 @@ const funcToggleBtn = document.querySelector("#showFunctionsToggle");
 const classToggleBtn = document.querySelector("#showClassesToggle");
 const extToggleBtn = document.querySelector("#showExternalToggle");
 const callsToggleBtn = document.querySelector("#showCallsToggle");
+const attrToggleBtn = document.querySelector("#showAttributesToggle");
 const cyContainer = document.querySelector("#cy");
 const uploadForm = document.querySelector("#upload_form");
 const pathInput = document.querySelector("#path_input");
 
-//függvények
+// Tippy (Tooltip) segédfüggvény
 function makeTippy(ele, textContent){
     if (typeof ele.popperRef !== 'function') return null;
     const ref = ele.popperRef();
@@ -42,28 +44,29 @@ function makeTippy(ele, textContent){
     });
 }
 
-function isExplicitlyHidden(node, showFunctions, showClasses, showExternal){
+function isExplicitlyHidden(node, showFunctions, showClasses, showExternal, showAttributes){
     const type = node.data.type;
     if (!showFunctions && FUNCTION_TYPES.includes(type)) return true;
     if (!showClasses && CLASS_TYPES.includes(type)) return true;
     if (!showExternal && EXTERNAL_TYPES.includes(type)) return true;
+    if (!showAttributes && ATTRIBUTE_TYPES.includes(type)) return true;
     return false;
 }
 
-function isHidden(nodeId, nodes, parentMap, visibilityCache, showFunctions, showClasses, showExternal){
+function isHidden(nodeId, nodes, parentMap, visibilityCache, showFunctions, showClasses, showExternal, showAttributes){
     if (visibilityCache[nodeId] !== undefined) return visibilityCache[nodeId];
-
+    
     const node = nodes.find(n => n.data.id === nodeId);
     if (!node) return true;
 
-    if (isExplicitlyHidden(node, showFunctions, showClasses, showExternal)) {
+    if (isExplicitlyHidden(node, showFunctions, showClasses, showExternal, showAttributes)) {
         visibilityCache[nodeId] = true;
         return true;
     }
 
     const parentId = parentMap[nodeId];
     if (parentId) {
-        const parentHidden = isHidden(parentId, nodes, parentMap, visibilityCache, showFunctions, showClasses, showExternal);
+        const parentHidden = isHidden(parentId, nodes, parentMap, visibilityCache, showFunctions, showClasses, showExternal, showAttributes);
         if (parentHidden) {
             visibilityCache[nodeId] = true;
             return true;
@@ -74,26 +77,26 @@ function isHidden(nodeId, nodes, parentMap, visibilityCache, showFunctions, show
     return false;
 }
 
-function filterElements(elements, showFunctions, showClasses, showExternal, showCalls){
+function filterElements(elements, showFunctions, showClasses, showExternal, showAttributes, showCalls){
     const nodes = elements.filter(el => !el.data.source);
     const edges = elements.filter(el => el.data.source);
 
     const parentMap = {};
     edges.forEach(edge => {
-        if (edge.data.label === 'CONTAINS') {
+        if (edge.data.label === 'contains') {
             parentMap[edge.data.target] = edge.data.source;
         }
     });
 
     const visibilityCache = {};
     const visibleNodes = nodes.filter(node => 
-        !isHidden(node.data.id, nodes, parentMap, visibilityCache, showFunctions, showClasses, showExternal)
+        !isHidden(node.data.id, nodes, parentMap, visibilityCache, showFunctions, showClasses, showExternal, showAttributes)
     );
 
     const visibleNodeIds = new Set(visibleNodes.map(n => n.data.id));
     
     const visibleEdges = edges.filter(edge => {
-        if (!showCalls && edge.data.label === 'CALLS') {
+        if (!showCalls && (edge.data.label === 'calls' || edge.data.label === 'references')) {
             return false;
         }
         return visibleNodeIds.has(edge.data.source) && visibleNodeIds.has(edge.data.target);
@@ -107,7 +110,8 @@ function renderGraph(){
 
     const showFunctions = funcToggleBtn.checked;
     const showClasses = classToggleBtn.checked;
-    const showExternal = extToggleBtn ? extToggleBtn.checked : true; 
+    const showExternal = extToggleBtn ? extToggleBtn.checked : true;
+    const showAttributes = attrToggleBtn ? attrToggleBtn.checked : true;
     const showCalls = callsToggleBtn ? callsToggleBtn.checked : true;
 
     if (!cy) {
@@ -115,7 +119,7 @@ function renderGraph(){
     }
 
     cy.elements().remove();
-    const elementsToAdd = filterElements(allElements, showFunctions, showClasses, showExternal, showCalls);
+    const elementsToAdd = filterElements(allElements, showFunctions, showClasses, showExternal, showAttributes, showCalls);
     
     const nodeCount = elementsToAdd.filter(el => !el.data.source).length;
 
@@ -156,7 +160,6 @@ function renderGraph(){
     }
 
     cy.layout(layoutConfig).run();
-    
     if (!layoutConfig.fit) {
         cy.zoom(1);
         cy.center();
@@ -174,20 +177,26 @@ function initCytoscape(){
         elements: [],
         style: [
             {
-                selector: "node",
+                // Csak azokra a node-okra teszünk feliratot, amiknek van label adatuk
+                selector: "node[label]", 
                 style: {
                     "width": ele => 20 + (ele.degree() * 1.1),
                     "height": ele => 20 + (ele.degree() * 1.1),
-                    "shape": ele => "ellipse",
+                    "shape": ele => {
+                        const t = ele.data("type");
+                        if (ATTRIBUTE_TYPES.includes(t)) return "diamond";
+                        return "ellipse";
+                    },
                     "background-color": ele => {
                         const t = ele.data("type");
                         if (CLASS_TYPES.includes(t)) return "#4CC9F0";
                         if (MODULE_TYPES.includes(t)) return "#FFA500";
                         if (FUNCTION_TYPES.includes(t)) return "#43AA8B";
                         if (EXTERNAL_TYPES.includes(t)) return "#FF0000";
+                        if (ATTRIBUTE_TYPES.includes(t)) return "#F9C74F";
                         return "#999";
                     },
-                    "label": "data(label)",
+                    "label": "data(label)", // Csak a node-oknál marad meg a felirat
                     "color": "#fff",
                     "font-size": 12,
                     "text-valign": "center",
@@ -199,28 +208,36 @@ function initCytoscape(){
             {
                 selector: "edge",
                 style: {
-                    "width": 2,
+                    // Élsúly (ω) szerinti vastagság marad
+                    "width": ele => {
+                        const w = ele.data("weight") || 1;
+                        return 1 + (w * 0.8);
+                    },
                     "curve-style": "bezier",
                     "target-arrow-shape": "triangle",
-                    // Él színek az új típusok alapján
+                    
+                    // Kért módosítás: NINCS felirat (label) az éleken [cite: 203, 204]
+                    
                     "line-color": ele => {
                         const l = ele.data("label");
-                        if (l === "IMPORT") return "#3498db";      // Kék az import
-                        if (l === "IMPLEMENTS") return "#9b59b6";  // Lila az öröklődés
-                        if (l === "CALLS") return "#e74c3c";       // Piros a hívás (későbbre)
-                        return "#888";                             // Szürke a CONTAINS
+                        if (l === "imports") return "#3498db";
+                        if (l === "implements" || l === "inherits") return "#9b59b6";
+                        if (l === "calls") return "#e74c3c";
+                        if (l === "references") return "#F9C74F";
+                        return "#888"; 
                     },
                     "target-arrow-color": ele => {
                         const l = ele.data("label");
-                        if (l === "IMPORT") return "#3498db";
-                        if (l === "IMPLEMENTS") return "#9b59b6";
-                        if (l === "CALLS") return "#e74c3c";
+                        if (l === "imports") return "#3498db";
+                        if (l === "implements" || l === "inherits") return "#9b59b6";
+                        if (l === "calls") return "#e74c3c";
+                        if (l === "references") return "#F9C74F";
                         return "#888";
                     },
-                    // Szaggatott vonal az Import és Implements élekhez
                     "line-style": ele => {
                         const l = ele.data("label");
-                        if (l === "IMPORT" || l === "IMPLEMENTS") return "dashed";
+                        if (l === "imports" || l === "implements" || l === "inherits") return "dashed";
+                        if (l === "references") return "dotted";
                         return "solid";
                     }
                 }
@@ -258,6 +275,7 @@ function initCytoscape(){
                 <div style="font-family: monospace; font-size: 12px;">
                     <strong style="color: #FFA500;">EDGE</strong><br>
                     <b>Type:</b> ${data.label || 'Rel'}<br>
+                    <b>Weight (ω):</b> ${data.weight || 1}<br>
                 </div>`;
         }
         activeTippy = makeTippy(ele, contentHtml);
@@ -265,28 +283,25 @@ function initCytoscape(){
     });
 }
 
-//eseménykezelők hozzáadása
+// Eseménykezelők
+const renderOnChange = () => renderGraph();
+
 funcToggleBtn.addEventListener('change', () => {
     if (funcToggleBtn.checked && !classToggleBtn.checked) {
         classToggleBtn.checked = true;
     }
     renderGraph();
 });
-
 classToggleBtn.addEventListener('change', () => {
     if (!classToggleBtn.checked) {
         funcToggleBtn.checked = false;
+        if (attrToggleBtn) attrToggleBtn.checked = false;
     }
     renderGraph();
 });
-
-extToggleBtn.addEventListener('change', () => {
-    renderGraph();
-});
-
-callsToggleBtn.addEventListener('change', () => {
-    renderGraph();
-});
+if (attrToggleBtn) attrToggleBtn.addEventListener('change', renderOnChange);
+if (extToggleBtn) extToggleBtn.addEventListener('change', renderOnChange);
+if (callsToggleBtn) callsToggleBtn.addEventListener('change', renderOnChange);
 
 uploadForm.addEventListener("submit", async (e) => {
     e.preventDefault();

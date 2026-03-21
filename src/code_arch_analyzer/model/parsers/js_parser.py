@@ -23,21 +23,41 @@ class JSParser(BaseParser):
             print(f"Figyelem: Nem található a javascript.scm lekérdezés: {e}")
             self._query = None
 
-    # --- Segédmetódusok ---
-
     def _get_node_name(self, node: Node):
-        if node.type in ("variable_declarator", "expression_statement", "assignment_expression"):
-            if node.type == "expression_statement":
-                node = node.child(0)
-            if node and node.type == "assignment_expression":
-                name_node = node.child_by_field_name("left")
-            else:
-                name_node = node.child_by_field_name("name")
-        else:
-            name_node = node.child_by_field_name("name")
-            
-        return name_node.text.decode("utf8") if name_node else None
+        # 1. Ha a csomópont maga egy azonosító (SCM capture esetén ez jön az attribútumoknál)
+        if node.type in ("identifier", "property_identifier", "type_identifier"):
+            return node.text.decode("utf8")
 
+        # 2. Ha ez egy property hivatkozás (pl. this.name)
+        if node.type == "member_expression":
+            prop = node.child_by_field_name("property")
+            if prop:
+                return prop.text.decode("utf8")
+        
+        # 3. Ha ez egy értékadás (this.name = "Foo")
+        if node.type == "assignment_expression":
+            left = node.child_by_field_name("left")
+            if left:
+                return self._get_node_name(left)
+
+        # 4. Ha ez egy TS mező vagy JS field definition
+        if node.type in ("public_field_definition", "field_definition"):
+            name_node = node.child_by_field_name("name") or node.child_by_field_name("property")
+            if name_node:
+                return name_node.text.decode("utf8")
+
+        # 5. Általános eset (Class, Function, Method név mezővel)
+        name_node = node.child_by_field_name("name")
+        if name_node:
+            return name_node.text.decode("utf8")
+
+        # 6. Fallback: Megkeressük az első azonosító jellegű gyereket
+        for child in node.children:
+            if child.type in ("identifier", "property_identifier", "type_identifier"):
+                return child.text.decode("utf8")
+        
+        return node.text.decode("utf8") if node else None
+    
     def _is_exported(self, node: Node):
         return node.parent and (
             node.parent.type == "export_statement"
@@ -62,8 +82,7 @@ class JSParser(BaseParser):
 
     def _find_class_by_name(self, name: str):
         for node in self._collected_nodes:
-            # JAVÍTÁS: Keresés kiterjesztése az összes osztályszerű elemre
-            if node.get("name") == name and node.get("type") in ("class", "abstract_class", "interface"):
+            if node.get("name") == name and node.get("type") in ("class", "abstractclass", "interface"):
                 return node["id"]
         return None
 
@@ -74,7 +93,7 @@ class JSParser(BaseParser):
         return None
 
     def ensure_external_node(self, name: str, extra_nodes: list):
-        ext_id = f"external_{name}"
+        ext_id = f"ext_item_{name}"
         exists = any(n["id"] == ext_id for n in self._graph_nodes) or any(
             n["id"] == ext_id for n in extra_nodes
         )
@@ -83,7 +102,7 @@ class JSParser(BaseParser):
                 {
                     "id": ext_id,
                     "name": name,
-                    "type": "external_class",
+                    "type": "extclass",  # Elmélet szerinti pontos típus
                     "is_exported": False,
                 }
             )
@@ -103,8 +122,15 @@ class JSParser(BaseParser):
                     return candidate["id"]
             current = current.parent
         return self._module_name
-
-    # --- Kinyerő metódusok ---
+        
+    def _find_enclosing_class(self, ts_node: Node):
+        current = ts_node.parent
+        while current:
+            for candidate in self._collected_nodes:
+                if candidate["ts_node"].id == current.id and candidate.get("type") in ("class", "abstractclass"):
+                    return candidate["id"]
+            current = current.parent
+        return None
 
     def _extract_es6_import(self, node: Node):
         source_node = node.child_by_field_name("source")
@@ -191,19 +217,15 @@ class JSParser(BaseParser):
             "imported_names": imported_names,
         }
 
-    # --- Fő feldolgozó logikák (SCM Alapján) ---
-
     def _process_nodes(self, tree):
         if not self._query:
             return
 
         query_cursor = QueryCursor(self._query)
-        # Itt captures() helyett a nálad is jól működő matches()-t használjuk
         matches = query_cursor.matches(tree.root_node)
 
         processed_ids = set()
 
-        # Fő fájl (modul) regisztrálása
         self._collected_nodes.append({
             "id": self._module_name,
             "name": self._module_name,
@@ -214,7 +236,7 @@ class JSParser(BaseParser):
 
         for pattern_index, match_dict in matches:
             for tag, nodes in match_dict.items():
-                if tag.startswith("call."):
+                if tag.startswith("call.") or tag.startswith("ref."):
                     continue
 
                 for node in nodes:
@@ -224,20 +246,19 @@ class JSParser(BaseParser):
                     details = None
                     name = self._get_node_name(node)
 
+                    # Típusok szigorú illesztése az elméleti halmazhoz
                     if tag in ("decl.class", "decl.var_class"):
                         details = {"name": name, "type": "class"}
-                    elif tag == "decl.abstract_class":
-                        details = {"name": name, "type": "abstract_class"}
+                    elif tag == "decl.abstractclass":
+                        details = {"name": name, "type": "abstractclass"}
                     elif tag == "decl.interface":
                         details = {"name": name, "type": "interface"}
-                    elif tag == "decl.type_alias":
-                        details = {"name": name, "type": "type_alias"}
-                    elif tag == "decl.enum":
-                        details = {"name": name, "type": "enum"}
                     elif tag in ("decl.function", "decl.var_func"):
                         details = {"name": name, "type": "function"}
                     elif tag == "decl.method":
                         details = {"name": name, "type": "method"}
+                    elif tag == "decl.attribute":
+                        details = {"name": name, "type": "attribute"}
                     elif tag == "import.stmt":
                         details = self._extract_es6_import(node)
                     elif tag.startswith("import.require"):
@@ -251,28 +272,30 @@ class JSParser(BaseParser):
                         details.setdefault("import_source", None)
                         details.setdefault("imported_names", [])
 
-                        # JAVÍTÁS: Univerzális Extends és Implements kinyerés (JS és TS támogatás egyben)
-                        if details["type"] in ("class", "abstract_class", "interface"):
-                            details["extends"] = []
+                        # JAVÍTÁS: Kettébontva inherits és implements alapú élekre
+                        if details["type"] in ("class", "abstractclass", "interface"):
+                            details["heritage"] = []
                             
-                            def extract_types(n):
+                            def extract_types(n, rel_type):
                                 for item in n.children:
-                                    # 1. Ha megtalálta a tényleges nevet (JS és TS is ide fut ki végül)
                                     if item.type in ("identifier", "type_identifier", "member_expression"):
-                                        details["extends"].append(item.text.decode('utf8'))
-                                    # 2. TS Generikusok (pl. Box<Dog> -> Box)
+                                        details["heritage"].append((rel_type, item.text.decode('utf8')))
                                     elif item.type == "generic_type":
                                         base = item.child(0)
                                         if base:
-                                            details["extends"].append(base.text.decode('utf8'))
-                                    # 3. Kicsomagolja a TS/JS rétegeket (rekurzió)
-                                    elif item.type in ("extends_clause", "implements_clause", "type_list"):
-                                        extract_types(item)
+                                            details["heritage"].append((rel_type, base.text.decode('utf8')))
+                                    elif item.type in ("extends_clause", "class_heritage"):
+                                        extract_types(item, "inherits")
+                                    elif item.type == "implements_clause":
+                                        extract_types(item, "implements")
+                                    elif item.type == "type_list":
+                                        extract_types(item, rel_type)
 
-                            # Ráküldjük a segédfüggvényt a megfelelő gyökér node-okra
                             for child in node.children:
-                                if child.type in ("class_heritage", "extends_clause", "implements_clause"):
-                                    extract_types(child)
+                                if child.type in ("class_heritage", "extends_clause"):
+                                    extract_types(child, "inherits")
+                                elif child.type == "implements_clause":
+                                    extract_types(child, "implements")
 
                         self._collected_nodes.append(details)
 
@@ -283,21 +306,28 @@ class JSParser(BaseParser):
                 self._graph_nodes.append(node)
                 continue
 
-            parent = self._find_graph_parent(node)
-            parent_id = parent["id"] if parent else self._module_name
+            # JAVÍTÁS: Ha attribútumról van szó, akkor ne a közvetlen szülőt (ami metódus is lehet)
+            # hanem az őt tartalmazó osztályt keressük meg szülőnek!
+            if node["type"] == "attribute":
+                parent_id = self._find_enclosing_class(node["ts_node"])
+                if not parent_id:
+                    parent_id = self._module_name
+            else:
+                parent = self._find_graph_parent(node)
+                parent_id = parent["id"] if parent else self._module_name
 
-            # Öröklődési (IMPLEMENTS) él felépítése
-            if node.get("type") in ("class", "abstract_class", "interface") and node.get("extends"):
-                for heritage_name in node["extends"]:
+            # Dinamikus inherits vagy implements él felépítése
+            if node.get("type") in ("class", "abstractclass", "interface") and node.get("heritage"):
+                for rel_type, heritage_name in node["heritage"]:
                     target_id = self._find_class_by_name(heritage_name)
                     if not target_id:
                         target_id = self._find_import_by_name(heritage_name)
                     if not target_id:
                         target_id = self.ensure_external_node(heritage_name, extra_nodes)
-                    self._graph_edges.append((target_id, node["id"], "IMPLEMENTS"))
+                    self._graph_edges.append((target_id, node["id"], rel_type))
 
-            # Struktúra (CONTAINS) él
-            self._graph_edges.append((parent_id, node["id"], "CONTAINS"))
+            # Tartalmazási él
+            self._graph_edges.append((parent_id, node["id"], "contains"))
             self._graph_nodes.append(node)
 
         self._graph_nodes.extend(extra_nodes)
@@ -337,7 +367,30 @@ class JSParser(BaseParser):
                 else:
                     target_id = f"UNRESOLVED_FUNC:{target_name}"
 
-            self._graph_edges.append((caller_id, target_id, "CALLS"))
+            self._graph_edges.append((caller_id, target_id, "calls"))
+
+    def _process_references(self, tree):
+        """Kikeresi a változó/attribútum hivatkozásokat (references), amire a kohéziós metrikáknál van szükség."""
+        if not self._query:
+            return
+
+        query_cursor = QueryCursor(self._query)
+        matches = query_cursor.matches(tree.root_node)
+
+        for pattern_index, match_dict in matches:
+            ref_nodes = match_dict.get("ref.attribute")
+            if not ref_nodes:
+                continue
+                
+            for node in ref_nodes:
+                target_name = node.text.decode("utf8")
+                caller_id = self._find_enclosing_caller(node)
+                class_id = self._find_enclosing_class(node)
+                
+                # Egyelőre UNRESOLVED_ATTR-ként kötjük be, az ImportResolver majd a helyére húzza,
+                # vagy a GraphBuilderben marad, és a metrika tudja majd használni azonosító alapján!
+                target_id = f"UNRESOLVED_ATTR:{target_name}:{class_id}"
+                self._graph_edges.append((caller_id, target_id, "references"))
 
     def analyze_file(self, path: str, code: str) -> dict:
         if not self._language or not code:
@@ -356,16 +409,11 @@ class JSParser(BaseParser):
 
         tree = self._parser.parse(source_bytes)
 
-        # 1. Csomópontok lekérdezése SCM captures alapján
         self._process_nodes(tree)
-
-        # 2. Hierarchia (CONTAINS) és Öröklődés (IMPLEMENTS) generálása
         self._build_edges()
-
-        # 3. Hívások (CALLS) lekérdezése és bekötése
         self._process_calls(tree)
+        self._process_references(tree)
 
-        # 4. ts_node objektumok eltakarítása a JSON kompatibilitásért
         final_nodes = []
         for n in self._graph_nodes:
             node_copy = n.copy()
