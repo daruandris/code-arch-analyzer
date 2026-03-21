@@ -5,6 +5,7 @@ from code_arch_analyzer.model.import_resolver import ImportResolver
 
 # from app.models.rules import RuleChecker
 from code_arch_analyzer.model.parsers.js_parser import JSParser
+from code_arch_analyzer.model.parsers.ts_parser import TSParser
 
 # Importáld a többi parsert is...
 
@@ -19,6 +20,7 @@ class AnalyzerService:
         # Parserek regisztrálása
         self._parsers = {
             ".js": JSParser(),
+            ".ts": TSParser(),
             # '.py': PYParser(),
             # ...
         }

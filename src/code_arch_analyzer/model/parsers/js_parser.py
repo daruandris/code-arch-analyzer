@@ -12,19 +12,7 @@ class JSParser(BaseParser):
         self._collected_nodes = []
         self._graph_nodes = []
         self._graph_edges = []
-        self._handlers = {
-            "program": self._module_details,
-            "function_declaration": self._declaration_details,
-            "class_declaration": self._declaration_details,
-            "method_definition": self._declaration_details,
-            "import_statement": self._import_details,
-            "variable_declarator": self._variable_declarator_details,
-            "lexical_declaration": self._lexical_declaration_details,
-            "variable_declaration": self._lexical_declaration_details,
-            "class_heritage": self._heritage_details,
-            "expression_statement": self._expression_details,
-        }
-
+        
         query_path = os.path.join(
             os.path.dirname(__file__), "..", "queries", "javascript.scm"
         )
@@ -35,24 +23,35 @@ class JSParser(BaseParser):
             print(f"Figyelem: Nem található a javascript.scm lekérdezés: {e}")
             self._query = None
 
-    # helper methods
-    def _get_node_name(self, node):
-        name_node = node.child_by_field_name("name")
+    # --- Segédmetódusok ---
+
+    def _get_node_name(self, node: Node):
+        if node.type in ("variable_declarator", "expression_statement", "assignment_expression"):
+            if node.type == "expression_statement":
+                node = node.child(0)
+            if node and node.type == "assignment_expression":
+                name_node = node.child_by_field_name("left")
+            else:
+                name_node = node.child_by_field_name("name")
+        else:
+            name_node = node.child_by_field_name("name")
+            
         return name_node.text.decode("utf8") if name_node else None
 
-    def _is_exported(self, node):
+    def _is_exported(self, node: Node):
         return node.parent and (
             node.parent.type == "export_statement"
             or (node.parent.parent and node.parent.parent.type == "export_statement")
         )
 
-    def _get_import_name(self, node):
+    def _get_import_name(self, node: Node):
         if node.type == "identifier":
             return node.text.decode("utf8")
         if node.type == "import_specifier":
-            return self._get_node_name(node)
+            name_node = node.child_by_field_name("name")
+            return name_node.text.decode("utf8") if name_node else None
 
-    def _find_graph_parent(self, node):
+    def _find_graph_parent(self, node: dict):
         current = node["ts_node"].parent
         while current:
             for candidate in self._collected_nodes:
@@ -61,19 +60,20 @@ class JSParser(BaseParser):
             current = current.parent
         return None
 
-    def _find_class_by_name(self, name):
+    def _find_class_by_name(self, name: str):
         for node in self._collected_nodes:
-            if node["name"] == name and node["type"] == "class":
+            # JAVÍTÁS: Keresés kiterjesztése az összes osztályszerű elemre
+            if node.get("name") == name and node.get("type") in ("class", "abstract_class", "interface"):
                 return node["id"]
         return None
 
-    def _find_import_by_name(self, name):
+    def _find_import_by_name(self, name: str):
         for node in self._collected_nodes:
-            if node["type"] == "import" and name in node["imported_names"]:
+            if node.get("type") == "import" and name in node.get("imported_names", []):
                 return node["id"]
         return None
 
-    def ensure_external_node(self, name, extra_nodes):
+    def ensure_external_node(self, name: str, extra_nodes: list):
         ext_id = f"external_{name}"
         exists = any(n["id"] == ext_id for n in self._graph_nodes) or any(
             n["id"] == ext_id for n in extra_nodes
@@ -89,45 +89,24 @@ class JSParser(BaseParser):
             )
         return ext_id
 
-    def _find_target_by_name(self, name):
+    def _find_target_by_name(self, name: str):
         for node in self._collected_nodes:
-            if node["name"] == name and node["type"] in ("function", "method", "class"):
+            if node.get("name") == name and node.get("type") in ("function", "method", "class"):
                 return node["id"]
         return None
 
-    def _find_enclosing_caller(self, ts_node):
+    def _find_enclosing_caller(self, ts_node: Node):
         current = ts_node.parent
         while current:
             for candidate in self._collected_nodes:
-                if candidate["ts_node"].id == current.id and candidate["type"] in (
-                    "function",
-                    "method",
-                ):
+                if candidate["ts_node"].id == current.id and candidate.get("type") in ("function", "method"):
                     return candidate["id"]
             current = current.parent
         return self._module_name
 
-    # node details methods
-    def _module_details(self, node):
-        id = self._module_name
-        return {"name": id, "type": "module"}
+    # --- Kinyerő metódusok ---
 
-    def _declaration_details(self, node):
-        mapped_type = node.type
-        if node.type == "function_declaration":
-            mapped_type = "function"
-        elif node.type == "class_declaration":
-            mapped_type = "class"
-        elif node.type == "method_definition":
-            mapped_type = "method"
-
-        return {
-            "name": self._get_node_name(node),
-            "type": mapped_type,
-            "is_exported": self._is_exported(node),
-        }
-
-    def _import_details(self, node):
+    def _extract_es6_import(self, node: Node):
         source_node = node.child_by_field_name("source")
         if not source_node:
             return None
@@ -145,6 +124,8 @@ class JSParser(BaseParser):
                                 imported.append(name)
                     elif sub.type == "identifier":
                         imported.append(sub.text.decode("utf8"))
+                    elif sub.type == "namespace_import":
+                        pass
 
         clause_text = ",".join(imported)
         name = f"{source_text}>{clause_text}" if clause_text else f"{source_text}>"
@@ -156,33 +137,21 @@ class JSParser(BaseParser):
             "imported_names": imported,
         }
 
-    def _variable_declarator_details(self, node):
-        value_node = node.child_by_field_name("value")
+    def _extract_require(self, node: Node):
+        value_node = None
+        if node.type == "variable_declarator":
+            value_node = node.child_by_field_name("value")
+        elif node.type == "expression_statement":
+            expr = node.child(0)
+            if expr and expr.type == "assignment_expression":
+                value_node = expr.child_by_field_name("right")
+
         if not value_node:
             return None
 
-        source, accessed_property = self._find_require_info(value_node)
-        if source:
-            return self._create_require_node(node, source, accessed_property)
-
-        if value_node.type not in ("arrow_function", "function_expression", "class"):
-            return None
-
-        mapped_type = (
-            "function"
-            if value_node.type in ("arrow_function", "function_expression")
-            else "class"
-        )
-
-        return {
-            "name": self._get_node_name(node),
-            "type": mapped_type,
-            "is_exported": self._is_exported(node),
-        }
-
-    def _find_require_info(self, value_node):
-        current_node = value_node
+        source = None
         accessed_property = None
+        current_node = value_node
 
         while current_node:
             if current_node.type == "call_expression":
@@ -192,144 +161,147 @@ class JSParser(BaseParser):
                     if args:
                         for child in args.children:
                             if child.type == "string":
-                                return (
-                                    child.text.decode("utf8")[1:-1],
-                                    accessed_property,
-                                )
-                    return None, None
+                                source = child.text.decode("utf8")[1:-1]
+                                break
+                    break
                 current_node = func_node
-
             elif current_node.type == "member_expression":
                 if not accessed_property:
                     prop_node = current_node.child_by_field_name("property")
                     if prop_node:
                         accessed_property = prop_node.text.decode("utf8")
                 current_node = current_node.child_by_field_name("object")
-
             else:
                 break
 
-        return None, None
+        if not source:
+            return None
 
-    def _create_require_node(self, node, source_text, accessed_property):
         imported_names = []
+        if accessed_property:
+            imported_names.append(accessed_property)
 
         clause_text = ",".join(imported_names)
-        name = f"{source_text}>{clause_text}" if clause_text else f"{source_text}>"
+        name = f"{source}>{clause_text}" if clause_text else f"{source}>"
 
         return {
             "name": name,
             "type": "import",
-            "import_source": source_text,
+            "import_source": source,
             "imported_names": imported_names,
         }
 
-    def _lexical_declaration_details(self, node):
-        declarator = node.child(0)
-        if not (declarator and declarator.type == "variable_declarator"):
-            return None
+    # --- Fő feldolgozó logikák (SCM Alapján) ---
 
-        value_node = declarator.child_by_field_name("value")
-        if not value_node:
-            return None
-
-        source, _ = self._find_require_info(value_node)
-        if source:
-            return None
-
-        if value_node.type not in ("arrow_function", "function_expression", "class"):
-            return None
-
-        return None
-
-    def _heritage_details(self, node):
-        if node.child_count <= 1:
-            return None
-        return {"name": node.child(1).text.decode("utf8"), "type": "class_heritage"}
-
-    def _expression_details(self, node):
-        if node.child_count == 0:
-            return None
-        expression = node.child(0)
-
-        if expression.type == "assignment_expression":
-            right_node = expression.child_by_field_name("right")
-            source, accessed_property = self._find_require_info(right_node)
-
-            if source:
-                imported_names = []
-                if accessed_property:
-                    imported_names.append(accessed_property)
-
-                clause_text = ",".join(imported_names)
-                name = f"{source}>{clause_text}" if clause_text else f"{source}>"
-
-                return {
-                    "name": name,
-                    "type": "import",
-                    "import_source": source,
-                    "imported_names": imported_names,
-                }
-
-        return None
-
-    # main methods
-    def _identify_node(self, node: Node):
-        handler = self._handlers.get(node.type)
-        if not handler:
-            return None
-        result = handler(node)
-        if result:
-            result["id"] = (
-                f"{self._module_name}@{node.id}"
-                if result["type"] != "module"
-                else self._module_name
-            )
-            result["ts_node"] = node
-            result.setdefault("is_exported", False)
-            result.setdefault("import_source", None)
-            result.setdefault("imported_names", [])
-        return result
-
-    def _collect_nodes(self, cursor):
-        node = cursor.node
-        details = self._identify_node(node)
-        if details:
-            self._collected_nodes.append(details)
-        if node.type == "import_statement":
+    def _process_nodes(self, tree):
+        if not self._query:
             return
-        if cursor.goto_first_child():
-            self._collect_nodes(cursor)
-            while cursor.goto_next_sibling():
-                self._collect_nodes(cursor)
-            cursor.goto_parent()
 
-    def _collect_edges(self):
+        query_cursor = QueryCursor(self._query)
+        # Itt captures() helyett a nálad is jól működő matches()-t használjuk
+        matches = query_cursor.matches(tree.root_node)
+
+        processed_ids = set()
+
+        # Fő fájl (modul) regisztrálása
+        self._collected_nodes.append({
+            "id": self._module_name,
+            "name": self._module_name,
+            "type": "module",
+            "is_exported": False,
+            "ts_node": tree.root_node
+        })
+
+        for pattern_index, match_dict in matches:
+            for tag, nodes in match_dict.items():
+                if tag.startswith("call."):
+                    continue
+
+                for node in nodes:
+                    if node.id in processed_ids:
+                        continue
+
+                    details = None
+                    name = self._get_node_name(node)
+
+                    if tag in ("decl.class", "decl.var_class"):
+                        details = {"name": name, "type": "class"}
+                    elif tag == "decl.abstract_class":
+                        details = {"name": name, "type": "abstract_class"}
+                    elif tag == "decl.interface":
+                        details = {"name": name, "type": "interface"}
+                    elif tag == "decl.type_alias":
+                        details = {"name": name, "type": "type_alias"}
+                    elif tag == "decl.enum":
+                        details = {"name": name, "type": "enum"}
+                    elif tag in ("decl.function", "decl.var_func"):
+                        details = {"name": name, "type": "function"}
+                    elif tag == "decl.method":
+                        details = {"name": name, "type": "method"}
+                    elif tag == "import.stmt":
+                        details = self._extract_es6_import(node)
+                    elif tag.startswith("import.require"):
+                        details = self._extract_require(node)
+
+                    if details:
+                        processed_ids.add(node.id)
+                        details["id"] = f"{self._module_name}@{node.id}"
+                        details["ts_node"] = node
+                        details.setdefault("is_exported", self._is_exported(node))
+                        details.setdefault("import_source", None)
+                        details.setdefault("imported_names", [])
+
+                        # JAVÍTÁS: Univerzális Extends és Implements kinyerés (JS és TS támogatás egyben)
+                        if details["type"] in ("class", "abstract_class", "interface"):
+                            details["extends"] = []
+                            
+                            def extract_types(n):
+                                for item in n.children:
+                                    # 1. Ha megtalálta a tényleges nevet (JS és TS is ide fut ki végül)
+                                    if item.type in ("identifier", "type_identifier", "member_expression"):
+                                        details["extends"].append(item.text.decode('utf8'))
+                                    # 2. TS Generikusok (pl. Box<Dog> -> Box)
+                                    elif item.type == "generic_type":
+                                        base = item.child(0)
+                                        if base:
+                                            details["extends"].append(base.text.decode('utf8'))
+                                    # 3. Kicsomagolja a TS/JS rétegeket (rekurzió)
+                                    elif item.type in ("extends_clause", "implements_clause", "type_list"):
+                                        extract_types(item)
+
+                            # Ráküldjük a segédfüggvényt a megfelelő gyökér node-okra
+                            for child in node.children:
+                                if child.type in ("class_heritage", "extends_clause", "implements_clause"):
+                                    extract_types(child)
+
+                        self._collected_nodes.append(details)
+
+    def _build_edges(self):
         extra_nodes = []
         for node in self._collected_nodes:
-            parent = self._find_graph_parent(node)
-            parent_id = parent["id"] if parent else None
-            if not parent_id:
+            if node["type"] == "module":
                 self._graph_nodes.append(node)
                 continue
 
-            if node["type"] == "class_heritage":
-                heritage_name = node["name"]
-                parent["extends"] = heritage_name
-                target_id = self._find_class_by_name(heritage_name)
-                if not target_id:
-                    target_id = self._find_import_by_name(heritage_name)
-                if not target_id:
-                    target_id = self.ensure_external_node(heritage_name, extra_nodes)
-                self._graph_edges.append((target_id, parent_id, "IMPLEMENTS"))
-                continue
+            parent = self._find_graph_parent(node)
+            parent_id = parent["id"] if parent else self._module_name
 
+            # Öröklődési (IMPLEMENTS) él felépítése
+            if node.get("type") in ("class", "abstract_class", "interface") and node.get("extends"):
+                for heritage_name in node["extends"]:
+                    target_id = self._find_class_by_name(heritage_name)
+                    if not target_id:
+                        target_id = self._find_import_by_name(heritage_name)
+                    if not target_id:
+                        target_id = self.ensure_external_node(heritage_name, extra_nodes)
+                    self._graph_edges.append((target_id, node["id"], "IMPLEMENTS"))
+
+            # Struktúra (CONTAINS) él
             self._graph_edges.append((parent_id, node["id"], "CONTAINS"))
             self._graph_nodes.append(node)
 
         self._graph_nodes.extend(extra_nodes)
 
-    # FRISSÍTVE: Az SCM query futtatása
     def _process_calls(self, tree):
         if not self._query:
             return
@@ -337,14 +309,10 @@ class JSParser(BaseParser):
         query_cursor = QueryCursor(self._query)
         matches = query_cursor.matches(tree.root_node)
 
-        extra_nodes = []
-
         for pattern_index, match_dict in matches:
             expr_nodes = match_dict.get("call.expr")
             target_nodes = match_dict.get("call.target")
-            receiver_nodes = match_dict.get(
-                "call.receiver"
-            )  # A pont előtti rész (pl. myGarage, ExternalClass)
+            receiver_nodes = match_dict.get("call.receiver")
 
             if not expr_nodes or not target_nodes:
                 continue
@@ -360,25 +328,21 @@ class JSParser(BaseParser):
             target_id = self._find_target_by_name(target_name)
 
             if not target_id:
-                # Nyelvfüggetlen címkézés a resolver számára
                 if receiver_name == "super":
                     target_id = f"UNRESOLVED_SUPER:{target_name}:{caller_id}"
                 elif receiver_name == "this":
                     target_id = f"UNRESOLVED_THIS:{target_name}:{caller_id}"
                 elif receiver_name:
-                    # Objektumon vagy külső modulon hívott metódus
                     target_id = f"UNRESOLVED_METHOD:{target_name}:{receiver_name}"
                 else:
-                    # Sima globális/lokális függvényhívás
                     target_id = f"UNRESOLVED_FUNC:{target_name}"
 
             self._graph_edges.append((caller_id, target_id, "CALLS"))
 
-        self._graph_nodes.extend(extra_nodes)
-
     def analyze_file(self, path: str, code: str) -> dict:
         if not self._language or not code:
             return None
+            
         self._graph_nodes = []
         self._graph_edges = []
         self._collected_nodes = []
@@ -391,15 +355,17 @@ class JSParser(BaseParser):
             return None
 
         tree = self._parser.parse(source_bytes)
-        cursor = tree.walk()
 
-        # 1. Bejárjuk a fát (Csúcsok és strukturális élek)
-        self._collect_nodes(cursor)
-        self._collect_edges()
+        # 1. Csomópontok lekérdezése SCM captures alapján
+        self._process_nodes(tree)
 
-        # 2. Lekérdezzük a hívásokat (CALLS élek)
+        # 2. Hierarchia (CONTAINS) és Öröklődés (IMPLEMENTS) generálása
+        self._build_edges()
+
+        # 3. Hívások (CALLS) lekérdezése és bekötése
         self._process_calls(tree)
 
+        # 4. ts_node objektumok eltakarítása a JSON kompatibilitásért
         final_nodes = []
         for n in self._graph_nodes:
             node_copy = n.copy()

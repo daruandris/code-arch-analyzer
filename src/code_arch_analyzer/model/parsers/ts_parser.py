@@ -1,3 +1,4 @@
+import os
 from code_arch_analyzer.model.parsers.js_parser import JSParser
 import tree_sitter_typescript as tstypescript
 from tree_sitter import Language, Parser
@@ -8,13 +9,14 @@ class TSParser(JSParser):
         super().__init__()
         self._language = Language(tstypescript.language_typescript())
         self._parser = Parser(self._language)
-        self._handlers.update(
-            {
-                "interface_declaration": self._declaration_details,
-                "type_alias_declaration": self._declaration_details,
-                "enum_declaration": self._declaration_details,
-                "abstract_class_declaration": self._declaration_details,
-                "implements_clause": self._heritage_details,
-                "extends_clause": self._heritage_details,
-            }
+        
+        # Betöltjük a TS specifikus lekérdezést
+        query_path = os.path.join(
+            os.path.dirname(__file__), "..", "queries", "typescript.scm"
         )
+        try:
+            with open(query_path, "r", encoding="utf-8") as f:
+                self._query = self._language.query(f.read())
+        except Exception as e:
+            print(f"Figyelem: Nem található a typescript.scm lekérdezés: {e}")
+            self._query = None

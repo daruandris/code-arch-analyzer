@@ -54,13 +54,13 @@ class ImportResolver:
         node_lookup = {n["id"]: n for n in graph_builder.get_nodes()}
 
         for source, target, label in graph_builder.get_edges():
-            # JAVÍTÁS: Itt HERITAGE volt, de korábban átírtuk IMPLEMENTS-re a JSParser-ben!
             if label == "IMPLEMENTS" and source in import_node_ids:
-                new_source = self._find_real_heritage_source(
-                    source, target, node_lookup
-                )
-                if new_source:
-                    rewired_edges.append((new_source, target, label))
+                # JAVÍTÁS: Listát kérünk vissza, hátha több őst is fel kell oldani ugyanabból az importból
+                new_sources = self._find_real_heritage_sources(source, target, node_lookup)
+                if new_sources:
+                    for new_src in new_sources:
+                        if (new_src, target, label) not in rewired_edges:
+                            rewired_edges.append((new_src, target, label))
                     continue
 
             rewired_edges.append((source, target, label))
@@ -165,20 +165,22 @@ class ImportResolver:
             return os.path.relpath(full_path, project_root_path).replace("\\", "/")
         return None
 
-    def _find_real_heritage_source(self, import_source_id, child_id, node_lookup):
+    def _find_real_heritage_sources(self, import_source_id, child_id, node_lookup):
         child_node = node_lookup.get(child_id)
         if not child_node or "extends" not in child_node:
-            return None
+            return []
 
-        needed_name = child_node["extends"]
+        extends_data = child_node["extends"]
+        extends_list = extends_data if isinstance(extends_data, list) else [extends_data]
 
-        if (
-            import_source_id in self._resolution_map
-            and needed_name in self._resolution_map[import_source_id]
-        ):
-            return self._resolution_map[import_source_id][needed_name]
-
-        return None
+        resolved = []
+        if import_source_id in self._resolution_map:
+            # Végigmegyünk az összes implementált/kiterjesztett osztályon
+            for needed_name in extends_list:
+                if needed_name in self._resolution_map[import_source_id]:
+                    resolved.append(self._resolution_map[import_source_id][needed_name])
+                    
+        return resolved
 
     def resolve_global_calls(self, graph_builder):
         """Feloldja a hívásokat, objektum metódusokat, és eldobja a projektben nem létezőket."""

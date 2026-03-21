@@ -135,8 +135,6 @@ function renderGraph(){
         numIter: 2500
     };
 
-    console.log(`Aktív node-ok száma: ${nodeCount}`);
-
     if (nodeCount < 50) {
         layoutConfig.fit = true;
         layoutConfig.nodeRepulsion = node => 4500;
@@ -300,8 +298,9 @@ uploadForm.addEventListener("submit", async (e) => {
             body: JSON.stringify({path : folderPath})
         });
 
-        const result = await res.json();        
+        const result = await res.json();
         allElements = result.elements;
+        console.log(JSON.stringify(allElements, null, 2));
         renderGraph();
     } catch (error) {
         console.error("Hiba történt:", error);
