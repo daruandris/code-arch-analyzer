@@ -326,10 +326,15 @@ class JSParser(BaseParser):
             return name_node.text.decode("utf8") if name_node else None
 
     def _is_exported(self, node: Node):
-        return bool(node.parent and (
-            node.parent.type == "export_statement"
-            or (node.parent.parent and node.parent.parent.type == "export_statement")
-        ))
+        return bool(
+            node.parent
+            and (
+                node.parent.type == "export_statement"
+                or (
+                    node.parent.parent and node.parent.parent.type == "export_statement"
+                )
+            )
+        )
 
     def _find_graph_parent(self, node: dict):
         current = node["ts_node"].parent
