@@ -1,5 +1,6 @@
 from abc import ABC, abstractmethod
 
+
 class BaseParser(ABC):
     def __init__(self):
         self._language = None
@@ -12,7 +13,7 @@ class BaseParser(ABC):
     def analyze_file(self, path: str, code: str) -> dict:
         if not self._language or not self._parser or not code:
             return None
-            
+
         self._graph_nodes = []
         self._graph_edges = []
         self._collected_nodes = []

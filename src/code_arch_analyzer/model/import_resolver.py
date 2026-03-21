@@ -1,10 +1,21 @@
 import os
 
+
 class ImportResolver:
     def __init__(self, supported_extensions=None):
         self.supported_extensions = supported_extensions or [
-            ".js", ".jsx", ".ts", ".tsx", ".py",
-            ".java", ".cs", ".php", ".cpp", ".hpp", ".c", ".h",
+            ".js",
+            ".jsx",
+            ".ts",
+            ".tsx",
+            ".py",
+            ".java",
+            ".cs",
+            ".php",
+            ".cpp",
+            ".hpp",
+            ".c",
+            ".h",
         ]
         self._resolution_map = {}
         self._external_modules = {}
@@ -31,14 +42,18 @@ class ImportResolver:
 
     def rewire_heritage_edges(self, graph_builder):
         import_node_ids = {
-            node["id"] for node in graph_builder.get_nodes() if node.get("type") == "import"
+            node["id"]
+            for node in graph_builder.get_nodes()
+            if node.get("type") == "import"
         }
         rewired_edges = []
         node_lookup = {n["id"]: n for n in graph_builder.get_nodes()}
 
         for source, target, label, weight in graph_builder.get_edges():
             if label in ("implements", "inherits") and source in import_node_ids:
-                new_sources = self._find_real_heritage_sources(source, target, node_lookup, label)
+                new_sources = self._find_real_heritage_sources(
+                    source, target, node_lookup, label
+                )
                 if new_sources:
                     for new_src in new_sources:
                         if (new_src, target, label, weight) not in rewired_edges:
@@ -56,9 +71,9 @@ class ImportResolver:
         contains_map = {}
         implements_map = {}
         node_lookup = {n["id"]: n for n in nodes}
-        name_to_id = {}  
-        method_lookup = {}  
-        func_lookup = {}  
+        name_to_id = {}
+        method_lookup = {}
+        func_lookup = {}
 
         for n in nodes:
             n_type = n.get("type")
@@ -82,7 +97,7 @@ class ImportResolver:
                     contains_map[src] = []
                 contains_map[src].append(trg)
             elif label in ("implements", "inherits"):
-                implements_map[trg] = src  
+                implements_map[trg] = src
 
         resolved_edges = []
         for src, trg, label, weight in edges:
@@ -94,13 +109,19 @@ class ImportResolver:
 
                 if call_type in ("UNRESOLVED_SUPER", "UNRESOLVED_THIS"):
                     caller_id = parts[2]
-                    class_id = self._find_parent_class_of_caller(caller_id, contains_map)
+                    class_id = self._find_parent_class_of_caller(
+                        caller_id, contains_map
+                    )
                     if class_id:
                         if call_type == "UNRESOLVED_THIS":
-                            resolved_target = self._find_method_in_class(class_id, target_name, contains_map, node_lookup)
+                            resolved_target = self._find_method_in_class(
+                                class_id, target_name, contains_map, node_lookup
+                            )
                         if not resolved_target and class_id in implements_map:
                             parent_class_id = implements_map[class_id]
-                            resolved_target = self._find_method_in_class(parent_class_id, target_name, contains_map, node_lookup)
+                            resolved_target = self._find_method_in_class(
+                                parent_class_id, target_name, contains_map, node_lookup
+                            )
 
                 elif call_type == "UNRESOLVED_METHOD":
                     receiver_name = parts[2]
@@ -124,13 +145,17 @@ class ImportResolver:
                 target_name = parts[1]
                 class_id = parts[2] if len(parts) > 2 and parts[2] != "None" else None
                 resolved_target = None
-                
+
                 if class_id:
-                    resolved_target = self._find_attr_in_class(class_id, target_name, contains_map, node_lookup)
+                    resolved_target = self._find_attr_in_class(
+                        class_id, target_name, contains_map, node_lookup
+                    )
                     if not resolved_target and class_id in implements_map:
                         parent_class_id = implements_map[class_id]
-                        resolved_target = self._find_attr_in_class(parent_class_id, target_name, contains_map, node_lookup)
-                        
+                        resolved_target = self._find_attr_in_class(
+                            parent_class_id, target_name, contains_map, node_lookup
+                        )
+
                 if resolved_target:
                     resolved_edges.append((src, resolved_target, "references", weight))
                 continue
@@ -209,9 +234,7 @@ class ImportResolver:
             return self._external_modules[lib_name]
 
         mod_id = f"ext_mod_{lib_name}"
-        graph_builder.add_node(
-            mod_id, "extmodule", name=lib_name, is_exported=False
-        )
+        graph_builder.add_node(mod_id, "extmodule", name=lib_name, is_exported=False)
         self._external_modules[lib_name] = mod_id
         return mod_id
 
@@ -223,14 +246,14 @@ class ImportResolver:
             return self._external_items[key]
 
         item_id = f"ext_item_{lib_name}_{item_name}"
-        graph_builder.add_node(
-            item_id, "extclass", name=item_name, is_exported=False
-        )
+        graph_builder.add_node(item_id, "extclass", name=item_name, is_exported=False)
         graph_builder.add_edge(parent_mod_id, item_id, "contains")
         self._external_items[key] = item_id
         return item_id
 
-    def _find_real_heritage_sources(self, import_source_id, child_id, node_lookup, original_label):
+    def _find_real_heritage_sources(
+        self, import_source_id, child_id, node_lookup, original_label
+    ):
         child_node = node_lookup.get(child_id)
         if not child_node or "heritage" not in child_node:
             return []
@@ -240,9 +263,12 @@ class ImportResolver:
         resolved = []
         if import_source_id in self._resolution_map:
             for rel_type, needed_name in heritage_list:
-                if rel_type == original_label and needed_name in self._resolution_map[import_source_id]:
+                if (
+                    rel_type == original_label
+                    and needed_name in self._resolution_map[import_source_id]
+                ):
                     resolved.append(self._resolution_map[import_source_id][needed_name])
-                   
+
         return resolved
 
     def _find_method_in_class(self, class_id, method_name, contains_map, node_lookup):

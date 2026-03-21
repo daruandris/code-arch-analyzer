@@ -9,7 +9,7 @@ class TSParser(JSParser):
         super().__init__()
         self._language = Language(tstypescript.language_typescript())
         self._parser = Parser(self._language)
-        
+
         query_path = os.path.join(
             os.path.dirname(__file__), "..", "queries", "typescript.scm"
         )

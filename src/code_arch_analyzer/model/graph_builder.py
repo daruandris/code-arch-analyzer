@@ -1,6 +1,5 @@
 class GraphBuilder:
     def __init__(self):
-        # Dictionary-k a duplikációk kiszűrésére és az élsúlyok (ω) gyors számolására
         self._nodes = {}
         self._edges = {}  # formátum: {(src, trg, label): weight}
 
@@ -15,7 +14,6 @@ class GraphBuilder:
         if edge_key not in self._edges:
             self._edges[edge_key] = weight
         else:
-            # Csak a calls és references esetén növeljük az élsúlyt (ω) az elmélet alapján
             if label in ("calls", "references"):
                 self._edges[edge_key] += weight
 
@@ -33,28 +31,34 @@ class GraphBuilder:
 
     def build_graph(self) -> dict:
         elements = []
-        import_node_ids = {n_id for n_id, n in self._nodes.items() if n["type"] == "import"}
+        import_node_ids = {
+            n_id for n_id, n in self._nodes.items() if n["type"] == "import"
+        }
 
         for node_id, node in self._nodes.items():
             if node["type"] != "import":
-                elements.append({
-                    "data": {
-                        "id": str(node["id"]),
-                        "label": node.get("name") or str(node["id"]),
-                        "type": node.get("type", "")
+                elements.append(
+                    {
+                        "data": {
+                            "id": str(node["id"]),
+                            "label": node.get("name") or str(node["id"]),
+                            "type": node.get("type", ""),
+                        }
                     }
-                })
+                )
 
         for i, ((source, target, label), weight) in enumerate(self._edges.items()):
             if source not in import_node_ids and target not in import_node_ids:
-                elements.append({
-                    "data": {
-                        "id": f"e{i}",
-                        "source": str(source),
-                        "target": str(target),
-                        "label": label,
-                        "weight": weight
+                elements.append(
+                    {
+                        "data": {
+                            "id": f"e{i}",
+                            "source": str(source),
+                            "target": str(target),
+                            "label": label,
+                            "weight": weight,
+                        }
                     }
-                })
+                )
 
         return {"elements": elements}

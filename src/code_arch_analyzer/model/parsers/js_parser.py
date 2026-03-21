@@ -9,7 +9,7 @@ class JSParser(BaseParser):
         super().__init__()
         self._language = Language(tsjavascript.language())
         self._parser = Parser(self._language)
-        
+
         query_path = os.path.join(
             os.path.dirname(__file__), "..", "queries", "javascript.scm"
         )
@@ -34,13 +34,15 @@ class JSParser(BaseParser):
         matches = query_cursor.matches(tree.root_node)
         processed_ids = set()
 
-        self._collected_nodes.append({
-            "id": self._module_name,
-            "name": self._module_name,
-            "type": "module",
-            "is_exported": False,
-            "ts_node": tree.root_node
-        })
+        self._collected_nodes.append(
+            {
+                "id": self._module_name,
+                "name": self._module_name,
+                "type": "module",
+                "is_exported": False,
+                "ts_node": tree.root_node,
+            }
+        )
 
         for pattern_index, match_dict in matches:
             for tag, nodes in match_dict.items():
@@ -66,9 +68,13 @@ class JSParser(BaseParser):
                             details["heritage"] = []
                             for child in node.children:
                                 if child.type in ("class_heritage", "extends_clause"):
-                                    self._extract_heritage_types(child, "inherits", details["heritage"])
+                                    self._extract_heritage_types(
+                                        child, "inherits", details["heritage"]
+                                    )
                                 elif child.type == "implements_clause":
-                                    self._extract_heritage_types(child, "implements", details["heritage"])
+                                    self._extract_heritage_types(
+                                        child, "implements", details["heritage"]
+                                    )
 
                         self._collected_nodes.append(details)
 
@@ -87,13 +93,17 @@ class JSParser(BaseParser):
                 parent = self._find_graph_parent(node)
                 parent_id = parent["id"] if parent else self._module_name
 
-            if node.get("type") in ("class", "abstractclass", "interface") and node.get("heritage"):
+            if node.get("type") in ("class", "abstractclass", "interface") and node.get(
+                "heritage"
+            ):
                 for rel_type, heritage_name in node["heritage"]:
                     target_id = self._find_class_by_name(heritage_name)
                     if not target_id:
                         target_id = self._find_import_by_name(heritage_name)
                     if not target_id:
-                        target_id = self.ensure_external_node(heritage_name, extra_nodes)
+                        target_id = self.ensure_external_node(
+                            heritage_name, extra_nodes
+                        )
                     self._graph_edges.append((target_id, node["id"], rel_type))
 
             self._graph_edges.append((parent_id, node["id"], "contains"))
@@ -149,12 +159,12 @@ class JSParser(BaseParser):
             ref_nodes = match_dict.get("ref.attribute")
             if not ref_nodes:
                 continue
-                
+
             for node in ref_nodes:
                 target_name = node.text.decode("utf8")
                 caller_id = self._find_enclosing_caller(node)
                 class_id = self._find_enclosing_class(node)
-                
+
                 target_id = f"UNRESOLVED_ATTR:{target_name}:{class_id}"
                 self._graph_edges.append((caller_id, target_id, "references"))
 
@@ -180,11 +190,11 @@ class JSParser(BaseParser):
     def _extract_heritage_types(self, node, rel_type, heritage_list):
         for item in node.children:
             if item.type in ("identifier", "type_identifier", "member_expression"):
-                heritage_list.append((rel_type, item.text.decode('utf8')))
+                heritage_list.append((rel_type, item.text.decode("utf8")))
             elif item.type == "generic_type":
                 base = item.child(0)
                 if base:
-                    heritage_list.append((rel_type, base.text.decode('utf8')))
+                    heritage_list.append((rel_type, base.text.decode("utf8")))
             elif item.type in ("extends_clause", "class_heritage"):
                 self._extract_heritage_types(item, "inherits", heritage_list)
             elif item.type == "implements_clause":
@@ -285,14 +295,16 @@ class JSParser(BaseParser):
             prop = node.child_by_field_name("property")
             if prop:
                 return prop.text.decode("utf8")
-        
+
         if node.type == "assignment_expression":
             left = node.child_by_field_name("left")
             if left:
                 return self._get_node_name(left)
 
         if node.type in ("public_field_definition", "field_definition"):
-            name_node = node.child_by_field_name("name") or node.child_by_field_name("property")
+            name_node = node.child_by_field_name("name") or node.child_by_field_name(
+                "property"
+            )
             if name_node:
                 return name_node.text.decode("utf8")
 
@@ -303,7 +315,7 @@ class JSParser(BaseParser):
         for child in node.children:
             if child.type in ("identifier", "property_identifier", "type_identifier"):
                 return child.text.decode("utf8")
-        
+
         return node.text.decode("utf8") if node else None
 
     def _get_import_name(self, node: Node):
@@ -330,7 +342,11 @@ class JSParser(BaseParser):
 
     def _find_class_by_name(self, name: str):
         for node in self._collected_nodes:
-            if node.get("name") == name and node.get("type") in ("class", "abstractclass", "interface"):
+            if node.get("name") == name and node.get("type") in (
+                "class",
+                "abstractclass",
+                "interface",
+            ):
                 return node["id"]
         return None
 
@@ -342,7 +358,11 @@ class JSParser(BaseParser):
 
     def _find_target_by_name(self, name: str):
         for node in self._collected_nodes:
-            if node.get("name") == name and node.get("type") in ("function", "method", "class"):
+            if node.get("name") == name and node.get("type") in (
+                "function",
+                "method",
+                "class",
+            ):
                 return node["id"]
         return None
 
@@ -350,16 +370,22 @@ class JSParser(BaseParser):
         current = ts_node.parent
         while current:
             for candidate in self._collected_nodes:
-                if candidate["ts_node"].id == current.id and candidate.get("type") in ("function", "method"):
+                if candidate["ts_node"].id == current.id and candidate.get("type") in (
+                    "function",
+                    "method",
+                ):
                     return candidate["id"]
             current = current.parent
         return self._module_name
-        
+
     def _find_enclosing_class(self, ts_node: Node):
         current = ts_node.parent
         while current:
             for candidate in self._collected_nodes:
-                if candidate["ts_node"].id == current.id and candidate.get("type") in ("class", "abstractclass"):
+                if candidate["ts_node"].id == current.id and candidate.get("type") in (
+                    "class",
+                    "abstractclass",
+                ):
                     return candidate["id"]
             current = current.parent
         return None

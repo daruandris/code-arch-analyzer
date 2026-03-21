@@ -6,6 +6,7 @@ from code_arch_analyzer.model.parsers.parser_factory import ParserFactory
 
 # from app.models.rules import RuleChecker
 
+
 class AnalyzerService:
     def __init__(self):
         self._file_system = FileSystem()
@@ -32,7 +33,7 @@ class AnalyzerService:
     def _scan_and_parse(self, path: str):
         for full_path in self._file_system.scan_directory(path):
             ext = os.path.splitext(full_path)[1].lower()
-            
+
             parser = self._parser_factory.get_parser(ext)
 
             if parser:
