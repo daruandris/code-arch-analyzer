@@ -1,4 +1,5 @@
 [![CI/CD pipeline](https://github.com/daruandris/code-arch-analyzer/actions/workflows/main.yml/badge.svg)](https://github.com/daruandris/code-arch-analyzer/actions/workflows/main.yml)
+![Coverage](https://raw.githubusercontent.com/daruandris/code-arch-analyzer/badges/coverage.svg)
 
 # Code Architecture Analyzer
 
