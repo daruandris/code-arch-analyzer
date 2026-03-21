@@ -21,13 +21,15 @@ class GraphBuilder:
         return list(self._nodes.values())
 
     def get_edges(self):
-        # (src, trg, label, weight) listát adunk vissza a könnyű iteráláshoz
-        return [(s, t, l, w) for (s, t, l), w in self._edges.items()]
+        return [
+            (src, trg, label, weight)
+            for (src, trg, label), weight in self._edges.items()
+        ]
 
     def set_edges(self, new_edges: list):
         self._edges = {}
-        for s, t, l, w in new_edges:
-            self.add_edge(s, t, l, w)
+        for src, trg, label, weight in new_edges:
+            self.add_edge(src, trg, label, weight)
 
     def build_graph(self) -> dict:
         elements = []
