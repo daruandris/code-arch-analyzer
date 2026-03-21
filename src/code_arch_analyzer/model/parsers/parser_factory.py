@@ -10,6 +10,7 @@ class ParserFactory:
     def __init__(self):
         self._parsers = {
             ".js": JSParser(),
+            ".jsx": JSParser(),
             ".ts": TSParser(),
             ".tsx": TSXParser(),
             # ".py": PYParser(),
