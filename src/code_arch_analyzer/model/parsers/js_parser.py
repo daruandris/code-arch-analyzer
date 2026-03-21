@@ -1,58 +1,30 @@
 import os
 import tree_sitter_javascript as tsjavascript
-from tree_sitter import Language, Parser, Node, QueryCursor
+from tree_sitter import Language, Parser, Node, QueryCursor, Query
 from code_arch_analyzer.model.parsers.base_parser import BaseParser
 
 
 class JSParser(BaseParser):
     def __init__(self):
+        super().__init__()
         self._language = Language(tsjavascript.language())
         self._parser = Parser(self._language)
-        self._module_name = ""
-        self._collected_nodes = []
-        self._graph_nodes = []
-        self._graph_edges = []
         
         query_path = os.path.join(
             os.path.dirname(__file__), "..", "queries", "javascript.scm"
         )
         try:
             with open(query_path, "r", encoding="utf-8") as f:
-                self._query = self._language.query(f.read())
+                self._query = Query(self._language, f.read())
         except Exception as e:
-            print(f"Figyelem: Nem található a javascript.scm lekérdezés: {e}")
+            print(f"Hiba az scm fájl betöltésekor: {e}")
             self._query = None
 
-    def analyze_file(self, path: str, code: str) -> dict:
-        if not self._language or not code:
-            return None
-            
-        self._graph_nodes = []
-        self._graph_edges = []
-        self._collected_nodes = []
-        self._module_name = path.replace("\\", "/")
-
-        try:
-            source_bytes = code.encode("utf-8")
-        except Exception as e:
-            print(f"Hiba a kódolásakor ({path}): {e}")
-            return None
-
-        tree = self._parser.parse(source_bytes)
-
+    def _extract_data(self, tree):
         self._process_nodes(tree)
         self._build_edges()
         self._process_calls(tree)
         self._process_references(tree)
-
-        final_nodes = []
-        for n in self._graph_nodes:
-            node_copy = n.copy()
-            if "ts_node" in node_copy:
-                del node_copy["ts_node"]
-            final_nodes.append(node_copy)
-
-        return {"nodes": final_nodes, "edges": self._graph_edges}
 
     def _process_nodes(self, tree):
         if not self._query:

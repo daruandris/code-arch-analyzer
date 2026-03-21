@@ -1,7 +1,7 @@
 import os
 from code_arch_analyzer.model.parsers.js_parser import JSParser
 import tree_sitter_typescript as tstypescript
-from tree_sitter import Language, Parser
+from tree_sitter import Language, Parser, Query
 
 
 class TSParser(JSParser):
@@ -15,7 +15,7 @@ class TSParser(JSParser):
         )
         try:
             with open(query_path, "r", encoding="utf-8") as f:
-                self._query = self._language.query(f.read())
+                self._query = Query(self._language, f.read())
         except Exception as e:
             print(f"Figyelem: Nem található a typescript.scm lekérdezés: {e}")
             self._query = None

@@ -1,7 +1,7 @@
 import os
 from code_arch_analyzer.model.parsers.ts_parser import TSParser
 import tree_sitter_typescript as tstypescript
-from tree_sitter import Language, Parser
+from tree_sitter import Language, Parser, Query
 
 
 class TSXParser(TSParser):
@@ -15,7 +15,7 @@ class TSXParser(TSParser):
         )
         try:
             with open(query_path, "r", encoding="utf-8") as f:
-                self._query = self._language.query(f.read())
+                self._query = Query(self._language, f.read())
         except Exception as e:
             print(f"Figyelem: Nem található a tsx.scm lekérdezés: {e}")
             self._query = None
