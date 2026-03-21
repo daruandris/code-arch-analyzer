@@ -50,14 +50,14 @@ class ImportResolver:
         node_lookup = {n["id"]: n for n in graph_builder.get_nodes()}
 
         for source, target, label, weight in graph_builder.get_edges():
-            if label in ("implements", "inherits") and source in import_node_ids:
-                new_sources = self._find_real_heritage_sources(
-                    source, target, node_lookup, label
+            if label in ("implements", "inherits") and target in import_node_ids:
+                new_targets = self._find_real_heritage_sources(
+                    target, source, node_lookup, label
                 )
-                if new_sources:
-                    for new_src in new_sources:
-                        if (new_src, target, label, weight) not in rewired_edges:
-                            rewired_edges.append((new_src, target, label, weight))
+                if new_targets:
+                    for new_trg in new_targets:
+                        if (source, new_trg, label, weight) not in rewired_edges:
+                            rewired_edges.append((source, new_trg, label, weight))
                     continue
 
             rewired_edges.append((source, target, label, weight))
@@ -97,7 +97,7 @@ class ImportResolver:
                     contains_map[src] = []
                 contains_map[src].append(trg)
             elif label in ("implements", "inherits"):
-                implements_map[trg] = src
+                implements_map[src] = trg
 
         resolved_edges = []
         for src, trg, label, weight in edges:

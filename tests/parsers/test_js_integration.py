@@ -1,13 +1,5 @@
 import os
-import pytest
-from code_arch_analyzer.model.parsers.js_parser import JSParser
 from code_arch_analyzer.model.analyzer_service import AnalyzerService
-
-
-# Fixture a parserhez (később mehet a conftest.py-ba)
-@pytest.fixture
-def js_parser():
-    return JSParser()
 
 
 def get_test_file_content(filename):
@@ -138,8 +130,8 @@ def test_analyze_project_integration():
         (
             e
             for e in edges
-            if e.get("source") == foo_class["id"]
-            and e.get("target") == a_class["id"]
+            if e.get("source") == a_class["id"]
+            and e.get("target") == foo_class["id"]
             and e.get("label") == "inherits"
         ),
         None,
@@ -176,8 +168,8 @@ def test_analyze_project_integration():
         (
             e
             for e in edges
-            if e.get("source") == foo_class["id"]
-            and e.get("target") == vehicle_class["id"]
+            if e.get("source") == vehicle_class["id"]
+            and e.get("target") == foo_class["id"]
             and e.get("label") == "inherits"
         ),
         None,

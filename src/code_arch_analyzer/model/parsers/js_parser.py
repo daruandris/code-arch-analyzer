@@ -104,7 +104,7 @@ class JSParser(BaseParser):
                         target_id = self.ensure_external_node(
                             heritage_name, extra_nodes
                         )
-                    self._graph_edges.append((target_id, node["id"], rel_type))
+                    self._graph_edges.append((node["id"], target_id, rel_type))
 
             self._graph_edges.append((parent_id, node["id"], "contains"))
             self._graph_nodes.append(node)
