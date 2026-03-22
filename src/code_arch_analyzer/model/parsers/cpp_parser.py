@@ -298,50 +298,62 @@ class CPPParser(BaseParser):
         matches = query_cursor.matches(tree.root_node)
 
         for pattern_index, match_dict in matches:
-            # 1. Kifejezett this-> referenciák
-            ref_nodes = match_dict.get("ref.attribute")
-            if ref_nodes:
-                for node in ref_nodes:
-                    parent = node.parent
-                    is_call = False
-                    if parent and parent.type == "field_expression":
-                        grandparent = parent.parent
-                        if grandparent and grandparent.type == "call_expression":
-                            if grandparent.child_by_field_name("function") == parent:
-                                is_call = True
-
-                    if is_call:
-                        continue
-
+            # 1. Mezőhivatkozások (p->x, obj.x)
+            if "ref.attribute" in match_dict:
+                for node in match_dict["ref.attribute"]:
+                    # Szűrés: Ha ez egy metódushívás része, azt a _process_calls kezeli
+                    if self._is_actually_call(node): continue
+                    
                     target_name = node.text.decode("utf8")
                     caller_id = self._find_enclosing_caller(node)
+                    receiver_name = None
                     
-                    class_scope = self._get_class_scope(node)
-                    if class_scope:
-                        target_id = f"class_{class_scope}@attribute_{target_name}"
-                    else:
-                        target_id = f"{self._module_name}@attribute_{target_name}"
+                    if "ref.receiver" in match_dict:
+                        receiver_name = match_dict["ref.receiver"][0].text.decode("utf8")
 
+                    if receiver_name == "this":
+                        class_scope = self._get_class_scope(node)
+                        target_id = f"class_{class_scope}@attribute_{target_name}" if class_scope else f"{self._module_name}@attribute_{target_name}"
+                    else:
+                        # C-stílusú elérés: Átadjuk az ImportResolvernek feloldásra
+                        target_id = f"UNRESOLVED_ATTR:{target_name}:{receiver_name}"
+                    
                     self._graph_edges.append((caller_id, target_id, "references"))
 
-            # 2. JAVÍTÁS: Implicit referenciák (this-> nélkül) okos feloldása
-            potential_nodes = match_dict.get("ref.potential")
-            if potential_nodes:
-                for node in potential_nodes:
+            # 2. Globális változók és egyéb hivatkozások (pl. call_count++)
+            if "ref.potential" in match_dict:
+                for node in match_dict["ref.potential"]:
+                    if node.parent and node.parent.type in ("field_expression", "call_expression"):
+                        continue
+                    if self._is_actually_call(node): continue
+
+                    name = node.text.decode("utf8")
                     caller_id = self._find_enclosing_caller(node)
-                    if caller_id.startswith("class_"):
-                        class_name = caller_id.split("@")[0].replace("class_", "")
-                        attr_name = node.text.decode("utf8")
-                        
-                        expected_attr_id = f"class_{class_name}@attribute_{attr_name}"
-                        if any(n["id"] == expected_attr_id for n in self._collected_nodes):
-                            
-                            parent = node.parent
-                            if parent and parent.type == "call_expression" and parent.child_by_field_name("function") == node:
-                                continue
-                            
-                            if (caller_id, expected_attr_id, "references") not in self._graph_edges:
-                                self._graph_edges.append((caller_id, expected_attr_id, "references"))
+                    
+                    # Ha a fájlon belül deklarált globális változó, azonnal feloldjuk
+                    found_id = None
+                    for candidate in self._collected_nodes:
+                        if candidate["name"] == name and candidate["type"] == "attribute":
+                            found_id = candidate["id"]
+                            break
+                    
+                    # Ha nem találtuk helyben, UNRESOLVED-ként jelöljük (pl. extern változó)
+                    target_id = found_id if found_id else f"UNRESOLVED_ATTR:{name}:None"
+                    
+                    if (caller_id, target_id, "references") not in self._graph_edges:
+                        self._graph_edges.append((caller_id, target_id, "references"))
+
+    def _is_actually_call(self, ts_node):
+        p = ts_node.parent
+        while p:
+            if p.type == "call_expression":
+                # Ha a hívott 'function' része, akkor ez egy call, nem reference
+                func_node = p.child_by_field_name("function")
+                if func_node and (func_node == ts_node or ts_node in func_node.children):
+                    return True
+            p = p.parent
+        return False
+    
     def post_process(self, graph_builder):
         import os
         nodes = graph_builder.get_nodes()

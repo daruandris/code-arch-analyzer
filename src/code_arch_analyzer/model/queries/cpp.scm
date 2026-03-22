@@ -40,9 +40,17 @@
   argument: (this)
   field: (field_identifier) @ref.attribute)
 
-; -- Potenciális implicit hivatkozások (this-> nélküli attribútumok) --
-(identifier) @ref.potential
+; -- Globális változók és mezők detektálása --
+(declaration 
+  declarator: [
+    (identifier) @decl.attribute
+    (init_declarator declarator: (identifier) @decl.attribute)
+  ]) @decl.stmt
 
-; -- C-stílusú struktúra mező hivatkozások (pl. p->x vagy p.x) --
+; -- C-stílusú mezőhivatkozások (p->x vagy obj.x) --
 (field_expression
-  field: (field_identifier) @ref.attribute)
+  argument: (_) @ref.receiver
+  field: (field_identifier) @ref.attribute) @ref.expr
+
+; -- Minden egyéb azonosító (lehet globális változó hivatkozás) --
+(identifier) @ref.potential
