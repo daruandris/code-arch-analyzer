@@ -54,17 +54,23 @@ class CPPParser(BaseParser):
     def _get_class_scope(self, ts_node):
         current = ts_node
         while current:
-            if current.type in ("class_specifier", "struct_specifier"):
+            if current != ts_node and current.type in ("class_specifier", "struct_specifier"):
                 name_node = current.child_by_field_name("name")
                 if name_node:
                     return name_node.text.decode("utf8")
 
             if current.type == "function_definition":
                 decl = current.child_by_field_name("declarator")
-                if decl and decl.type == "function_declarator":
-                    inner_decl = decl.child_by_field_name("declarator")
-                    if inner_decl and inner_decl.type == "qualified_identifier":
-                        scope_node = inner_decl.child_by_field_name("scope")
+                if decl:
+                    def find_qualified(n):
+                        if not n: return None
+                        if n.type == "qualified_identifier": return n
+                        inner = n.child_by_field_name("declarator")
+                        return find_qualified(inner) if inner else None
+
+                    qual = find_qualified(decl)
+                    if qual:
+                        scope_node = qual.child_by_field_name("scope")
                         if scope_node:
                             return scope_node.text.decode("utf8")
 
