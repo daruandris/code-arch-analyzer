@@ -40,6 +40,6 @@ class BaseParser(ABC):
     @abstractmethod
     def _extract_data(self, tree):
         pass
-    
+
     def post_process(self, graph_builder):
         pass

@@ -19,7 +19,7 @@ class GraphBuilder:
 
     def get_nodes(self):
         return list(self._nodes.values())
-    
+
     def set_nodes(self, nodes_list: list):
         self._nodes = {n["id"]: n for n in nodes_list}
 

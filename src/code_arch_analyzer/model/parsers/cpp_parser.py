@@ -3,15 +3,14 @@ import tree_sitter_cpp as tscpp
 from tree_sitter import Language, Parser, Query, QueryCursor
 from code_arch_analyzer.model.parsers.base_parser import BaseParser
 
+
 class CPPParser(BaseParser):
     def __init__(self):
         super().__init__()
         self._language = Language(tscpp.language())
         self._parser = Parser(self._language)
 
-        query_path = os.path.join(
-            os.path.dirname(__file__), "..", "queries", "cpp.scm"
-        )
+        query_path = os.path.join(os.path.dirname(__file__), "..", "queries", "cpp.scm")
         try:
             with open(query_path, "r", encoding="utf-8") as f:
                 self._query = Query(self._language, f.read())
@@ -60,7 +59,7 @@ class CPPParser(BaseParser):
                 name_node = current.child_by_field_name("name")
                 if name_node:
                     return name_node.text.decode("utf8")
-            
+
             # 2. Ha egy osztályon kívül definiált metódus belsejében vagyunk (pl. Foo::doSomething)
             if current.type == "function_definition":
                 decl = current.child_by_field_name("declarator")
@@ -70,23 +69,26 @@ class CPPParser(BaseParser):
                         scope_node = inner_decl.child_by_field_name("scope")
                         if scope_node:
                             return scope_node.text.decode("utf8")
-                            
+
             current = current.parent
         return None
 
     def _process_nodes(self, tree):
-        if not self._query: return
+        if not self._query:
+            return
         query_cursor = QueryCursor(self._query)
         matches = query_cursor.matches(tree.root_node)
         processed_ids = set()
 
-        self._collected_nodes.append({
-            "id": self._module_name,
-            "name": self._module_name,
-            "type": "module",
-            "is_exported": False,
-            "ts_node": tree.root_node,
-        })
+        self._collected_nodes.append(
+            {
+                "id": self._module_name,
+                "name": self._module_name,
+                "type": "module",
+                "is_exported": False,
+                "ts_node": tree.root_node,
+            }
+        )
 
         for pattern_index, match_dict in matches:
             for tag, nodes in match_dict.items():
@@ -94,7 +96,8 @@ class CPPParser(BaseParser):
                     continue
 
                 for node in nodes:
-                    if node.id in processed_ids: continue
+                    if node.id in processed_ids:
+                        continue
 
                     name = self._get_node_name(node)
                     details = self._create_node_details(tag, node, name)
@@ -107,14 +110,22 @@ class CPPParser(BaseParser):
                         if details["type"] == "class":
                             details["id"] = f"class_{name}"
                         elif details["type"] == "import":
-                            details["id"] = f"import_{details['import_source']}_{node.id}"
+                            details["id"] = (
+                                f"import_{details['import_source']}_{node.id}"
+                            )
                         elif details["type"] in ("method", "attribute"):
                             if class_scope:
-                                details["id"] = f"class_{class_scope}@{details['type']}_{name}"
+                                details["id"] = (
+                                    f"class_{class_scope}@{details['type']}_{name}"
+                                )
                             else:
-                                details["id"] = f"{self._module_name}@{details['type']}_{name}"
+                                details["id"] = (
+                                    f"{self._module_name}@{details['type']}_{name}"
+                                )
                         else:
-                            details["id"] = f"{self._module_name}@{details['type']}_{name}"
+                            details["id"] = (
+                                f"{self._module_name}@{details['type']}_{name}"
+                            )
 
                         details["ts_node"] = node
                         details.setdefault("is_exported", True)
@@ -143,28 +154,34 @@ class CPPParser(BaseParser):
                     "name": source,
                     "type": "import",
                     "import_source": source,
-                    "imported_names": []
+                    "imported_names": [],
                 }
         return None
-    
+
     def _get_node_name(self, node):
-        if not node: return "unknown"
-        
+        if not node:
+            return "unknown"
+
         if node.type in ("class_specifier", "struct_specifier"):
             name_node = node.child_by_field_name("name")
             return name_node.text.decode("utf8") if name_node else "unknown"
 
         if node.type in ("function_definition", "field_declaration"):
             decl = node.child_by_field_name("declarator")
-            
+
             def find_name(n):
-                if not n: return None
+                if not n:
+                    return None
                 if n.type in ("identifier", "field_identifier"):
                     return n.text.decode("utf8")
                 if n.type == "qualified_identifier":
                     name_node = n.child_by_field_name("name")
-                    return name_node.text.decode("utf8") if name_node else n.text.decode("utf8")
-                
+                    return (
+                        name_node.text.decode("utf8")
+                        if name_node
+                        else n.text.decode("utf8")
+                    )
+
                 inner = n.child_by_field_name("declarator")
                 if inner:
                     return find_name(inner)
@@ -181,10 +198,14 @@ class CPPParser(BaseParser):
         for child in node.children:
             if child.type == "base_class_clause":
                 for sub in child.children:
-                    if sub.type in ("type_identifier", "qualified_identifier", "identifier"):
+                    if sub.type in (
+                        "type_identifier",
+                        "qualified_identifier",
+                        "identifier",
+                    ):
                         heritage.append(("inherits", sub.text.decode("utf8")))
         return heritage
-    
+
     def _build_edges(self):
         extra_nodes = []
         for node in self._collected_nodes:
@@ -201,10 +222,12 @@ class CPPParser(BaseParser):
             if node.get("type") == "class" and node.get("heritage"):
                 for rel_type, heritage_name in node["heritage"]:
                     target_id = self._find_class_by_name(heritage_name)
-                    
+
                     if not target_id:
-                        target_id = self._ensure_external_node(heritage_name, extra_nodes)
-                    
+                        target_id = self._ensure_external_node(
+                            heritage_name, extra_nodes
+                        )
+
                     self._graph_edges.append((node["id"], target_id, rel_type))
 
         self._graph_nodes.extend(extra_nodes)
@@ -214,7 +237,7 @@ class CPPParser(BaseParser):
         if class_scope:
             return {"id": f"class_{class_scope}"}
         return {"id": self._module_name}
-    
+
     def _find_class_by_name(self, name: str):
         for node in self._collected_nodes:
             if node.get("name") == name and node.get("type") == "class":
@@ -223,27 +246,32 @@ class CPPParser(BaseParser):
 
     def _ensure_external_node(self, name: str, extra_nodes: list):
         ext_id = f"ext_item_{name}"
-        exists = any(n["id"] == ext_id for n in self._graph_nodes) or \
-                 any(n["id"] == ext_id for n in extra_nodes)
-        
+        exists = any(n["id"] == ext_id for n in self._graph_nodes) or any(
+            n["id"] == ext_id for n in extra_nodes
+        )
+
         if not exists:
-            extra_nodes.append({
-                "id": ext_id,
-                "name": name,
-                "type": "extclass",
-                "is_exported": False,
-            })
+            extra_nodes.append(
+                {
+                    "id": ext_id,
+                    "name": name,
+                    "type": "extclass",
+                    "is_exported": False,
+                }
+            )
         return ext_id
-    
+
     def _process_calls(self, tree):
-        if not self._query: return
+        if not self._query:
+            return
         query_cursor = QueryCursor(self._query)
         matches = query_cursor.matches(tree.root_node)
 
         for pattern_index, match_dict in matches:
             expr_nodes = match_dict.get("call.expr")
             target_nodes = match_dict.get("call.target")
-            if not expr_nodes or not target_nodes: continue
+            if not expr_nodes or not target_nodes:
+                continue
 
             expr_node = expr_nodes[0]
             target_node = target_nodes[0]
@@ -281,19 +309,28 @@ class CPPParser(BaseParser):
         current = ts_node.parent
         while current:
             for candidate in self._collected_nodes:
-                if candidate["ts_node"].id == current.id and candidate.get("type") in ("function", "method"):
+                if candidate["ts_node"].id == current.id and candidate.get("type") in (
+                    "function",
+                    "method",
+                ):
                     return candidate["id"]
             current = current.parent
         return self._module_name
 
     def _find_target_by_name(self, name: str):
         for node in self._collected_nodes:
-            if node.get("name") == name and node.get("type") in ("function", "method", "class", "attribute"):
+            if node.get("name") == name and node.get("type") in (
+                "function",
+                "method",
+                "class",
+                "attribute",
+            ):
                 return node["id"]
         return None
-    
+
     def _process_references(self, tree):
-        if not self._query: return
+        if not self._query:
+            return
         query_cursor = QueryCursor(self._query)
         matches = query_cursor.matches(tree.root_node)
 
@@ -302,44 +339,58 @@ class CPPParser(BaseParser):
             if "ref.attribute" in match_dict:
                 for node in match_dict["ref.attribute"]:
                     # Szűrés: Ha ez egy metódushívás része, azt a _process_calls kezeli
-                    if self._is_actually_call(node): continue
-                    
+                    if self._is_actually_call(node):
+                        continue
+
                     target_name = node.text.decode("utf8")
                     caller_id = self._find_enclosing_caller(node)
                     receiver_name = None
-                    
+
                     if "ref.receiver" in match_dict:
-                        receiver_name = match_dict["ref.receiver"][0].text.decode("utf8")
+                        receiver_name = match_dict["ref.receiver"][0].text.decode(
+                            "utf8"
+                        )
 
                     if receiver_name == "this":
                         class_scope = self._get_class_scope(node)
-                        target_id = f"class_{class_scope}@attribute_{target_name}" if class_scope else f"{self._module_name}@attribute_{target_name}"
+                        target_id = (
+                            f"class_{class_scope}@attribute_{target_name}"
+                            if class_scope
+                            else f"{self._module_name}@attribute_{target_name}"
+                        )
                     else:
                         # C-stílusú elérés: Átadjuk az ImportResolvernek feloldásra
                         target_id = f"UNRESOLVED_ATTR:{target_name}:{receiver_name}"
-                    
+
                     self._graph_edges.append((caller_id, target_id, "references"))
 
             # 2. Globális változók és egyéb hivatkozások (pl. call_count++)
             if "ref.potential" in match_dict:
                 for node in match_dict["ref.potential"]:
-                    if node.parent and node.parent.type in ("field_expression", "call_expression"):
+                    if node.parent and node.parent.type in (
+                        "field_expression",
+                        "call_expression",
+                    ):
                         continue
-                    if self._is_actually_call(node): continue
+                    if self._is_actually_call(node):
+                        continue
 
                     name = node.text.decode("utf8")
                     caller_id = self._find_enclosing_caller(node)
-                    
+
                     # Ha a fájlon belül deklarált globális változó, azonnal feloldjuk
                     found_id = None
                     for candidate in self._collected_nodes:
-                        if candidate["name"] == name and candidate["type"] == "attribute":
+                        if (
+                            candidate["name"] == name
+                            and candidate["type"] == "attribute"
+                        ):
                             found_id = candidate["id"]
                             break
-                    
+
                     # Ha nem találtuk helyben, UNRESOLVED-ként jelöljük (pl. extern változó)
                     target_id = found_id if found_id else f"UNRESOLVED_ATTR:{name}:None"
-                    
+
                     if (caller_id, target_id, "references") not in self._graph_edges:
                         self._graph_edges.append((caller_id, target_id, "references"))
 
@@ -349,18 +400,25 @@ class CPPParser(BaseParser):
             if p.type == "call_expression":
                 # Ha a hívott 'function' része, akkor ez egy call, nem reference
                 func_node = p.child_by_field_name("function")
-                if func_node and (func_node == ts_node or ts_node in func_node.children):
+                if func_node and (
+                    func_node == ts_node or ts_node in func_node.children
+                ):
                     return True
             p = p.parent
         return False
-    
+
     def post_process(self, graph_builder):
         import os
+
         nodes = graph_builder.get_nodes()
         edges = graph_builder.get_edges()
 
         # 1. Hamis ext_item-ek feloldása valós belső osztályokra
-        class_nodes = {n["name"]: n["id"] for n in nodes if n["type"] in ("class", "abstractclass", "interface")}
+        class_nodes = {
+            n["name"]: n["id"]
+            for n in nodes
+            if n["type"] in ("class", "abstractclass", "interface")
+        }
         merge_map = {}
         modules_to_remove = set()
 
@@ -378,7 +436,7 @@ class CPPParser(BaseParser):
             if node["type"] == "module":
                 mod_id = node["id"]
                 base_name, ext = os.path.splitext(mod_id)
-                
+
                 if ext.lower() in (".cpp", ".hpp", ".c", ".h"):
                     if base_name not in module_groups:
                         module_groups[base_name] = []
@@ -392,19 +450,21 @@ class CPPParser(BaseParser):
             new_modules.append(base_name)
 
         if not merge_map:
-            return 
+            return
 
         # 3. Új csomópont lista a duplikátumok nélkül
         new_nodes = [node for node in nodes if node["id"] not in modules_to_remove]
-        
+
         for base_name in set(new_modules):
-            new_nodes.append({
-                "id": base_name,
-                "name": base_name,
-                "type": "module",
-                "is_exported": False
-            })
-        
+            new_nodes.append(
+                {
+                    "id": base_name,
+                    "name": base_name,
+                    "type": "module",
+                    "is_exported": False,
+                }
+            )
+
         graph_builder.set_nodes(new_nodes)
 
         # 4. Élek átirányítása (beleértve a hamis öröklődések javítását is!)
@@ -416,7 +476,7 @@ class CPPParser(BaseParser):
             # Eltávolítjuk a felesleges "foo imports foo" éleket
             if new_src == new_trg and label == "imports":
                 continue
-            
+
             new_edges.append((new_src, new_trg, label, weight))
 
         graph_builder.set_edges(new_edges)

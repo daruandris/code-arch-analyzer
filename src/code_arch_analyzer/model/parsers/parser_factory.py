@@ -23,6 +23,6 @@ class ParserFactory:
 
     def get_parser(self, extension: str):
         return self._parsers.get(extension.lower())
-    
+
     def get_unique_parsers(self):
         return list(set(self._parsers.values()))

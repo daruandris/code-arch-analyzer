@@ -74,7 +74,7 @@ class ImportResolver:
         name_to_id = {}
         method_lookup = {}
         func_lookup = {}
-        attr_lookup = {} # Globális attribútum kereső térkép
+        attr_lookup = {}  # Globális attribútum kereső térkép
 
         # Első kör: Csomópontok indexelése típus szerint
         for n in nodes:
@@ -92,7 +92,7 @@ class ImportResolver:
                     if n_name not in func_lookup:
                         func_lookup[n_name] = []
                     func_lookup[n_name].append(n_id)
-                elif n_type == "attribute": 
+                elif n_type == "attribute":
                     if n_name not in attr_lookup:
                         attr_lookup[n_name] = []
                     attr_lookup[n_name].append(n_id)
@@ -117,13 +117,19 @@ class ImportResolver:
 
                 if call_type in ("UNRESOLVED_SUPER", "UNRESOLVED_THIS"):
                     caller_id = parts[2]
-                    class_id = self._find_parent_class_of_caller(caller_id, contains_map)
+                    class_id = self._find_parent_class_of_caller(
+                        caller_id, contains_map
+                    )
                     if class_id:
                         if call_type == "UNRESOLVED_THIS":
-                            resolved_target = self._find_method_in_class(class_id, target_name, contains_map, node_lookup)
+                            resolved_target = self._find_method_in_class(
+                                class_id, target_name, contains_map, node_lookup
+                            )
                         if not resolved_target and class_id in implements_map:
                             parent_class_id = implements_map[class_id]
-                            resolved_target = self._find_method_in_class(parent_class_id, target_name, contains_map, node_lookup)
+                            resolved_target = self._find_method_in_class(
+                                parent_class_id, target_name, contains_map, node_lookup
+                            )
 
                 elif call_type == "UNRESOLVED_METHOD":
                     receiver_name = parts[2]
@@ -150,11 +156,15 @@ class ImportResolver:
                 resolved_target = None
 
                 if class_id:
-                    resolved_target = self._find_attr_in_class(class_id, target_name, contains_map, node_lookup)
+                    resolved_target = self._find_attr_in_class(
+                        class_id, target_name, contains_map, node_lookup
+                    )
                     if not resolved_target and class_id in implements_map:
                         parent_class_id = implements_map[class_id]
-                        resolved_target = self._find_attr_in_class(parent_class_id, target_name, contains_map, node_lookup)
-                
+                        resolved_target = self._find_attr_in_class(
+                            parent_class_id, target_name, contains_map, node_lookup
+                        )
+
                 # Globális feloldás (C-stílusú változókhoz)
                 if not resolved_target and target_name in attr_lookup:
                     resolved_target = attr_lookup[target_name][0]
@@ -167,7 +177,7 @@ class ImportResolver:
                 resolved_edges.append((src, trg, label, weight))
 
         graph_builder.set_edges(resolved_edges)
-        
+
     def _resolve_path(
         self, current_dir: str, import_source: str, project_root_path: str
     ) -> str:
