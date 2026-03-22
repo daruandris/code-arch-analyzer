@@ -54,7 +54,10 @@ class CPPParser(BaseParser):
     def _get_class_scope(self, ts_node):
         current = ts_node
         while current:
-            if current != ts_node and current.type in ("class_specifier", "struct_specifier"):
+            if current != ts_node and current.type in (
+                "class_specifier",
+                "struct_specifier",
+            ):
                 name_node = current.child_by_field_name("name")
                 if name_node:
                     return name_node.text.decode("utf8")
@@ -62,9 +65,12 @@ class CPPParser(BaseParser):
             if current.type == "function_definition":
                 decl = current.child_by_field_name("declarator")
                 if decl:
+
                     def find_qualified(n):
-                        if not n: return None
-                        if n.type == "qualified_identifier": return n
+                        if not n:
+                            return None
+                        if n.type == "qualified_identifier":
+                            return n
                         inner = n.child_by_field_name("declarator")
                         return find_qualified(inner) if inner else None
 
