@@ -52,7 +52,7 @@ class CPPParser(BaseParser):
         self._process_references(tree)
 
     def _get_class_scope(self, ts_node):
-        current = ts_node.parent
+        current = ts_node
         while current:
             if current.type in ("class_specifier", "struct_specifier"):
                 name_node = current.child_by_field_name("name")
