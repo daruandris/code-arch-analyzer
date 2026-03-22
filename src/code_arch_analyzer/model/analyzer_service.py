@@ -28,6 +28,9 @@ class AnalyzerService:
         self._import_resolver.rewire_heritage_edges(self._graph_builder)
         self._import_resolver.resolve_global_calls(self._graph_builder)
 
+        for parser in self._parser_factory.get_unique_parsers():
+            parser.post_process(self._graph_builder)
+
         return self._graph_builder.build_graph()
 
     def _scan_and_parse(self, path: str):

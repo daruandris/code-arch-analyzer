@@ -71,6 +71,7 @@ class App {
 
             const result = await res.json();
             this.allElements = result.elements;
+            console.log(JSON.stringify(this.allElements, null, 2));
             
             if (this.ui.output) this.ui.output.innerText = `Elemzés kész! ${this.allElements.length} elem betöltve.`;
             
