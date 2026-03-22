@@ -54,13 +54,11 @@ class CPPParser(BaseParser):
     def _get_class_scope(self, ts_node):
         current = ts_node.parent
         while current:
-            # 1. Ha az osztályon belül van (inline deklaráció)
             if current.type in ("class_specifier", "struct_specifier"):
                 name_node = current.child_by_field_name("name")
                 if name_node:
                     return name_node.text.decode("utf8")
 
-            # 2. Ha egy osztályon kívül definiált metódus belsejében vagyunk (pl. Foo::doSomething)
             if current.type == "function_definition":
                 decl = current.child_by_field_name("declarator")
                 if decl and decl.type == "function_declarator":
@@ -335,10 +333,8 @@ class CPPParser(BaseParser):
         matches = query_cursor.matches(tree.root_node)
 
         for pattern_index, match_dict in matches:
-            # 1. Mezőhivatkozások (p->x, obj.x)
             if "ref.attribute" in match_dict:
                 for node in match_dict["ref.attribute"]:
-                    # Szűrés: Ha ez egy metódushívás része, azt a _process_calls kezeli
                     if self._is_actually_call(node):
                         continue
 
@@ -359,12 +355,10 @@ class CPPParser(BaseParser):
                             else f"{self._module_name}@attribute_{target_name}"
                         )
                     else:
-                        # C-stílusú elérés: Átadjuk az ImportResolvernek feloldásra
                         target_id = f"UNRESOLVED_ATTR:{target_name}:{receiver_name}"
 
                     self._graph_edges.append((caller_id, target_id, "references"))
 
-            # 2. Globális változók és egyéb hivatkozások (pl. call_count++)
             if "ref.potential" in match_dict:
                 for node in match_dict["ref.potential"]:
                     if node.parent and node.parent.type in (
@@ -378,7 +372,6 @@ class CPPParser(BaseParser):
                     name = node.text.decode("utf8")
                     caller_id = self._find_enclosing_caller(node)
 
-                    # Ha a fájlon belül deklarált globális változó, azonnal feloldjuk
                     found_id = None
                     for candidate in self._collected_nodes:
                         if (
@@ -388,7 +381,6 @@ class CPPParser(BaseParser):
                             found_id = candidate["id"]
                             break
 
-                    # Ha nem találtuk helyben, UNRESOLVED-ként jelöljük (pl. extern változó)
                     target_id = found_id if found_id else f"UNRESOLVED_ATTR:{name}:None"
 
                     if (caller_id, target_id, "references") not in self._graph_edges:
@@ -398,7 +390,6 @@ class CPPParser(BaseParser):
         p = ts_node.parent
         while p:
             if p.type == "call_expression":
-                # Ha a hívott 'function' része, akkor ez egy call, nem reference
                 func_node = p.child_by_field_name("function")
                 if func_node and (
                     func_node == ts_node or ts_node in func_node.children
@@ -413,7 +404,6 @@ class CPPParser(BaseParser):
         nodes = graph_builder.get_nodes()
         edges = graph_builder.get_edges()
 
-        # 1. Hamis ext_item-ek feloldása valós belső osztályokra
         class_nodes = {
             n["name"]: n["id"]
             for n in nodes
@@ -425,12 +415,10 @@ class CPPParser(BaseParser):
         for node in nodes:
             if node["type"] == "extclass":
                 real_name = node["name"]
-                # Ha a "külső" osztály igazából a projektünk része
                 if real_name in class_nodes:
                     merge_map[node["id"]] = class_nodes[real_name]
                     modules_to_remove.add(node["id"])
 
-        # 2. Modulok (.cpp és .hpp) logikai összeolvasztása
         module_groups = {}
         for node in nodes:
             if node["type"] == "module":
@@ -452,7 +440,6 @@ class CPPParser(BaseParser):
         if not merge_map:
             return
 
-        # 3. Új csomópont lista a duplikátumok nélkül
         new_nodes = [node for node in nodes if node["id"] not in modules_to_remove]
 
         for base_name in set(new_modules):
@@ -467,13 +454,11 @@ class CPPParser(BaseParser):
 
         graph_builder.set_nodes(new_nodes)
 
-        # 4. Élek átirányítása (beleértve a hamis öröklődések javítását is!)
         new_edges = []
         for src, trg, label, weight in edges:
             new_src = merge_map.get(src, src)
             new_trg = merge_map.get(trg, trg)
 
-            # Eltávolítjuk a felesleges "foo imports foo" éleket
             if new_src == new_trg and label == "imports":
                 continue
 
