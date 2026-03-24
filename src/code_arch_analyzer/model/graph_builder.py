@@ -46,7 +46,9 @@ class GraphBuilder:
                     {
                         "data": {
                             "id": str(node["id"]),
-                            "label": node.get("name") or str(node["id"]),
+                            "label": node.get("label")
+                            or node.get("name")
+                            or str(node["id"]),
                             "type": node.get("type", ""),
                         }
                     }

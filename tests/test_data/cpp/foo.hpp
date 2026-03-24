@@ -1,21 +1,32 @@
 #pragma once
-#include <string> // imports (extmodule)
+#include <string>
+#include <vector>
 
-// abstractclass / interface
-class IAnimal {
+namespace Tech {
+    // interface - mert csak tisztán virtuális metódusai vannak
+    class IProcessor {
+    public:
+        virtual void process() = 0;
+        virtual ~IProcessor() {}
+    };
+
+    // abstractclass - van állapota és implementált metódusa is
+    class BaseDevice {
+    protected:
+        std::string deviceId;
+        int powerStatus; // attribute
+    public:
+        BaseDevice(std::string id) : deviceId(id), powerStatus(0) {}
+        virtual void turnOn(); // method
+        virtual bool isRunning() const = 0; // method
+    };
+}
+
+// class - konkrét implementáció
+class CoreEngine : public Tech::IProcessor {
+private:
+    std::vector<int> history; // attribute
 public:
-    virtual void makeSound() = 0; // Tisztán virtuális metódus
-};
-
-// class
-class Foo {
-protected:
-    // attribute-ok
-    std::string name; 
-    int count;        
-
-public:
-    Foo();
-    virtual void doSomething(); // method
-    void doAnotherThing();      // method
+    void process() override; // method
+    void diagnostic(); // method
 };

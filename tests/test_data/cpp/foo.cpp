@@ -1,17 +1,24 @@
-#include "foo.hpp" // imports (internal)
-#include <iostream> // imports (extmodule)
+#include "foo.hpp"
+#include <iostream>
 
-Foo::Foo() {
-    this->name = "Foo"; // references (this->name)
-    this->count = 0;    // references (this->count)
+namespace Tech {
+    void BaseDevice::turnOn() {
+        this->powerStatus = 1; // references (attribute)
+        std::cout << "Device " << deviceId << " is now ON." << std::endl;
+    }
 }
 
-void Foo::doSomething() {
-    // Külső hívás
-    std::cout << "Foo.doSomething" << std::endl; 
+void CoreEngine::process() {
+    this->diagnostic(); // calls (belső metódus)
+    this->history.push_back(1); // references (attribute)
 }
 
-void Foo::doAnotherThing() {
-    this->doSomething(); // calls (belső metódus hívása)
-    this->count++;       // references
+void CoreEngine::diagnostic() {
+    std::cout << "Running diagnostics on CoreEngine..." << std::endl;
+}
+
+// Global function - nem tartozik osztályhoz
+void globalShutdown(CoreEngine* engine) {
+    std::cout << "Global shutdown initiated." << std::endl;
+    engine->process(); // calls (objektum metódus hívása)
 }

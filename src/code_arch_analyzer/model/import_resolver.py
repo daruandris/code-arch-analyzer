@@ -74,9 +74,8 @@ class ImportResolver:
         name_to_id = {}
         method_lookup = {}
         func_lookup = {}
-        attr_lookup = {}  # Globális attribútum kereső térkép
+        attr_lookup = {}
 
-        # Első kör: Csomópontok indexelése típus szerint
         for n in nodes:
             n_type = n.get("type")
             n_name = n.get("name")
@@ -97,7 +96,6 @@ class ImportResolver:
                         attr_lookup[n_name] = []
                     attr_lookup[n_name].append(n_id)
 
-        # Második kör: Strukturális kapcsolatok feltérképezése
         for src, trg, label, weight in edges:
             if label == "contains":
                 if src not in contains_map:
@@ -108,7 +106,6 @@ class ImportResolver:
 
         resolved_edges = []
         for src, trg, label, weight in edges:
-            # --- Hívások (calls) feloldása ---
             if label == "calls" and trg.startswith("UNRESOLVED_"):
                 parts = trg.split(":")
                 call_type = parts[0]
@@ -148,7 +145,6 @@ class ImportResolver:
                     resolved_edges.append((src, resolved_target, "calls", weight))
                 continue
 
-            # --- Hivatkozások (references) feloldása ---
             elif label == "references" and trg.startswith("UNRESOLVED_ATTR"):
                 parts = trg.split(":")
                 target_name = parts[1]
@@ -165,7 +161,6 @@ class ImportResolver:
                             parent_class_id, target_name, contains_map, node_lookup
                         )
 
-                # Globális feloldás (C-stílusú változókhoz)
                 if not resolved_target and target_name in attr_lookup:
                     resolved_target = attr_lookup[target_name][0]
 
