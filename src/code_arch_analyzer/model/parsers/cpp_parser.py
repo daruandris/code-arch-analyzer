@@ -340,11 +340,15 @@ class CPPParser(BaseParser):
         while current:
             for candidate in self._collected_nodes:
                 ts_node_candidate = candidate.get("ts_node")
-                if ts_node_candidate and ts_node_candidate.id == current.id and candidate.get("type") in ("function", "method"):
+                if (
+                    ts_node_candidate
+                    and ts_node_candidate.id == current.id
+                    and candidate.get("type") in ("function", "method")
+                ):
                     return candidate["id"]
             current = current.parent
-        return self._module_name # Fallback a fájl modulra
-    
+        return self._module_name  # Fallback a fájl modulra
+
     def _find_target_by_name(self, name: str):
         for node in self._collected_nodes:
             if node.get("name") == name and node.get("type") in (
@@ -608,14 +612,17 @@ class CPPParser(BaseParser):
 
     def _build_namespace_and_file_modules(self):
         top_level_types = ("class", "abstractclass", "interface", "function")
-        target_ids_to_reparent = {n["id"] for n in self._collected_nodes if n.get("type") in top_level_types}
-        
+        target_ids_to_reparent = {
+            n["id"] for n in self._collected_nodes if n.get("type") in top_level_types
+        }
+
         self._graph_edges = [
-            e for e in self._graph_edges 
+            e
+            for e in self._graph_edges
             if not (e[2] == "contains" and e[1] in target_ids_to_reparent)
         ]
 
-        file_module_id = self._module_name 
+        file_module_id = self._module_name
         namespaces_created = {}
 
         if not any(n["id"] == file_module_id for n in self._collected_nodes):
@@ -624,10 +631,10 @@ class CPPParser(BaseParser):
                 "name": self._module_name,
                 "label": self._module_name,
                 "type": "module",
-                "is_exported": True
+                "is_exported": True,
             }
             self._collected_nodes.append(f_node)
-            self._graph_nodes.append(f_node) # <-- EZ HIÁNYZOTT!
+            self._graph_nodes.append(f_node)  # <-- EZ HIÁNYZOTT!
 
         new_edges = []
         for node in self._collected_nodes:
@@ -639,29 +646,29 @@ class CPPParser(BaseParser):
                 parts = fqn.split("::")
                 ns_parts = parts[:-1]
                 current_parent_id = None
-                
+
                 for i in range(len(ns_parts)):
-                    ns_name = "::".join(ns_parts[:i+1])
+                    ns_name = "::".join(ns_parts[: i + 1])
                     short_name = ns_parts[i]
                     ns_id = f"module_{ns_name}"
-                    
+
                     if ns_id not in namespaces_created:
                         ns_node = {
                             "id": ns_id,
                             "name": ns_name,
                             "label": short_name,
                             "type": "module",
-                            "is_exported": True
+                            "is_exported": True,
                         }
                         self._collected_nodes.append(ns_node)
-                        self._graph_nodes.append(ns_node) # <-- EZ HIÁNYZOTT!
+                        self._graph_nodes.append(ns_node)  # <-- EZ HIÁNYZOTT!
                         namespaces_created[ns_id] = ns_node
-                        
+
                         if current_parent_id:
                             new_edges.append((current_parent_id, ns_id, "contains"))
-                    
+
                     current_parent_id = ns_id
-                
+
                 new_edges.append((current_parent_id, node["id"], "contains"))
             else:
                 new_edges.append((file_module_id, node["id"], "contains"))
