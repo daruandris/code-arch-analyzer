@@ -47,41 +47,36 @@ class CPPParser(BaseParser):
 
     def _extract_data(self, tree):
         self._process_nodes(tree)
+        self._resolve_overloads()
         self._build_edges()
         self._process_calls(tree)
         self._process_references(tree)
 
     def _get_class_scope(self, ts_node):
-        current = ts_node
+        scopes = []
+
+        if ts_node.type == "function_definition":
+            decl = ts_node.child_by_field_name("declarator")
+            if decl and decl.type == "function_declarator":
+                inner_decl = decl.child_by_field_name("declarator")
+                if inner_decl and inner_decl.type == "qualified_identifier":
+                    scope_node = inner_decl.child_by_field_name("scope")
+                    if scope_node:
+                        scopes.append(scope_node.text.decode("utf8"))
+
+        current = ts_node.parent
         while current:
-            if current != ts_node and current.type in (
+            if current.type in (
                 "class_specifier",
                 "struct_specifier",
+                "namespace_definition",
             ):
                 name_node = current.child_by_field_name("name")
                 if name_node:
-                    return name_node.text.decode("utf8")
-
-            if current.type == "function_definition":
-                decl = current.child_by_field_name("declarator")
-                if decl:
-
-                    def find_qualified(n):
-                        if not n:
-                            return None
-                        if n.type == "qualified_identifier":
-                            return n
-                        inner = n.child_by_field_name("declarator")
-                        return find_qualified(inner) if inner else None
-
-                    qual = find_qualified(decl)
-                    if qual:
-                        scope_node = qual.child_by_field_name("scope")
-                        if scope_node:
-                            return scope_node.text.decode("utf8")
-
+                    scopes.insert(0, name_node.text.decode("utf8"))
             current = current.parent
-        return None
+
+        return "::".join(scopes) if scopes else None
 
     def _process_nodes(self, tree):
         if not self._query:
@@ -114,11 +109,15 @@ class CPPParser(BaseParser):
 
                     if details:
                         processed_ids.add(node.id)
-
                         class_scope = self._get_class_scope(node)
-
+                        fqn = f"{class_scope}::{name}" if class_scope else name
+                        if details["type"] in ("class", "function"):
+                            details["name"] = fqn
                         if details["type"] == "class":
-                            details["id"] = f"class_{name}"
+                            details["type"] = self._determine_class_type(node)
+                        if details["type"] in ("class", "abstractclass", "interface"):
+                            details["id"] = f"class_{fqn}"
+                            details["heritage"] = self._extract_cpp_heritage(node)
                         elif details["type"] == "import":
                             details["id"] = (
                                 f"import_{details['import_source']}_{node.id}"
@@ -134,7 +133,7 @@ class CPPParser(BaseParser):
                                 )
                         else:
                             details["id"] = (
-                                f"{self._module_name}@{details['type']}_{name}"
+                                f"{self._module_name}@{details['type']}_{fqn}"
                             )
 
                         details["ts_node"] = node
@@ -208,12 +207,11 @@ class CPPParser(BaseParser):
         for child in node.children:
             if child.type == "base_class_clause":
                 for sub in child.children:
-                    if sub.type in (
-                        "type_identifier",
-                        "qualified_identifier",
-                        "identifier",
-                    ):
-                        heritage.append(("inherits", sub.text.decode("utf8")))
+                    if "identifier" in sub.type or sub.type == "template_type":
+                        text = sub.text.decode("utf8")
+                        if "<" in text:
+                            text = text[: text.find("<")]
+                        heritage.append(("inherits", text.strip()))
         return heritage
 
     def _build_edges(self):
@@ -229,7 +227,9 @@ class CPPParser(BaseParser):
             self._graph_edges.append((parent_id, node["id"], "contains"))
             self._graph_nodes.append(node)
 
-            if node.get("type") == "class" and node.get("heritage"):
+            if node.get("type") in ("class", "abstractclass", "interface") and node.get(
+                "heritage"
+            ):
                 for rel_type, heritage_name in node["heritage"]:
                     target_id = self._find_class_by_name(heritage_name)
 
@@ -237,6 +237,13 @@ class CPPParser(BaseParser):
                         target_id = self._ensure_external_node(
                             heritage_name, extra_nodes
                         )
+                    else:
+                        target_node = next(
+                            (n for n in self._collected_nodes if n["id"] == target_id),
+                            None,
+                        )
+                        if target_node and target_node["type"] == "interface":
+                            rel_type = "implements"
 
                     self._graph_edges.append((node["id"], target_id, rel_type))
 
@@ -250,7 +257,18 @@ class CPPParser(BaseParser):
 
     def _find_class_by_name(self, name: str):
         for node in self._collected_nodes:
-            if node.get("name") == name and node.get("type") == "class":
+            if node.get("name") == name and node.get("type") in (
+                "class",
+                "abstractclass",
+                "interface",
+            ):
+                return node["id"]
+        for node in self._collected_nodes:
+            if node.get("name", "").endswith("::" + name) and node.get("type") in (
+                "class",
+                "abstractclass",
+                "interface",
+            ):
                 return node["id"]
         return None
 
@@ -352,15 +370,29 @@ class CPPParser(BaseParser):
 
                     target_name = node.text.decode("utf8")
                     caller_id = self._find_enclosing_caller(node)
+
                     receiver_name = None
 
-                    if "ref.receiver" in match_dict:
-                        receiver_name = match_dict["ref.receiver"][0].text.decode(
-                            "utf8"
-                        )
+                    if node.parent and node.parent.type == "field_expression":
+                        arg_node = node.parent.child_by_field_name("argument")
+                        if arg_node and arg_node.text.decode("utf8") == "this":
+                            receiver_name = "this"
+
+                    if not receiver_name and "ref.receiver" in match_dict:
+                        if match_dict["ref.receiver"][0].text.decode("utf8") == "this":
+                            receiver_name = "this"
+                        else:
+                            receiver_name = match_dict["ref.receiver"][0].text.decode(
+                                "utf8"
+                            )
 
                     if receiver_name == "this":
-                        class_scope = self._get_class_scope(node)
+                        class_scope = None
+                        if "@" in caller_id:
+                            prefix = caller_id.split("@")[0]
+                            if prefix.startswith("class_"):
+                                class_scope = prefix[6:]
+
                         target_id = (
                             f"class_{class_scope}@attribute_{target_name}"
                             if class_scope
@@ -369,7 +401,8 @@ class CPPParser(BaseParser):
                     else:
                         target_id = f"UNRESOLVED_ATTR:{target_name}:{receiver_name}"
 
-                    self._graph_edges.append((caller_id, target_id, "references"))
+                    if (caller_id, target_id, "references") not in self._graph_edges:
+                        self._graph_edges.append((caller_id, target_id, "references"))
 
             if "ref.potential" in match_dict:
                 for node in match_dict["ref.potential"]:
@@ -378,7 +411,10 @@ class CPPParser(BaseParser):
                         "call_expression",
                     ):
                         continue
-                    if self._is_actually_call(node):
+
+                    if self._is_declaration_identifier(node) or self._is_actually_call(
+                        node
+                    ):
                         continue
 
                     name = node.text.decode("utf8")
@@ -387,8 +423,8 @@ class CPPParser(BaseParser):
                     found_id = None
                     for candidate in self._collected_nodes:
                         if (
-                            candidate["name"] == name
-                            and candidate["type"] == "attribute"
+                            candidate.get("name") == name
+                            and candidate.get("type") == "attribute"
                         ):
                             found_id = candidate["id"]
                             break
@@ -400,13 +436,33 @@ class CPPParser(BaseParser):
 
     def _is_actually_call(self, ts_node):
         p = ts_node.parent
+        if p and p.type == "call_expression":
+            return p.child_by_field_name("function") == ts_node
+
+        if p and p.type == "field_expression":
+            if p.child_by_field_name("field") == ts_node:
+                grandparent = p.parent
+                if grandparent and grandparent.type == "call_expression":
+                    return grandparent.child_by_field_name("function") == p
+        return False
+
+    def _is_declaration_identifier(self, ts_node):
+        p = ts_node.parent
         while p:
-            if p.type == "call_expression":
-                func_node = p.child_by_field_name("function")
-                if func_node and (
-                    func_node == ts_node or ts_node in func_node.children
-                ):
-                    return True
+            if p.type in (
+                "function_declarator",
+                "class_specifier",
+                "struct_specifier",
+                "namespace_definition",
+                "field_declaration",
+            ):
+                return True
+            if p.type in (
+                "compound_statement",
+                "expression_statement",
+                "return_statement",
+            ):
+                return False
             p = p.parent
         return False
 
@@ -477,3 +533,75 @@ class CPPParser(BaseParser):
             new_edges.append((new_src, new_trg, label, weight))
 
         graph_builder.set_edges(new_edges)
+
+    def _determine_class_type(self, ts_node):
+        body = ts_node.child_by_field_name("body")
+        if not body:
+            return "class"
+
+        has_pure_virtual = False
+        has_regular_method = False
+        has_attribute = False
+
+        for child in body.children:
+            if child.type == "field_declaration":
+                decl = child.child_by_field_name("declarator")
+                if decl and decl.type == "function_declarator":
+                    text = child.text.decode("utf8").replace(" ", "")
+                    if "=0;" in text:
+                        has_pure_virtual = True
+                    else:
+                        if "~" not in text:
+                            has_regular_method = True
+                else:
+                    has_attribute = True
+            elif child.type == "function_definition":
+                text = child.text.decode("utf8")
+                if "~" not in text:
+                    has_regular_method = True
+            elif child.type == "declaration":
+                text = child.text.decode("utf8")
+                if "using" not in text and "typedef" not in text:
+                    has_attribute = True
+
+        if has_pure_virtual:
+            if not has_regular_method and not has_attribute:
+                return "interface"
+            return "abstractclass"
+
+        return "class"
+
+    def _resolve_overloads(self):
+        id_map = {}
+        for node in self._collected_nodes:
+            if node["type"] in ("method", "function"):
+                id_map.setdefault(node["id"], []).append(node)
+
+        for base_id, nodes in id_map.items():
+            if len(nodes) > 1:
+                for i, node in enumerate(nodes):
+                    ts_node = node.get("ts_node")
+                    param_count = 0
+
+                    if ts_node:
+                        param_list = None
+                        decl = ts_node.child_by_field_name("declarator")
+                        if decl:
+                            for child in decl.children:
+                                if child.type == "parameter_list":
+                                    param_list = child
+                                    break
+
+                        if param_list:
+                            param_count = sum(
+                                1
+                                for c in param_list.children
+                                if c.type
+                                in (
+                                    "parameter_declaration",
+                                    "optional_parameter_declaration",
+                                )
+                            )
+
+                    new_id = f"{base_id}_{param_count}args_{i}"
+                    node["id"] = new_id

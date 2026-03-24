@@ -18,6 +18,10 @@ namespace Architecture {
         this->items.clear(); // references (ősosztály attribútuma)
         this->log("Cache cleared"); // calls
     }
+
+    void SmartCache::save(std::string item) {
+        this->log("String item saved to cache"); // calls
+    }
 }
 
 // Globális teszt függvény, ami sablonnal dolgozik

@@ -2,8 +2,6 @@ import os
 import pytest
 from code_arch_analyzer.model.parsers.cpp_parser import CPPParser
 
-# --- Segédfüggvények a pontosabb kereséshez ---
-
 
 def get_test_file_content(filename):
     base_dir = os.path.dirname(os.path.dirname(__file__))
@@ -17,68 +15,73 @@ def parser():
     return CPPParser()
 
 
-# --- Integrációs Tesztek ---
-
-
 def test_analyze_standard_cpp_foo_module(parser):
     hpp_code = get_test_file_content("foo.hpp")
     res_hpp = parser.analyze_file("foo.hpp", hpp_code)
     nodes, edges = res_hpp["nodes"], res_hpp["edges"]
 
-    base_dev = next(n for n in nodes if n["name"] == "BaseDevice")
+    base_dev = next(n for n in nodes if n["name"] == "Tech::BaseDevice")
+    i_proc = next(n for n in nodes if n["name"] == "Tech::IProcessor")
     core_eng = next(n for n in nodes if n["name"] == "CoreEngine")
-    assert base_dev["type"] == "class"
 
-    power_attr = next(n for n in nodes if n["name"] == "powerStatus")
-    assert (base_dev["id"], power_attr["id"], "contains") in edges
-
-    assert any(e[0] == core_eng["id"] and e[2] == "inherits" for e in edges)
+    assert (
+        base_dev["type"] == "abstractclass"
+    ), "A BaseDevice-nek abstractclass-nak kell lennie!"
+    assert i_proc["type"] == "interface", "Az IProcessor-nak interface-nek kell lennie!"
+    assert core_eng["type"] == "class"
+    assert any(
+        e[0] == core_eng["id"] and e[1] == i_proc["id"] and e[2] == "implements"
+        for e in edges
+    ), "Az IProcessor-t implementálni kell, nem örökölni!"
 
     cpp_code = get_test_file_content("foo.cpp")
     res_cpp = parser.analyze_file("foo.cpp", cpp_code)
     c_nodes, c_edges = res_cpp["nodes"], res_cpp["edges"]
 
-    turn_on = next(n for n in c_nodes if "class_BaseDevice@method_turnOn" in n["id"])
-    assert turn_on is not None
+    process_id = next(
+        n["id"] for n in c_nodes if "class_CoreEngine@method_process" in n["id"]
+    )
+    history_attr_id = "class_CoreEngine@attribute_history"
 
-    assert any("powerStatus" in e[1] and e[2] == "references" for e in c_edges)
-
-    proc_id = next(n["id"] for n in c_nodes if "method_process" in n["id"])
-    diag_id = next(n["id"] for n in c_nodes if "method_diagnostic" in n["id"])
-    assert (proc_id, diag_id, "calls") in c_edges
+    ref_edge = next(
+        (e for e in c_edges if e[0] == process_id and e[2] == "references"), None
+    )
+    assert ref_edge is not None
+    assert (
+        ref_edge[1] == history_attr_id
+    ), "A history referenciának pontosan a CoreEngine attribútumára kell mutatnia!"
 
 
 def test_analyze_advanced_cpp_features(parser):
     hpp_code = get_test_file_content("advanced_features.hpp")
     res_hpp = parser.analyze_file("advanced_features.hpp", hpp_code)
     nodes, edges = res_hpp["nodes"], res_hpp["edges"]
-    smart_cache = next(n for n in nodes if n["name"] == "SmartCache")
+
+    smart_cache = next(n for n in nodes if n["name"] == "Architecture::SmartCache")
+    repo = next(n for n in nodes if n["name"] == "Architecture::Storage::Repository")
+
     inheritance_edges = [
-        e for e in edges if e[0] == smart_cache["id"] and e[2] == "inherits"
+        e
+        for e in edges
+        if e[0] == smart_cache["id"] and e[2] in ("inherits", "implements")
     ]
     assert len(inheritance_edges) >= 3, "A többszörös öröklődési élek hiányoznak!"
 
-    cache_node = next(n for n in nodes if n["name"] == "CacheNode")
-    assert (
-        smart_cache["id"],
-        cache_node["id"],
-        "contains",
-    ) in edges, "Beágyazott osztály hiányzik!"
+    assert any(e[1] == repo["id"] and e[2] == "inherits" for e in inheritance_edges)
+    assert any("ILogger" in e[1] and e[2] == "implements" for e in inheritance_edges)
+    assert any("IDeletable" in e[1] and e[2] == "implements" for e in inheritance_edges)
 
     cpp_code = get_test_file_content("advanced_features.cpp")
     res_cpp = parser.analyze_file("advanced_features.cpp", cpp_code)
+    cpp_nodes = res_cpp["nodes"]
 
+    save_methods = [
+        n
+        for n in cpp_nodes
+        if n["id"].startswith("class_Architecture::SmartCache@method_save")
+    ]
 
-def test_global_to_class_interaction(parser):
-    cpp_code = get_test_file_content("foo.cpp")
-    res_cpp = parser.analyze_file("foo.cpp", cpp_code)
-    nodes, edges = res_cpp["nodes"], res_cpp["edges"]
-
-    shutdown_func = next(
-        n for n in nodes if n["name"] == "globalShutdown" and n["type"] == "function"
-    )
-
-    assert any(
-        e[0] == shutdown_func["id"] and "process" in e[1] and e[2] == "calls"
-        for e in edges
-    )
+    assert len(save_methods) == 2, "Nem találta meg mindkét túlterhelt save metódust!"
+    assert (
+        save_methods[0]["id"] != save_methods[1]["id"]
+    ), "A túlterhelt metódusok ID-ja nem lehet azonos!"

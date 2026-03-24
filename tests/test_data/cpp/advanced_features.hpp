@@ -1,5 +1,6 @@
 #pragma once
 #include <vector>
+#include <string>
 
 namespace Architecture {
     namespace Storage {
@@ -38,6 +39,7 @@ namespace Architecture {
     public:
         void log(const char* msg) override; // method
         void remove() override; // method
-        void save(int item) override; // method (felüldefiniálás)
+        void save(int item) override;
+        void save(std::string item); // method (felüldefiniálás)
     };
 }

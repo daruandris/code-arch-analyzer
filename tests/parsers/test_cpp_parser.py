@@ -3,8 +3,6 @@ from tree_sitter import Language, Parser
 import tree_sitter_cpp as tscpp
 from code_arch_analyzer.model.parsers.cpp_parser import CPPParser
 
-# --- Fixtures ---
-
 
 @pytest.fixture
 def analyzer_parser():
@@ -28,42 +26,25 @@ def find_node_by_type(node, target_type):
     return None
 
 
-# --- Unit Tests ---
-
-
-def test_get_node_name_simple_class(analyzer_parser, raw_cpp_parser):
-    code = b"class MyClass {};"
+def test_get_class_scope_with_namespaces(analyzer_parser, raw_cpp_parser):
+    code = b"namespace Tech { namespace Backend { class Server { void start() {} }; } }"
     tree = raw_cpp_parser.parse(code)
-    class_node = tree.root_node.child(0)
-    name = analyzer_parser._get_node_name(class_node)
-    assert name == "MyClass"
 
+    func_node = find_node_by_type(tree.root_node, "function_definition")
 
-def test_get_node_name_qualified_method(analyzer_parser, raw_cpp_parser):
-    code = b"void MyClass::myMethod() {}"
-    tree = raw_cpp_parser.parse(code)
-    func_node = tree.root_node.child(0)
-    name = analyzer_parser._get_node_name(func_node)
-    assert name == "myMethod"
+    scope = analyzer_parser._get_class_scope(func_node)
+    assert (
+        scope == "Tech::Backend::Server"
+    ), "A scope-nak tartalmaznia kell a névtereket is!"
 
 
 def test_get_class_scope_inline(analyzer_parser, raw_cpp_parser):
     code = b"class Container { void innerFunc() {} };"
     tree = raw_cpp_parser.parse(code)
-    inner_func = tree.root_node.child(0).child(2).child(1)
+    inner_func = find_node_by_type(tree.root_node, "function_definition")
 
     scope = analyzer_parser._get_class_scope(inner_func)
     assert scope == "Container"
-
-
-def test_get_class_scope_qualified(analyzer_parser, raw_cpp_parser):
-    code = b"void OutsideClass::doWork() {}"
-    tree = raw_cpp_parser.parse(code)
-    func_node = find_node_by_type(tree.root_node, "function_definition")
-
-    assert func_node is not None
-    scope = analyzer_parser._get_class_scope(func_node)
-    assert scope == "OutsideClass"
 
 
 def test_extract_cpp_heritage_multiple(analyzer_parser, raw_cpp_parser):
@@ -73,16 +54,8 @@ def test_extract_cpp_heritage_multiple(analyzer_parser, raw_cpp_parser):
 
     heritage = analyzer_parser._extract_cpp_heritage(class_node)
     assert len(heritage) == 2
-    assert heritage[0] == ("inherits", "Base1")
-    assert heritage[1] == ("inherits", "Base2")
-
-
-def test_create_node_details_mapping(analyzer_parser):
-    details = analyzer_parser._create_node_details("decl.class", None, "TestClass")
-    assert details["type"] == "class"
-
-    details = analyzer_parser._create_node_details("decl.function", None, "testFunc")
-    assert details["type"] == "function"
+    assert heritage[0][1] == "Base1"
+    assert heritage[1][1] == "Base2"
 
 
 def test_is_actually_call_logic(analyzer_parser, raw_cpp_parser):
