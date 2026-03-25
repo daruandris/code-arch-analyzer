@@ -11,7 +11,7 @@ def main():
         title="Code Arch Analyzer", url=app, maximized=True, js_api=bridge
     )
 
-    bridge.window = window
+    bridge._window = window
 
     webview.start()
 
