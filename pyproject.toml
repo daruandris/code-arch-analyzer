@@ -27,5 +27,15 @@ where = ["src"]
 omit = [
     "src/code_arch_analyzer/controllers/*",
     "src/code_arch_analyzer/run.py",
-    "*/__init__.py"
+    "*/__init__.py",
+    "tests/test_data/*"
 ]
+
+[tool.black]
+exclude = '''
+/(
+    tests/test_data
+)/
+'''
+[tool.ruff]
+exclude = ["tests/test_data"]
