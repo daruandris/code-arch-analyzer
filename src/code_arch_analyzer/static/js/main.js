@@ -14,7 +14,8 @@ class App {
             cyContainer: document.querySelector("#cy"),
             uploadForm: document.querySelector("#upload_form"),
             pathInput: document.querySelector("#path_input"),
-            output: document.querySelector("#output")
+            output: document.querySelector("#output"),
+            downloadBtn: document.querySelector("#download_json")
         };
 
         this._init();
@@ -57,6 +58,10 @@ class App {
                 await this._analyzeProject(this.ui.pathInput.value);
             });
         }
+
+        if (this.ui.downloadBtn) {
+            this.ui.downloadBtn.addEventListener('click', () => this._downloadJson());
+        }
     }
 
     async _analyzeProject(folderPath) {
@@ -71,7 +76,8 @@ class App {
 
             const result = await res.json();
             this.allElements = result.elements;
-            console.log(JSON.stringify(this.allElements, null, 2));
+            
+            if (this.ui.downloadBtn) this.ui.downloadBtn.disabled = false;
             
             if (this.ui.output) this.ui.output.innerText = `Elemzés kész! ${this.allElements.length} elem betöltve.`;
             
@@ -92,6 +98,26 @@ class App {
         };
 
         this.graphManager.render(this.allElements, toggles);
+    }
+
+    async _downloadJson() {
+        if (!this.allElements || this.allElements.length === 0) return;
+
+        const dataStr = JSON.stringify(this.allElements, null, 2);
+        
+        if (window.pywebview && window.pywebview.api) {
+            if (this.ui.output) this.ui.output.innerText = "Mentés folyamatban...";
+            
+            const success = await window.pywebview.api.save_graph_json(dataStr);
+            
+            if (success) {
+                if (this.ui.output) this.ui.output.innerText = "JSON sikeresen elmentve!";
+            } else {
+                if (this.ui.output) this.ui.output.innerText = "A mentés megszakítva.";
+            }
+        } else {
+            console.error("Pywebview API nem található.");
+        }
     }
 }
 
