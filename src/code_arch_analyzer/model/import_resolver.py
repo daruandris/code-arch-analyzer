@@ -102,7 +102,9 @@ class ImportResolver:
                     contains_map[src] = []
                 contains_map[src].append(trg)
             elif label in ("implements", "inherits"):
-                implements_map[src] = trg
+                if src not in implements_map:
+                    implements_map[src] = []
+                implements_map[src].append(trg)
 
         resolved_edges = []
         for src, trg, label, weight in edges:
@@ -123,10 +125,12 @@ class ImportResolver:
                                 class_id, target_name, contains_map, node_lookup
                             )
                         if not resolved_target and class_id in implements_map:
-                            parent_class_id = implements_map[class_id]
-                            resolved_target = self._find_method_in_class(
-                                parent_class_id, target_name, contains_map, node_lookup
-                            )
+                            for parent_class_id in implements_map[class_id]:
+                                resolved_target = self._find_method_in_class(
+                                    parent_class_id, target_name, contains_map, node_lookup
+                                )
+                                if resolved_target:
+                                    break
 
                 elif call_type == "UNRESOLVED_METHOD":
                     receiver_name = parts[2]
@@ -136,13 +140,25 @@ class ImportResolver:
                         resolved_target = method_lookup[target_name][0]
 
                 elif call_type == "UNRESOLVED_FUNC":
-                    if target_name in func_lookup:
+                    caller_id = parts[2] if len(parts) > 2 else None
+                    
+                    if caller_id:
+                        module_id = caller_id.split("@")[0]
+                        for imp_node_id, resolved_names in self._resolution_map.items():
+                            if imp_node_id.startswith(module_id + "@"):
+                                if target_name in resolved_names:
+                                    resolved_target = resolved_names[target_name]
+                                    break
+                                    
+                    if not resolved_target and target_name in func_lookup:
                         resolved_target = func_lookup[target_name][0]
-                    elif target_name in method_lookup:
+                    elif not resolved_target and target_name in method_lookup:
                         resolved_target = method_lookup[target_name][0]
 
                 if resolved_target:
                     resolved_edges.append((src, resolved_target, "calls", weight))
+                else:
+                    resolved_edges.append((src, trg, label, weight))
                 continue
 
             elif label == "references" and trg.startswith("UNRESOLVED_ATTR"):
@@ -156,10 +172,12 @@ class ImportResolver:
                         class_id, target_name, contains_map, node_lookup
                     )
                     if not resolved_target and class_id in implements_map:
-                        parent_class_id = implements_map[class_id]
-                        resolved_target = self._find_attr_in_class(
-                            parent_class_id, target_name, contains_map, node_lookup
-                        )
+                        for parent_class_id in implements_map[class_id]:
+                            resolved_target = self._find_attr_in_class(
+                                parent_class_id, target_name, contains_map, node_lookup
+                            )
+                            if resolved_target:
+                                break
 
                 if not resolved_target and target_name in attr_lookup:
                     resolved_target = attr_lookup[target_name][0]

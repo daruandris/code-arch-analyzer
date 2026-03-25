@@ -27,17 +27,16 @@ def find_node_by_type(node, target_type):
 # --- Unit Tests ---
 
 def test_extract_import_simple(analyzer_parser, raw_py_parser):
-    code = b"import os, sys"
-    tree = raw_py_parser.parse(code)
-    import_node = find_node_by_type(tree.root_node, "import_statement")
+        code = b"import os, sys"
+        tree = raw_py_parser.parse(code)
+        import_node = find_node_by_type(tree.root_node, "import_statement")
 
-    result = analyzer_parser._extract_import(import_node)
+        result = analyzer_parser._extract_import(import_node)
 
-    assert result is not None
-    assert result["type"] == "import"
-    assert result["import_source"] == "os"
-    assert "os" in result["imported_names"]
-    assert "sys" in result["imported_names"]
+        assert result is not None
+        assert result["type"] == "import"
+        assert result["import_source"] == "os"
+        assert len(result["imported_names"]) == 0
 
 def test_extract_import_from(analyzer_parser, raw_py_parser):
     code = b"from typing import List, Dict as D"
