@@ -85,25 +85,21 @@ class PYParser(BaseParser):
             name_node = match_dict.get("decl.class.name", [None])[0]
             name = name_node.text.decode("utf8") if name_node else "UnknownClass"
             return {"name": name, "type": "class"}
-
-        elif tag == "decl.method":
-            name_node = match_dict.get("decl.method.name", [None])[0]
-            name = name_node.text.decode("utf8") if name_node else "UnknownMethod"
-            return {"name": name, "type": "method"}
-
+            
         elif tag == "decl.function":
             name_node = match_dict.get("decl.function.name", [None])[0]
             name = name_node.text.decode("utf8") if name_node else "UnknownFunction"
-            return {"name": name, "type": "function"}
-
+            node_type = "method" if self._is_method(node) else "function"
+            return {"name": name, "type": node_type}
+            
         elif tag == "decl.attribute":
             name_node = match_dict.get("decl.attribute.name", [None])[0]
             name = name_node.text.decode("utf8") if name_node else "UnknownAttr"
             return {"name": name, "type": "attribute"}
-
+            
         elif tag in ("import.stmt", "import.from_stmt"):
             return self._extract_import(node)
-
+            
         return None
 
     def _extract_import(self, node: Node):
@@ -151,51 +147,55 @@ class PYParser(BaseParser):
 
     def _determine_class_type(self, node: Node, heritage: list):
         base_names = [h[1] for h in heritage]
-
+        
         if "Protocol" in base_names or "typing.Protocol" in base_names:
             return "interface"
-
+            
         is_abc = "ABC" in base_names or "abc.ABC" in base_names
-
         body = node.child_by_field_name("body")
         if not body:
             return "class"
-
+            
         all_methods_empty = True
         has_methods = False
         has_abstract_decorator = False
 
         for child in body.children:
+            func_node = None
+            
             if child.type == "function_definition":
-                has_methods = True
-                func_body = child.child_by_field_name("body")
-
-                for func_child in child.children:
-                    if func_child.type == "decorator":
-                        dec_name = func_child.text.decode("utf8")
+                func_node = child
+                
+            elif child.type == "decorated_definition":
+                for dec_child in child.children:
+                    if dec_child.type == "decorator":
+                        dec_name = dec_child.text.decode("utf8")
                         if "abstractmethod" in dec_name:
                             has_abstract_decorator = True
-
+                    elif dec_child.type == "function_definition":
+                        func_node = dec_child
+                        
+            if func_node:
+                has_methods = True
+                func_body = func_node.child_by_field_name("body")
+                
                 is_empty = False
                 if func_body:
                     body_text = func_body.text.decode("utf8").strip()
-                    if (
-                        body_text in ("pass", "...")
-                        or "raise NotImplementedError" in body_text
-                    ):
+                    if body_text in ("pass", "...") or "raise NotImplementedError" in body_text:
                         is_empty = True
-
+                
                 if not is_empty:
                     all_methods_empty = False
 
         if has_methods and all_methods_empty:
             return "interface"
-
+            
         if is_abc or has_abstract_decorator:
             return "abstractclass"
-
+            
         return "class"
-
+    
     def _build_edges(self):
         extra_nodes = []
         for node in self._collected_nodes:
@@ -267,17 +267,31 @@ class PYParser(BaseParser):
         self._graph_edges.append((caller_id, target_id, "calls"))
 
     def _handle_decorator(self, node: Node):
-        caller_id = self._find_enclosing_caller(node)
+        caller_id = self._get_decorator_caller_id(node)
+        
+        if not caller_id:
+            caller_id = self._find_enclosing_caller(node)
+            
         dec_text = node.text.decode("utf8").replace("@", "").split("(")[0].strip()
-
+        
         if dec_text in self._built_in_decorators:
             return
-
+            
         target_id = self._find_target_by_name(dec_text)
         if not target_id:
             target_id = f"UNRESOLVED_FUNC:{dec_text}"
-
+            
         self._graph_edges.append((caller_id, target_id, "calls"))
+
+    def _get_decorator_caller_id(self, decorator_node: Node):
+        parent = decorator_node.parent
+        if parent and parent.type == "decorated_definition":
+            for child in parent.children:
+                if child.type in ("function_definition", "class_definition"):
+                    for candidate in self._collected_nodes:
+                        if candidate["ts_node"].id == child.id:
+                            return candidate["id"]
+        return None
 
     def _process_references(self, tree):
         if not self._query:
@@ -371,3 +385,17 @@ class PYParser(BaseParser):
                 }
             )
         return ext_id
+
+
+    def _is_method(self, node: Node):
+        if not node:
+            return False
+            
+        curr = node.parent
+        while curr:
+            if curr.type == "class_definition":
+                return True
+            if curr.type == "function_definition": 
+                return False
+            curr = curr.parent
+        return False

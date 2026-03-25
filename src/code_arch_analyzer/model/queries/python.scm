@@ -2,19 +2,11 @@
 (class_definition
   name: (identifier) @decl.class.name) @decl.class
 
-; -- Metódusok (osztályon belül) --
-(class_definition
-  body: (block
-    (function_definition
-      name: (identifier) @decl.method.name) @decl.method))
-
-; -- Globális függvények (modul szinten) --
-; (Ezt a Python kódban a parserben is szűrjük majd, hogy ne osztályban legyen)
+; -- Függvények és Metódusok (egységesen) --
 (function_definition
   name: (identifier) @decl.function.name) @decl.function
 
 ; -- Attribútumok (Példány- és osztályváltozók) --
-; Kifejezett értékadás: self.x = 1 vagy obj.y = 2
 (assignment
   left: (attribute
     attribute: (identifier) @decl.attribute.name) @decl.attribute)
