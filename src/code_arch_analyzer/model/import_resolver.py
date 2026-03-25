@@ -127,21 +127,75 @@ class ImportResolver:
                         if not resolved_target and class_id in implements_map:
                             for parent_class_id in implements_map[class_id]:
                                 resolved_target = self._find_method_in_class(
-                                    parent_class_id, target_name, contains_map, node_lookup
+                                    parent_class_id,
+                                    target_name,
+                                    contains_map,
+                                    node_lookup,
                                 )
                                 if resolved_target:
                                     break
 
                 elif call_type == "UNRESOLVED_METHOD":
                     receiver_name = parts[2]
+
                     if receiver_name in name_to_id:
-                        resolved_target = name_to_id[receiver_name]
-                    elif target_name in method_lookup:
+                        receiver_id = name_to_id[receiver_name]
+                        receiver_node = node_lookup.get(receiver_id)
+
+                        if receiver_node:
+                            r_type = receiver_node.get("type")
+
+                            if r_type in (
+                                "class",
+                                "abstractclass",
+                                "interface",
+                                "extclass",
+                            ):
+                                resolved_target = self._find_method_in_class(
+                                    receiver_id, target_name, contains_map, node_lookup
+                                )
+                                if (
+                                    not resolved_target
+                                    and receiver_id in implements_map
+                                ):
+                                    for parent_class_id in implements_map[receiver_id]:
+                                        resolved_target = self._find_method_in_class(
+                                            parent_class_id,
+                                            target_name,
+                                            contains_map,
+                                            node_lookup,
+                                        )
+                                        if resolved_target:
+                                            break
+
+                            elif r_type == "extmodule":
+                                lib_name = receiver_node.get("name")
+                                resolved_target = self._get_or_create_ext_item(
+                                    lib_name,
+                                    target_name,
+                                    receiver_id,
+                                    graph_builder,
+                                    node_type="function",
+                                )
+
+                            elif r_type == "module":
+                                for child_id in contains_map.get(receiver_id, []):
+                                    child_node = node_lookup.get(child_id)
+                                    if (
+                                        child_node
+                                        and child_node.get("name") == target_name
+                                        and child_node.get("type")
+                                        in ("function", "method")
+                                    ):
+                                        resolved_target = child_id
+                                        break
+
+                    if not resolved_target and target_name in method_lookup:
                         resolved_target = method_lookup[target_name][0]
 
                 elif call_type == "UNRESOLVED_FUNC":
                     caller_id = parts[2] if len(parts) > 2 else None
-                    
+
                     if caller_id:
                         module_id = caller_id.split("@")[0]
                         for imp_node_id, resolved_names in self._resolution_map.items():
@@ -149,7 +203,7 @@ class ImportResolver:
                                 if target_name in resolved_names:
                                     resolved_target = resolved_names[target_name]
                                     break
-                                    
+
                     if not resolved_target and target_name in func_lookup:
                         resolved_target = func_lookup[target_name][0]
                     elif not resolved_target and target_name in method_lookup:
@@ -188,6 +242,11 @@ class ImportResolver:
 
             else:
                 resolved_edges.append((src, trg, label, weight))
+
+        current_graph_edges = graph_builder.get_edges()
+        for edge in current_graph_edges:
+            if edge not in edges and edge not in resolved_edges:
+                resolved_edges.append(edge)
 
         graph_builder.set_edges(resolved_edges)
 
@@ -265,14 +324,14 @@ class ImportResolver:
         return mod_id
 
     def _get_or_create_ext_item(
-        self, lib_name, item_name, parent_mod_id, graph_builder
+        self, lib_name, item_name, parent_mod_id, graph_builder, node_type="extclass"
     ):
         key = (lib_name, item_name)
         if key in self._external_items:
             return self._external_items[key]
 
         item_id = f"ext_item_{lib_name}_{item_name}"
-        graph_builder.add_node(item_id, "extclass", name=item_name, is_exported=False)
+        graph_builder.add_node(item_id, node_type, name=item_name, is_exported=False)
         graph_builder.add_edge(parent_mod_id, item_id, "contains")
         self._external_items[key] = item_id
         return item_id
