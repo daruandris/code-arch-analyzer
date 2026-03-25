@@ -1,5 +1,6 @@
 import webview
 
+
 class BridgeController:
     def __init__(self):
         self._window = None
