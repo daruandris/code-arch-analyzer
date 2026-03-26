@@ -27,12 +27,6 @@ class PYParser(BaseParser):
             "abstractmethod",
         }
 
-    def _extract_data(self, tree):
-        self._process_nodes(tree)
-        self._build_edges()
-        self._process_calls(tree)
-        self._process_references(tree)
-
     def _process_nodes(self, tree):
         if not self._query:
             return
@@ -376,51 +370,6 @@ class PYParser(BaseParser):
                         target_id = f"UNRESOLVED_ATTR:{target_name}:{class_id}"
                         self._graph_edges.append((caller_id, target_id, "references"))
 
-    def _find_graph_parent(self, node: dict):
-        current = node["ts_node"].parent
-        while current:
-            for candidate in self._collected_nodes:
-                if candidate["ts_node"].id == current.id:
-                    return candidate
-            current = current.parent
-        return None
-
-    def _find_enclosing_caller(self, ts_node: Node):
-        current = ts_node.parent
-        while current:
-            for candidate in self._collected_nodes:
-                if candidate["ts_node"].id == current.id and candidate.get("type") in (
-                    "function",
-                    "method",
-                    "class",
-                ):
-                    return candidate["id"]
-            current = current.parent
-        return self._module_name
-
-    def _find_enclosing_class(self, ts_node: Node):
-        current = ts_node.parent
-        while current:
-            for candidate in self._collected_nodes:
-                if candidate["ts_node"].id == current.id and candidate.get("type") in (
-                    "class",
-                    "abstractclass",
-                    "interface",
-                ):
-                    return candidate["id"]
-            current = current.parent
-        return None
-
-    def _find_target_by_name(self, name: str):
-        for node in self._collected_nodes:
-            if node.get("name") == name and node.get("type") in (
-                "function",
-                "method",
-                "class",
-            ):
-                return node["id"]
-        return None
-
     def _find_class_by_name(self, name: str):
         base_name = name.split(".")[-1]
         for node in self._collected_nodes:
@@ -431,22 +380,6 @@ class PYParser(BaseParser):
             ):
                 return node["id"]
         return None
-
-    def _ensure_external_node(self, name: str, extra_nodes: list):
-        ext_id = f"ext_item_{name}"
-        exists = any(n["id"] == ext_id for n in self._graph_nodes) or any(
-            n["id"] == ext_id for n in extra_nodes
-        )
-        if not exists:
-            extra_nodes.append(
-                {
-                    "id": ext_id,
-                    "name": name,
-                    "type": "extclass",
-                    "is_exported": False,
-                }
-            )
-        return ext_id
 
     def _is_method(self, node: Node):
         if not node:

@@ -18,40 +18,11 @@ class CPPParser(BaseParser):
             print(f"Hiba a cpp.scm betöltésekor: {e}")
             self._query = None
 
-    def analyze_file(self, path: str, code: str) -> dict:
-        if not self._language or not self._parser or not code:
-            return None
-
-        self._graph_nodes = []
-        self._graph_edges = []
-        self._collected_nodes = []
-        self._module_name = path.replace("\\", "/")
-
-        try:
-            source_bytes = code.encode("utf-8")
-        except Exception as e:
-            print(f"Hiba a kódolásakor ({path}): {e}")
-            return None
-
-        tree = self._parser.parse(source_bytes)
-        self._extract_data(tree)
-
-        final_nodes = []
-        for n in self._graph_nodes:
-            node_copy = n.copy()
-            if "ts_node" in node_copy:
-                del node_copy["ts_node"]
-            final_nodes.append(node_copy)
-
-        return {"nodes": final_nodes, "edges": self._graph_edges}
-
-    def _extract_data(self, tree):
-        self._process_nodes(tree)
+    def _custom_pre_edges(self, tree):
         self._resolve_overloads()
-        self._build_edges()
+
+    def _custom_post_edges(self, tree):
         self._build_namespace_and_file_modules()
-        self._process_calls(tree)
-        self._process_references(tree)
 
     def _get_class_scope(self, ts_node):
         scopes = []
@@ -274,23 +245,6 @@ class CPPParser(BaseParser):
                 return node["id"]
         return None
 
-    def _ensure_external_node(self, name: str, extra_nodes: list):
-        ext_id = f"ext_item_{name}"
-        exists = any(n["id"] == ext_id for n in self._graph_nodes) or any(
-            n["id"] == ext_id for n in extra_nodes
-        )
-
-        if not exists:
-            extra_nodes.append(
-                {
-                    "id": ext_id,
-                    "name": name,
-                    "type": "extclass",
-                    "is_exported": False,
-                }
-            )
-        return ext_id
-
     def _process_calls(self, tree):
         if not self._query:
             return
@@ -348,17 +302,6 @@ class CPPParser(BaseParser):
                     return candidate["id"]
             current = current.parent
         return self._module_name  # Fallback a fájl modulra
-
-    def _find_target_by_name(self, name: str):
-        for node in self._collected_nodes:
-            if node.get("name") == name and node.get("type") in (
-                "function",
-                "method",
-                "class",
-                "attribute",
-            ):
-                return node["id"]
-        return None
 
     def _process_references(self, tree):
         if not self._query:
