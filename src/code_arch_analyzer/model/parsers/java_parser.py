@@ -219,8 +219,9 @@ class JAVAParser(BaseParser):
             for child in interfaces_node.children:
                 if child.type == "type_list":
                     for type_node in child.children:
-                        text = type_node.text.decode("utf8").split("<")[0].strip()
-                        heritage.append(("implements", text))
+                        if type_node.is_named:
+                            text = type_node.text.decode("utf8").split("<")[0].strip()
+                            heritage.append(("implements", text))
         return heritage
 
     def _build_edges(self):
