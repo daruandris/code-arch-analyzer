@@ -307,18 +307,46 @@ class JAVAParser(BaseParser):
                     caller_id = self._find_enclosing_caller(node)
                     class_id = self._find_enclosing_class(node)
 
+                    is_local = class_id and self._is_known_attribute(
+                        class_id, target_name
+                    )
+
                     if receiver == "this":
-                        target_id = (
-                            f"{class_id}@attribute_{target_name}"
-                            if class_id
-                            else f"UNRESOLVED_ATTR:{target_name}:{class_id}"
-                        )
+                        if is_local:
+                            target_id = f"{class_id}@attribute_{target_name}"
+                        else:
+                            target_id = f"UNRESOLVED_ATTR:{target_name}:{class_id}"
                     elif receiver:
                         target_id = f"UNRESOLVED_ATTR:{target_name}:{receiver}"
                     else:
                         target_id = f"UNRESOLVED_ATTR:{target_name}:UNKNOWN"
 
-                    self._graph_edges.append((caller_id, target_id, "references"))
+                    edge = (caller_id, target_id, "references")
+                    if edge not in self._graph_edges:
+                        self._graph_edges.append(edge)
+
+            if "ref.bare" in match_dict:
+                for node in match_dict["ref.bare"]:
+                    if node.parent and node.parent.type == "field_access":
+                        continue
+
+                    target_name = node.text.decode("utf8")
+                    class_id = self._find_enclosing_class(node)
+
+                    if class_id and self._is_known_attribute(class_id, target_name):
+                        caller_id = self._find_enclosing_caller(node)
+                        target_id = f"{class_id}@attribute_{target_name}"
+
+                        edge = (caller_id, target_id, "references")
+                        if edge not in self._graph_edges:
+                            self._graph_edges.append(edge)
+
+    def _is_known_attribute(self, class_id, attr_name):
+        expected_id = f"{class_id}@attribute_{attr_name}"
+        for n in self._collected_nodes:
+            if n.get("id") == expected_id:
+                return True
+        return False
 
     def _find_class_by_name(self, name: str):
         for node in self._collected_nodes:

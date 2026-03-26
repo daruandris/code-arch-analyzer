@@ -30,3 +30,4 @@
 
 ; -- Hivatkozások (Attribútumok) --
 (field_access field: (identifier) @ref.attribute) @ref.expr
+(identifier) @ref.bare
