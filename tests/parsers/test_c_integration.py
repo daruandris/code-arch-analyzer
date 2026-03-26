@@ -26,16 +26,19 @@ def test_analyze_c_header_structs(c_parser):
     assert point_struct is not None
 
 
-def test_analyze_c_main_globals_and_calls(c_parser):
+def test_analyze_c_main_calls(c_parser):
     code = get_test_file_content("app_main.c")
     result = c_parser.analyze_file("app_main.c", code)
     nodes, edges = result["nodes"], result["edges"]
 
-    call_count = next(
-        n for n in nodes if n["name"] == "call_count" and n["type"] == "attribute"
+    main_func = next(
+        (n for n in nodes if n["name"] == "main" and n["type"] == "function"), None
     )
     log_func = next(
-        n for n in nodes if n["name"] == "log_operation" and n["type"] == "function"
+        (n for n in nodes if n["name"] == "log_operation" and n["type"] == "function"), None
     )
 
-    assert (log_func["id"], call_count["id"], "references") in edges
+    assert main_func is not None, "A main függvény nem található a csomópontok között."
+    assert log_func is not None, "A log_operation függvény nem található a csomópontok között."
+
+    assert (main_func["id"], log_func["id"], "calls") in edges, "A main -> log_operation hívási él (calls) hiányzik."

@@ -351,36 +351,6 @@ class CPPParser(BaseParser):
                     if (caller_id, target_id, "references") not in self._graph_edges:
                         self._graph_edges.append((caller_id, target_id, "references"))
 
-            if "ref.potential" in match_dict:
-                for node in match_dict["ref.potential"]:
-                    if node.parent and node.parent.type in (
-                        "field_expression",
-                        "call_expression",
-                    ):
-                        continue
-
-                    if self._is_declaration_identifier(node) or self._is_actually_call(
-                        node
-                    ):
-                        continue
-
-                    name = node.text.decode("utf8")
-                    caller_id = self._find_enclosing_caller(node)
-
-                    found_id = None
-                    for candidate in self._collected_nodes:
-                        if (
-                            candidate.get("name") == name
-                            and candidate.get("type") == "attribute"
-                        ):
-                            found_id = candidate["id"]
-                            break
-
-                    target_id = found_id if found_id else f"UNRESOLVED_ATTR:{name}:None"
-
-                    if (caller_id, target_id, "references") not in self._graph_edges:
-                        self._graph_edges.append((caller_id, target_id, "references"))
-
     def _is_actually_call(self, ts_node):
         p = ts_node.parent
         if p and p.type == "call_expression":
@@ -391,26 +361,6 @@ class CPPParser(BaseParser):
                 grandparent = p.parent
                 if grandparent and grandparent.type == "call_expression":
                     return grandparent.child_by_field_name("function") == p
-        return False
-
-    def _is_declaration_identifier(self, ts_node):
-        p = ts_node.parent
-        while p:
-            if p.type in (
-                "function_declarator",
-                "class_specifier",
-                "struct_specifier",
-                "namespace_definition",
-                "field_declaration",
-            ):
-                return True
-            if p.type in (
-                "compound_statement",
-                "expression_statement",
-                "return_statement",
-            ):
-                return False
-            p = p.parent
         return False
 
     def post_process(self, graph_builder):
