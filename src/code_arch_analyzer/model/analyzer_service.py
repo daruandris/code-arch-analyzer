@@ -60,7 +60,7 @@ class AnalyzerService:
                         self.pending_imports.append(
                             {
                                 "node_id": node["id"],
-                                "source_module_id": rel_path,
+                                "source_module_id": node.get("module_id", rel_path),
                                 "dir_path": os.path.dirname(full_path),
                                 "source": node.get("import_source"),
                                 "names": node.get("imported_names", []),
