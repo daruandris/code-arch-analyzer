@@ -35,10 +35,17 @@ def test_analyze_c_main_calls(c_parser):
         (n for n in nodes if n["name"] == "main" and n["type"] == "function"), None
     )
     log_func = next(
-        (n for n in nodes if n["name"] == "log_operation" and n["type"] == "function"), None
+        (n for n in nodes if n["name"] == "log_operation" and n["type"] == "function"),
+        None,
     )
 
     assert main_func is not None, "A main függvény nem található a csomópontok között."
-    assert log_func is not None, "A log_operation függvény nem található a csomópontok között."
+    assert (
+        log_func is not None
+    ), "A log_operation függvény nem található a csomópontok között."
 
-    assert (main_func["id"], log_func["id"], "calls") in edges, "A main -> log_operation hívási él (calls) hiányzik."
+    assert (
+        main_func["id"],
+        log_func["id"],
+        "calls",
+    ) in edges, "A main -> log_operation hívási él (calls) hiányzik."

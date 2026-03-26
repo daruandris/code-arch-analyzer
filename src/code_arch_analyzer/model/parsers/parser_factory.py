@@ -18,7 +18,7 @@ class ParserFactory:
             ".c": CPPParser(),
             ".h": CPPParser(),
             ".py": PYParser(),
-            ".java" : JAVAParser(),
+            ".java": JAVAParser(),
         }
 
     def get_parser(self, extension: str):

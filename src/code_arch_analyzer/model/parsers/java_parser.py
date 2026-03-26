@@ -3,6 +3,7 @@ import tree_sitter_java as tsjava
 from tree_sitter import Language, Parser, Query, QueryCursor, Node
 from code_arch_analyzer.model.parsers.base_parser import BaseParser
 
+
 class JAVAParser(BaseParser):
     def __init__(self):
         super().__init__()
@@ -23,25 +24,27 @@ class JAVAParser(BaseParser):
         if not self._query:
             return
 
-        import os # A mappa kinyeréséhez kell
-        
-        # 1. Package azonosítása a csomagalapú modulhoz
-        pkg_node = next((c for c in tree.root_node.children if c.type == "package_declaration"), None)
+        import os
+
+        pkg_node = next(
+            (c for c in tree.root_node.children if c.type == "package_declaration"),
+            None,
+        )
         if pkg_node:
-            pkg_text = pkg_node.text.decode("utf8").replace("package", "").replace(";", "").strip()
+            pkg_text = (
+                pkg_node.text.decode("utf8")
+                .replace("package", "")
+                .replace(";", "")
+                .strip()
+            )
             self._module_name = f"module_{pkg_text}"
         else:
-            # JAVÍTVA: Ha nincs package, a fájl mappája lesz a modul neve!
-            # A self._module_name itt még a fájl elérési útja (pl. "src/gui/Line.java")
             dir_name = os.path.dirname(self._module_name)
             if dir_name:
-                # Perjelek cseréje pontra (pl. "src/gui" -> "module_src.gui")
                 self._module_name = f"module_{dir_name.replace('/', '.')}"
             else:
-                # Ha a projekt gyökerében van, akkor "module_root"
                 self._module_name = "module_root"
-            
-        # Modul csúcs hozzáadása
+
         clean_mod_name = self._module_name.replace("module_", "")
         self._collected_nodes.append(
             {
@@ -60,7 +63,11 @@ class JAVAParser(BaseParser):
 
         for pattern_index, match_dict in matches:
             for tag, nodes in match_dict.items():
-                if tag.startswith("call.") or tag.startswith("ref.") or tag == "decl.package":
+                if (
+                    tag.startswith("call.")
+                    or tag.startswith("ref.")
+                    or tag == "decl.package"
+                ):
                     continue
 
                 for node in nodes:
@@ -70,22 +77,31 @@ class JAVAParser(BaseParser):
                     details = self._create_node_details(tag, node)
                     if details:
                         processed_ids.add(node.id)
-                        
+
                         parent_class_id = self._find_enclosing_class(node)
-                        base_prefix = f"{parent_class_id}@" if parent_class_id else f"{self._module_name}@"
-                        
+                        base_prefix = (
+                            f"{parent_class_id}@"
+                            if parent_class_id
+                            else f"{self._module_name}@"
+                        )
+
                         if details["type"] in ("class", "abstractclass", "interface"):
                             details["id"] = f"class_{details['name']}"
                             details["heritage"] = self._extract_heritage(node)
                         elif details["type"] == "import":
-                            details["id"] = f"import_{details['import_source']}_{node.id}"
-                            # JAVÍTÁS: Átadjuk az import resolvernek, hogy a logikai modulhoz kösse az élt, ne a fájlhoz!
-                            details["module_id"] = self._module_name 
+                            details["id"] = (
+                                f"import_{details['import_source']}_{node.id}"
+                            )
+                            details["module_id"] = self._module_name
                         else:
-                            details["id"] = f"{base_prefix}{details['type']}_{details['name']}"
+                            details["id"] = (
+                                f"{base_prefix}{details['type']}_{details['name']}"
+                            )
 
                         details["ts_node"] = node
-                        details.setdefault("is_exported", "public" in self._get_modifiers(node))
+                        details.setdefault(
+                            "is_exported", "public" in self._get_modifiers(node)
+                        )
                         details.setdefault("imported_names", [])
 
                         self._collected_nodes.append(details)
@@ -94,50 +110,77 @@ class JAVAParser(BaseParser):
         if tag == "decl.class":
             name = node.child_by_field_name("name").text.decode("utf8")
             is_abstract = "abstract" in self._get_modifiers(node)
-            return {"name": name, "label": name, "type": "abstractclass" if is_abstract else "class"}
-            
+            return {
+                "name": name,
+                "label": name,
+                "type": "abstractclass" if is_abstract else "class",
+            }
+
         elif tag == "decl.interface":
             name = node.child_by_field_name("name").text.decode("utf8")
             return {"name": name, "label": name, "type": "interface"}
-            
+
         elif tag == "decl.anon_class":
-            return {"name": f"AnonClass${node.id}", "label": "AnonClass", "type": "class"}
-            
+            return {
+                "name": f"AnonClass${node.id}",
+                "label": "AnonClass",
+                "type": "class",
+            }
+
         elif tag == "decl.method":
             name_node = node.child_by_field_name("name")
-            base_name = name_node.text.decode("utf8") if name_node else f"method${node.id}"
+            base_name = (
+                name_node.text.decode("utf8") if name_node else f"method${node.id}"
+            )
             sig = self._get_method_signature(node)
             return {"name": f"{base_name}({sig})", "label": base_name, "type": "method"}
-            
+
         elif tag == "decl.constructor":
             name_node = node.child_by_field_name("name")
             base_name = name_node.text.decode("utf8") if name_node else "<init>"
             sig = self._get_method_signature(node)
             return {"name": f"<init>({sig})", "label": base_name, "type": "method"}
-            
+
         elif tag == "decl.lambda":
             return {"name": f"lambda${node.id}", "label": "lambda", "type": "method"}
-            
+
         elif tag == "decl.clinit":
             return {"name": "<clinit>", "label": "<clinit>", "type": "method"}
-            
+
         elif tag == "decl.attribute":
-            # JAVÍTVA: A node itt már magára a névre mutat a módosított .scm miatt!
             name = node.text.decode("utf8")
             return {"name": name, "label": name, "type": "attribute"}
-            
+
         elif tag == "import.stmt":
-            source = node.text.decode("utf8").replace("import ", "").replace("static ", "").replace(";", "").strip()
-            
+            source = (
+                node.text.decode("utf8")
+                .replace("import ", "")
+                .replace("static ", "")
+                .replace(";", "")
+                .strip()
+            )
+
             if source.endswith(".*"):
                 mod_name = source[:-2]
-                return {"name": source, "label": source, "type": "import", "import_source": mod_name, "imported_names": []}
+                return {
+                    "name": source,
+                    "label": source,
+                    "type": "import",
+                    "import_source": mod_name,
+                    "imported_names": [],
+                }
             else:
-                parts = source.split('.')
+                parts = source.split(".")
                 class_name = parts[-1]
                 mod_name = ".".join(parts[:-1]) if len(parts) > 1 else source
-                return {"name": source, "label": source, "type": "import", "import_source": mod_name, "imported_names": [class_name]}
-            
+                return {
+                    "name": source,
+                    "label": source,
+                    "type": "import",
+                    "import_source": mod_name,
+                    "imported_names": [class_name],
+                }
+
         return None
 
     def _get_modifiers(self, node: Node) -> list:
@@ -152,7 +195,7 @@ class JAVAParser(BaseParser):
         params_node = node.child_by_field_name("parameters")
         if not params_node:
             return ""
-        
+
         param_types = []
         for child in params_node.children:
             if child.type in ("formal_parameter", "receiver_parameter"):
@@ -170,7 +213,7 @@ class JAVAParser(BaseParser):
                     text = child.text.decode("utf8").split("<")[0].strip()
                     heritage.append(("inherits", text))
                     break
-            
+
         interfaces_node = node.child_by_field_name("interfaces")
         if interfaces_node:
             for child in interfaces_node.children:
@@ -190,11 +233,15 @@ class JAVAParser(BaseParser):
             parent = self._find_graph_parent(node)
             parent_id = parent["id"] if parent else self._module_name
 
-            if node.get("type") in ("class", "abstractclass", "interface") and node.get("heritage"):
+            if node.get("type") in ("class", "abstractclass", "interface") and node.get(
+                "heritage"
+            ):
                 for rel_type, heritage_name in node["heritage"]:
                     target_id = self._find_class_by_name(heritage_name)
                     if not target_id:
-                        target_id = self._ensure_external_node(heritage_name, extra_nodes)
+                        target_id = self._ensure_external_node(
+                            heritage_name, extra_nodes
+                        )
                     self._graph_edges.append((node["id"], target_id, rel_type))
 
             self._graph_edges.append((parent_id, node["id"], "contains"))
@@ -217,14 +264,11 @@ class JAVAParser(BaseParser):
 
             expr_node = expr_nodes[0]
             target_node = target_nodes[0]
-            
-            # Levágjuk a diamond operátort, ha van (pl. LinkedBlockingQueue<>)
+
             target_name = target_node.text.decode("utf8").split("<")[0]
             caller_id = self._find_enclosing_caller(expr_node)
-            
-            # JAVÍTÁS: Példányosítás feloldásának átadása a keretrendszernek
+
             if expr_node.type == "object_creation_expression":
-                # Ez arra kényszeríti a CallResolvert, hogy az adott osztály konstruktorát keresse meg
                 target_id = f"UNRESOLVED_METHOD:<init>:{target_name}"
                 self._graph_edges.append((caller_id, target_id, "calls"))
                 continue
@@ -263,17 +307,24 @@ class JAVAParser(BaseParser):
                     class_id = self._find_enclosing_class(node)
 
                     if receiver == "this":
-                        # A class_id már tartalmazza a prefixet, így elkerüljük a dupla class_class_ szöveget
-                        target_id = f"{class_id}@attribute_{target_name}" if class_id else f"UNRESOLVED_ATTR:{target_name}:{class_id}"
+                        target_id = (
+                            f"{class_id}@attribute_{target_name}"
+                            if class_id
+                            else f"UNRESOLVED_ATTR:{target_name}:{class_id}"
+                        )
                     elif receiver:
                         target_id = f"UNRESOLVED_ATTR:{target_name}:{receiver}"
                     else:
                         target_id = f"UNRESOLVED_ATTR:{target_name}:UNKNOWN"
-                        
+
                     self._graph_edges.append((caller_id, target_id, "references"))
 
     def _find_class_by_name(self, name: str):
         for node in self._collected_nodes:
-            if node.get("name") == name and node.get("type") in ("class", "abstractclass", "interface"):
+            if node.get("name") == name and node.get("type") in (
+                "class",
+                "abstractclass",
+                "interface",
+            ):
                 return node["id"]
         return None
