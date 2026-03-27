@@ -1,36 +1,35 @@
-import os
-
-
 class PathResolver:
-    def __init__(self, supported_extensions):
+    def __init__(self, supported_extensions, file_system):
         self.supported_extensions = supported_extensions
+        self._file_system = file_system
 
     def resolve(
         self, current_dir: str, import_source: str, project_root_path: str
     ) -> str:
-        base_path = os.path.normpath(os.path.join(current_dir, import_source))
+        base_path = self._file_system.normpath(
+            self._file_system.join_path(current_dir, import_source)
+        )
         full_path = None
 
-        if os.path.isfile(base_path):
+        if self._file_system.is_file(base_path):
             full_path = base_path
         else:
             for ext in self.supported_extensions:
                 candidate = base_path + ext
-                if os.path.isfile(candidate):
+                if self._file_system.is_file(candidate):
                     full_path = candidate
                     break
 
-            if not full_path and os.path.isdir(base_path):
+            if not full_path and self._file_system.is_dir(base_path):
                 for ext in self.supported_extensions:
-                    candidate = os.path.join(base_path, f"index{ext}")
-                    if os.path.isfile(candidate):
+                    candidate = self._file_system.join_path(base_path, f"index{ext}")
+                    if self._file_system.is_file(candidate):
                         full_path = candidate
                         break
 
         if full_path and full_path.startswith(project_root_path):
-            return os.path.relpath(full_path, project_root_path).replace("\\", "/")
+            return self._file_system.relpath(full_path, project_root_path).replace("\\", "/")
         return None
-
 
 class GraphLookupContext:
     def __init__(self, nodes, edges):
@@ -265,7 +264,8 @@ class CallResolver:
 
 
 class ImportResolver:
-    def __init__(self, supported_extensions=None):
+    def __init__(self, file_system, supported_extensions=None):
+        self._file_system = file_system
         self.supported_extensions = supported_extensions or [
             ".js",
             ".jsx",
@@ -284,7 +284,7 @@ class ImportResolver:
         self._external_modules = {}
         self._external_items = {}
 
-        self._path_resolver = PathResolver(self.supported_extensions)
+        self._path_resolver = PathResolver(self.supported_extensions, self._file_system)
         self._heritage_resolver = HeritageResolver(self._resolution_map)
         self._call_resolver = CallResolver(self._resolution_map)
 

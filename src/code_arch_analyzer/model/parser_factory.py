@@ -7,18 +7,18 @@ from code_arch_analyzer.model.parsers.java_parser import JAVAParser
 
 
 class ParserFactory:
-    def __init__(self):
+    def __init__(self, file_system):
         self._parsers = {
-            ".js": JSParser(),
-            ".jsx": JSParser(),
-            ".ts": TSParser(),
-            ".tsx": TSXParser(),
-            ".cpp": CPPParser(),
-            ".hpp": CPPParser(),
-            ".c": CPPParser(),
-            ".h": CPPParser(),
-            ".py": PYParser(),
-            ".java": JAVAParser(),
+            ".js": JSParser(file_system),
+            ".jsx": JSParser(file_system),
+            ".ts": TSParser(file_system),
+            ".tsx": TSXParser(file_system),
+            ".cpp": CPPParser(file_system),
+            ".hpp": CPPParser(file_system),
+            ".c": CPPParser(file_system),
+            ".h": CPPParser(file_system),
+            ".py": PYParser(file_system),
+            ".java": JAVAParser(file_system),
         }
 
     def get_parser(self, extension: str):

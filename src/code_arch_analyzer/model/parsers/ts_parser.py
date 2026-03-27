@@ -5,17 +5,11 @@ from tree_sitter import Language, Parser, Query
 
 
 class TSParser(JSParser):
-    def __init__(self):
-        super().__init__()
+    def __init__(self, file_system):
+        super().__init__(file_system)
         self._language = Language(tstypescript.language_typescript())
         self._parser = Parser(self._language)
 
-        query_path = os.path.join(
-            os.path.dirname(__file__), "..", "queries", "typescript.scm"
-        )
-        try:
-            with open(query_path, "r", encoding="utf-8") as f:
-                self._query = Query(self._language, f.read())
-        except Exception as e:
-            print(f"Figyelem: Nem található a typescript.scm lekérdezés: {e}")
-            self._query = None
+        query_str = self._load_query("typescript.scm")
+        if query_str:
+            self._query = Query(self._language, query_str)

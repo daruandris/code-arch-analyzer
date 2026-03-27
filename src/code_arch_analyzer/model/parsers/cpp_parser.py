@@ -1,23 +1,18 @@
-import os
 import tree_sitter_cpp as tscpp
 from tree_sitter import Language, Parser, Query, QueryCursor
 from code_arch_analyzer.model.parsers.base_parser import BaseParser
 
 
 class CPPParser(BaseParser):
-    def __init__(self):
-        super().__init__()
+    def __init__(self, file_system):
+        super().__init__(file_system)
         self._language = Language(tscpp.language())
         self._parser = Parser(self._language)
 
-        query_path = os.path.join(os.path.dirname(__file__), "..", "queries", "cpp.scm")
-        try:
-            with open(query_path, "r", encoding="utf-8") as f:
-                self._query = Query(self._language, f.read())
-        except Exception as e:
-            print(f"Hiba a cpp.scm betöltésekor: {e}")
-            self._query = None
-
+        query_str = self._load_query("cpp.scm")
+        if query_str:
+            self._query = Query(self._language, query_str)
+            
     def _custom_pre_edges(self, tree):
         self._resolve_overloads()
 
