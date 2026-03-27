@@ -4,6 +4,7 @@ from code_arch_analyzer.model.parsers.tsx_parser import TSXParser
 from code_arch_analyzer.model.parsers.cpp_parser import CPPParser
 from code_arch_analyzer.model.parsers.py_parser import PYParser
 from code_arch_analyzer.model.parsers.java_parser import JAVAParser
+from code_arch_analyzer.model.parsers.cs_parser import CSParser
 
 
 class ParserFactory:
@@ -19,6 +20,7 @@ class ParserFactory:
             ".h": CPPParser(file_system),
             ".py": PYParser(file_system),
             ".java": JAVAParser(file_system),
+            ".cs": CSParser(file_system),
         }
 
     def get_parser(self, extension: str):

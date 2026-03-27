@@ -11,6 +11,7 @@ from code_arch_analyzer.model.parsers.tsx_parser import TSXParser
 from code_arch_analyzer.model.parsers.cpp_parser import CPPParser
 from code_arch_analyzer.model.parsers.java_parser import JAVAParser
 from code_arch_analyzer.model.parsers.py_parser import PYParser
+from code_arch_analyzer.model.parsers.cs_parser import CSParser
 
 
 @pytest.fixture(scope="session")
@@ -51,6 +52,11 @@ def java_parser(file_system):
 @pytest.fixture
 def py_parser(file_system):
     return PYParser(file_system)
+
+
+@pytest.fixture
+def cs_parser(file_system):
+    return CSParser(file_system)
 
 
 @pytest.fixture
