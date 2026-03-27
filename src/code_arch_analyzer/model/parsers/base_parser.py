@@ -2,7 +2,8 @@ from abc import ABC, abstractmethod
 
 
 class BaseParser(ABC):
-    def __init__(self):
+    def __init__(self, file_system):
+        self._file_system = file_system
         self._language = None
         self._parser = None
         self._query = None
@@ -37,6 +38,15 @@ class BaseParser(ABC):
             final_nodes.append(node_copy)
 
         return {"nodes": final_nodes, "edges": self._graph_edges}
+
+    def _load_query(self, filename: str) -> str:
+        current_dir = self._file_system.dirname(__file__)
+        query_path = self._file_system.join_path(current_dir, "..", "queries", filename)
+
+        query_content = self._file_system.read_file(query_path)
+        if not query_content:
+            print(f"Figyelem: Nem található vagy üres a lekérdezés: {filename}")
+        return query_content
 
     def _extract_data(self, tree):
         self._process_nodes(tree)

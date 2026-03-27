@@ -1,8 +1,7 @@
-import os
 from code_arch_analyzer.persistence.file_system import FileSystem
 from code_arch_analyzer.model.graph_builder import GraphBuilder
 from code_arch_analyzer.model.import_resolver import ImportResolver
-from code_arch_analyzer.model.parsers.parser_factory import ParserFactory
+from code_arch_analyzer.model.parser_factory import ParserFactory
 
 # from app.models.rules import RuleChecker
 
@@ -11,10 +10,10 @@ class AnalyzerService:
     def __init__(self):
         self._file_system = FileSystem()
         self._graph_builder = GraphBuilder()
-        self._import_resolver = ImportResolver()
+        self._import_resolver = ImportResolver(self._file_system)
         # self._rule_checker = RuleChecker()
 
-        self._parser_factory = ParserFactory()
+        self._parser_factory = ParserFactory(self._file_system)
 
         self.export_registry = {}
         self.pending_imports = []
@@ -35,12 +34,12 @@ class AnalyzerService:
 
     def _scan_and_parse(self, path: str):
         for full_path in self._file_system.scan_directory(path):
-            ext = os.path.splitext(full_path)[1].lower()
+            ext = self._file_system.get_extension(full_path)
 
             parser = self._parser_factory.get_parser(ext)
 
             if parser:
-                rel_path = os.path.relpath(full_path, path).replace("\\", "/")
+                rel_path = self._file_system.relpath(full_path, path).replace("\\", "/")
                 code = self._file_system.read_file(full_path)
 
                 result = parser.analyze_file(rel_path, code)
@@ -60,8 +59,8 @@ class AnalyzerService:
                         self.pending_imports.append(
                             {
                                 "node_id": node["id"],
-                                "source_module_id": rel_path,
-                                "dir_path": os.path.dirname(full_path),
+                                "source_module_id": node.get("module_id", rel_path),
+                                "dir_path": self._file_system.dirname(full_path),
                                 "source": node.get("import_source"),
                                 "names": node.get("imported_names", []),
                             }

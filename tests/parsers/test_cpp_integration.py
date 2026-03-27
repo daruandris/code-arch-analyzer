@@ -1,23 +1,6 @@
-import os
-import pytest
-from code_arch_analyzer.model.parsers.cpp_parser import CPPParser
-
-
-def get_test_file_content(filename):
-    base_dir = os.path.dirname(os.path.dirname(__file__))
-    file_path = os.path.join(base_dir, "test_data", "cpp", filename)
-    with open(file_path, "r", encoding="utf-8") as f:
-        return f.read()
-
-
-@pytest.fixture
-def parser():
-    return CPPParser()
-
-
-def test_analyze_standard_cpp_foo_module(parser):
-    hpp_code = get_test_file_content("foo.hpp")
-    res_hpp = parser.analyze_file("foo.hpp", hpp_code)
+def test_analyze_standard_cpp_foo_module(cpp_parser, read_test_file):
+    hpp_code = read_test_file("cpp", "foo.hpp")
+    res_hpp = cpp_parser.analyze_file("foo.hpp", hpp_code)
     nodes, edges = res_hpp["nodes"], res_hpp["edges"]
 
     base_dev = next(n for n in nodes if n["name"] == "Tech::BaseDevice")
@@ -34,8 +17,8 @@ def test_analyze_standard_cpp_foo_module(parser):
         for e in edges
     ), "Az IProcessor-t implementálni kell, nem örökölni!"
 
-    cpp_code = get_test_file_content("foo.cpp")
-    res_cpp = parser.analyze_file("foo.cpp", cpp_code)
+    cpp_code = read_test_file("cpp", "foo.cpp")
+    res_cpp = cpp_parser.analyze_file("foo.cpp", cpp_code)
     c_nodes, c_edges = res_cpp["nodes"], res_cpp["edges"]
 
     process_id = next(
@@ -52,9 +35,9 @@ def test_analyze_standard_cpp_foo_module(parser):
     ), "A history referenciának pontosan a CoreEngine attribútumára kell mutatnia!"
 
 
-def test_analyze_advanced_cpp_features(parser):
-    hpp_code = get_test_file_content("advanced_features.hpp")
-    res_hpp = parser.analyze_file("advanced_features.hpp", hpp_code)
+def test_analyze_advanced_cpp_features(cpp_parser, read_test_file):
+    hpp_code = read_test_file("cpp", "advanced_features.hpp")
+    res_hpp = cpp_parser.analyze_file("advanced_features.hpp", hpp_code)
     nodes, edges = res_hpp["nodes"], res_hpp["edges"]
 
     smart_cache = next(n for n in nodes if n["name"] == "Architecture::SmartCache")
@@ -71,8 +54,8 @@ def test_analyze_advanced_cpp_features(parser):
     assert any("ILogger" in e[1] and e[2] == "implements" for e in inheritance_edges)
     assert any("IDeletable" in e[1] and e[2] == "implements" for e in inheritance_edges)
 
-    cpp_code = get_test_file_content("advanced_features.cpp")
-    res_cpp = parser.analyze_file("advanced_features.cpp", cpp_code)
+    cpp_code = read_test_file("cpp", "advanced_features.cpp")
+    res_cpp = cpp_parser.analyze_file("advanced_features.cpp", cpp_code)
     cpp_nodes = res_cpp["nodes"]
 
     save_methods = [

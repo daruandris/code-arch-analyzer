@@ -1,16 +1,7 @@
-import os
-from code_arch_analyzer.model.parsers.js_parser import JSParser
+def test_analyze_jsx_file(js_parser, read_test_file):
+    code = read_test_file("jsx", "App.jsx")
 
-
-def test_analyze_jsx_file():
-    base_dir = os.path.dirname(os.path.dirname(__file__))
-    file_path = os.path.join(base_dir, "test_data", "jsx", "App.jsx")
-
-    with open(file_path, "r", encoding="utf-8") as f:
-        code = f.read()
-
-    parser = JSParser()
-    result = parser.analyze_file("App.jsx", code)
+    result = js_parser.analyze_file("App.jsx", code)
 
     assert result is not None, "A parser elhasalt a JSX fájlon!"
     nodes = result["nodes"]

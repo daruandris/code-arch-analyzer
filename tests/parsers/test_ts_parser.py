@@ -3,7 +3,7 @@ def test_extract_interface_declaration(ts_parser, raw_ts_parser):
     tree = raw_ts_parser.parse(code)
 
     ts_parser._module_name = "test_types.ts"
-    ts_parser._query = ts_parser._query
+    ts_parser._collected_nodes = []
     ts_parser._process_nodes(tree)
 
     nodes = ts_parser._collected_nodes
@@ -19,6 +19,7 @@ def test_extract_abstract_class(ts_parser, raw_ts_parser):
     tree = raw_ts_parser.parse(code)
 
     ts_parser._module_name = "test_types.ts"
+    ts_parser._collected_nodes = []
     ts_parser._process_nodes(tree)
 
     nodes = ts_parser._collected_nodes
@@ -35,6 +36,7 @@ def test_extract_public_field_attribute(ts_parser, raw_ts_parser):
     tree = raw_ts_parser.parse(code)
 
     ts_parser._module_name = "test_main.ts"
+    ts_parser._collected_nodes = []
     ts_parser._process_nodes(tree)
 
     nodes = ts_parser._collected_nodes

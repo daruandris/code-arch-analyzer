@@ -1,22 +1,15 @@
-import os
 from code_arch_analyzer.model.analyzer_service import AnalyzerService
 
 
-def get_test_file_content(filename):
-    base_dir = os.path.dirname(os.path.dirname(__file__))
-    file_path = os.path.join(base_dir, "test_data", "ts", filename)
-    with open(file_path, "r", encoding="utf-8") as f:
-        return f.read()
-
-
-def test_analyze_main_ts_single_file(ts_parser):
-    code = get_test_file_content("main.ts")
+def test_analyze_main_ts_single_file(ts_parser, read_test_file):
+    code = read_test_file("ts", "main.ts")
     rel_path = "main.ts"
 
     result = ts_parser.analyze_file(rel_path, code)
     assert (
         result is not None
     ), "A parser None-t adott vissza! Biztosan mentetted a fájltartalmat?"
+
     nodes = result["nodes"]
     edges = result["edges"]
 
@@ -74,9 +67,8 @@ def test_analyze_main_ts_single_file(ts_parser):
     assert call_edge is not None, "Hiányzik a 'calls' él a this.breathe() hívásnál!"
 
 
-def test_analyze_ts_project_integration():
-    base_dir = os.path.dirname(os.path.dirname(__file__))
-    test_data_path = os.path.join(base_dir, "test_data", "ts")
+def test_analyze_ts_project_integration(get_test_data_dir):
+    test_data_path = get_test_data_dir("ts")
 
     service = AnalyzerService()
     result = service.analyze_project(test_data_path)

@@ -1,16 +1,7 @@
-import os
-from code_arch_analyzer.model.parsers.tsx_parser import TSXParser
+def test_analyze_tsx_file(tsx_parser, read_test_file):
+    code = read_test_file("tsx", "App.tsx")
 
-
-def test_analyze_tsx_file():
-    base_dir = os.path.dirname(os.path.dirname(__file__))
-    file_path = os.path.join(base_dir, "test_data", "tsx", "App.tsx")
-
-    with open(file_path, "r", encoding="utf-8") as f:
-        code = f.read()
-
-    parser = TSXParser()
-    result = parser.analyze_file("App.tsx", code)
+    result = tsx_parser.analyze_file("App.tsx", code)
 
     assert result is not None, "A TSX parser elhasalt a fájlon!"
     nodes = result["nodes"]

@@ -1,16 +1,8 @@
-import os
 from code_arch_analyzer.model.analyzer_service import AnalyzerService
 
 
-def get_test_file_content(filename):
-    base_dir = os.path.dirname(os.path.dirname(__file__))
-    file_path = os.path.join(base_dir, "test_data", "js", filename)
-    with open(file_path, "r", encoding="utf-8") as f:
-        return f.read()
-
-
-def test_analyze_foo_js_integration(js_parser):
-    code = get_test_file_content("foo.js")
+def test_analyze_foo_js_integration(js_parser, read_test_file):
+    code = read_test_file("js", "foo.js")
     rel_path = "foo.js"
 
     result = js_parser.analyze_file(rel_path, code)
@@ -21,7 +13,6 @@ def test_analyze_foo_js_integration(js_parser):
 
     # --- CSOMÓPONTOK (Nodes) ELLENŐRZÉSE ---
     assert len(nodes) > 0, "A parser nem talált csomópontokat!"
-
     foo_class = next(
         (n for n in nodes if n.get("name") == "Foo" and n.get("type") == "class"), None
     )
@@ -62,7 +53,6 @@ def test_analyze_foo_js_integration(js_parser):
 
     # --- ÉLEK (Edges) ELLENŐRZÉSE ---
     assert len(edges) > 0, "A parser nem talált éleket!"
-
     contains_edge = next(
         (
             e
@@ -93,17 +83,14 @@ def test_analyze_foo_js_integration(js_parser):
     ), "A 'references' él hiányzik a this.status attribútum hivatkozásnál!"
 
 
-def test_analyze_project_integration():
-    base_dir = os.path.dirname(os.path.dirname(__file__))
-    test_data_path = os.path.join(base_dir, "test_data", "js")
+def test_analyze_project_integration(get_test_data_dir):
+    test_data_path = get_test_data_dir("js")
 
     service = AnalyzerService()
-
     result = service.analyze_project(test_data_path)
 
     assert result is not None
     assert "elements" in result, "A végső gráfból hiányzik az 'elements' kulcs!"
-
     elements = result["elements"]
 
     nodes = [el["data"] for el in elements if "source" not in el["data"]]
@@ -113,7 +100,6 @@ def test_analyze_project_integration():
     assert len(edges) > 0
 
     # --- FÁJLOKON ÁTÍVELŐ KAPCSOLATOK ELLENŐRZÉSE ---
-
     foo_class = next(
         (n for n in nodes if n.get("label") == "Foo" and n.get("type") == "class"), None
     )
@@ -155,7 +141,6 @@ def test_analyze_project_integration():
     ), f"Hiányzik az imports él a '{main_module_id}' és a Foo osztály között!"
 
     # --- TEST.JS SPECIFIKUS ELLENŐRZÉSEK ---
-
     vehicle_class = next(
         (n for n in nodes if n.get("label") == "Vehicle" and n.get("type") == "class"),
         None,

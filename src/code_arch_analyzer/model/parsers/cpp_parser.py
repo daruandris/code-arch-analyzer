@@ -1,22 +1,17 @@
-import os
 import tree_sitter_cpp as tscpp
 from tree_sitter import Language, Parser, Query, QueryCursor
 from code_arch_analyzer.model.parsers.base_parser import BaseParser
 
 
 class CPPParser(BaseParser):
-    def __init__(self):
-        super().__init__()
+    def __init__(self, file_system):
+        super().__init__(file_system)
         self._language = Language(tscpp.language())
         self._parser = Parser(self._language)
 
-        query_path = os.path.join(os.path.dirname(__file__), "..", "queries", "cpp.scm")
-        try:
-            with open(query_path, "r", encoding="utf-8") as f:
-                self._query = Query(self._language, f.read())
-        except Exception as e:
-            print(f"Hiba a cpp.scm betöltésekor: {e}")
-            self._query = None
+        query_str = self._load_query("cpp.scm")
+        if query_str:
+            self._query = Query(self._language, query_str)
 
     def _custom_pre_edges(self, tree):
         self._resolve_overloads()
@@ -351,36 +346,6 @@ class CPPParser(BaseParser):
                     if (caller_id, target_id, "references") not in self._graph_edges:
                         self._graph_edges.append((caller_id, target_id, "references"))
 
-            if "ref.potential" in match_dict:
-                for node in match_dict["ref.potential"]:
-                    if node.parent and node.parent.type in (
-                        "field_expression",
-                        "call_expression",
-                    ):
-                        continue
-
-                    if self._is_declaration_identifier(node) or self._is_actually_call(
-                        node
-                    ):
-                        continue
-
-                    name = node.text.decode("utf8")
-                    caller_id = self._find_enclosing_caller(node)
-
-                    found_id = None
-                    for candidate in self._collected_nodes:
-                        if (
-                            candidate.get("name") == name
-                            and candidate.get("type") == "attribute"
-                        ):
-                            found_id = candidate["id"]
-                            break
-
-                    target_id = found_id if found_id else f"UNRESOLVED_ATTR:{name}:None"
-
-                    if (caller_id, target_id, "references") not in self._graph_edges:
-                        self._graph_edges.append((caller_id, target_id, "references"))
-
     def _is_actually_call(self, ts_node):
         p = ts_node.parent
         if p and p.type == "call_expression":
@@ -391,26 +356,6 @@ class CPPParser(BaseParser):
                 grandparent = p.parent
                 if grandparent and grandparent.type == "call_expression":
                     return grandparent.child_by_field_name("function") == p
-        return False
-
-    def _is_declaration_identifier(self, ts_node):
-        p = ts_node.parent
-        while p:
-            if p.type in (
-                "function_declarator",
-                "class_specifier",
-                "struct_specifier",
-                "namespace_definition",
-                "field_declaration",
-            ):
-                return True
-            if p.type in (
-                "compound_statement",
-                "expression_statement",
-                "return_statement",
-            ):
-                return False
-            p = p.parent
         return False
 
     def post_process(self, graph_builder):
