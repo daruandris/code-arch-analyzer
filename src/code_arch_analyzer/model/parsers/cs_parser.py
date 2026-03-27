@@ -75,7 +75,7 @@ class CSParser(BaseParser):
                         else:
                             p_count = f"_{details['param_count']}args" if "param_count" in details else ""
                             details["id"] = f"{base_prefix}{details['type']}_{details['name']}{p_count}"
-                            
+
                         details["ts_node"] = node
                         details.setdefault("is_exported", "public" in self._get_modifiers(node))
                         details.setdefault("imported_names", [])
@@ -133,6 +133,14 @@ class CSParser(BaseParser):
         elif tag == "import.stmt":
             # using_directive
             name_node = node.child_by_field_name("name")
+            
+            # Tree-sitter C# fallback: ha nincs 'name' mező, keressük meg a qualified_name-t vagy identifier-t.
+            # (Az utolsót vesszük, hogy egy esetleges aliasnál - pl. using M = My.Models; - is a jó forrást találjuk meg)
+            if not name_node:
+                candidates = [c for c in node.children if c.type in ("identifier", "qualified_name")]
+                if candidates:
+                    name_node = candidates[-1]
+
             if name_node:
                 source = name_node.text.decode("utf8").strip()
                 return {
@@ -140,8 +148,10 @@ class CSParser(BaseParser):
                     "label": source,
                     "type": "import",
                     "import_source": source,
-                    "imported_names": [], # C#-ban a using névteret importál, nem direkt osztályt (bár C# 10 using static... de most egyszerűsítjük)
+                    "imported_names": [], # C#-ban a namespace importálódik egyben
                 }
+            
+            return None
         return None
 
     def _get_modifiers(self, node: Node) -> list:
@@ -166,12 +176,14 @@ class CSParser(BaseParser):
 
     def _extract_heritage(self, node: Node) -> list:
         heritage = []
-        bases_node = node.child_by_field_name("bases") # A C#-ban a ':' utáni rész a base_list / bases
-        if bases_node:
-            for child in bases_node.children:
+        # Mezőnév helyett a biztos 'base_list' típusú gyereket keressük meg
+        base_list_node = next((c for c in node.children if c.type == "base_list"), None)
+        
+        if base_list_node:
+            for child in base_list_node.children:
                 if child.is_named:
                     text = child.text.decode("utf8").split("<")[0].strip()
-                    heritage.append(("inherits", text)) # Majd az edges-nél eldöntjük, ha interface, átírjuk implements-re
+                    heritage.append(("inherits", text))
         return heritage
 
     def _build_edges(self):
@@ -256,6 +268,9 @@ class CSParser(BaseParser):
         for pattern_index, match_dict in matches:
             if "ref.expr" in match_dict:
                 for node in match_dict["ref.expr"]:
+                    if self._is_actually_call(node):
+                        continue
+
                     name_node = node.child_by_field_name("name")
                     if not name_node:
                         continue
@@ -288,6 +303,21 @@ class CSParser(BaseParser):
                     if node.parent and node.parent.type == "member_access_expression":
                         continue
 
+                    # 2. SZŰRŐ: Ön-hivatkozások eldobása (ha deklarációban vagyunk)
+                    ignore_parents = (
+                        "property_declaration", 
+                        "variable_declarator", 
+                        "method_declaration", 
+                        "class_declaration",
+                        "struct_declaration",
+                        "record_declaration",
+                        "interface_declaration",
+                        "namespace_declaration",
+                        "parameter"
+                    )
+                    if node.parent and node.parent.type in ignore_parents:
+                        continue
+
                     target_name = node.text.decode("utf8")
                     class_id = self._find_enclosing_class(node)
 
@@ -311,3 +341,67 @@ class CSParser(BaseParser):
             if node.get("name") == name and node.get("type") in ("class", "abstractclass", "interface"):
                 return node["id"]
         return None
+    
+    def post_process(self, graph_builder):
+        nodes = graph_builder.get_nodes()
+        edges = graph_builder.get_edges()
+
+        real_class_nodes = {
+            n["name"]: n["id"]
+            for n in nodes
+            if n.get("type") in ("class", "abstractclass", "interface")
+        }
+
+        real_modules = {
+            n["name"]: n["id"]
+            for n in nodes
+            if n.get("type") == "module"
+        }
+
+        interface_ids = {
+            n["id"]
+            for n in nodes
+            if n.get("type") == "interface"
+        }
+
+        merge_map = {}
+        nodes_to_remove = set()
+
+        for node in nodes:
+            node_type = node.get("type")
+            if node_type == "extclass":
+                real_name = node.get("name")
+                if real_name in real_class_nodes:
+                    merge_map[node["id"]] = real_class_nodes[real_name]
+                    nodes_to_remove.add(node["id"])
+            elif node_type == "extmodule":
+                real_name = node.get("name")
+                if real_name in real_modules:
+                    merge_map[node["id"]] = real_modules[real_name]
+                    nodes_to_remove.add(node["id"])
+
+        if nodes_to_remove:
+            new_nodes = [n for n in nodes if n["id"] not in nodes_to_remove]
+            graph_builder.set_nodes(new_nodes)
+
+        new_edges = []
+        for src, trg, label, weight in edges:
+            new_src = merge_map.get(src, src)
+            new_trg = merge_map.get(trg, trg)
+
+            if label == "inherits" and new_trg in interface_ids:
+                label = "implements"
+
+            if new_src == new_trg and label == "imports":
+                continue
+
+            new_edges.append((new_src, new_trg, label, weight))
+
+        unique_edges = list(dict.fromkeys(new_edges))
+        graph_builder.set_edges(unique_edges)
+
+    def _is_actually_call(self, ts_node):
+        p = ts_node.parent
+        if p and p.type == "invocation_expression":
+            return p.child_by_field_name("function") == ts_node
+        return False
