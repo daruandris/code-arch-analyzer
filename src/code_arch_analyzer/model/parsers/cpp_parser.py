@@ -267,20 +267,21 @@ class CPPParser(BaseParser):
                     receiver_name = arg_node.text.decode("utf8")
                     if receiver_name == "this":
                         is_this_call = True
+            
+            arg_count = 0
+            args_node = expr_node.child_by_field_name("arguments")
+            if args_node:
+                arg_count = sum(1 for c in args_node.children if c.is_named)
 
             if is_this_call:
-                if caller_id.startswith("class_"):
-                    class_name = caller_id.split("@")[0].replace("class_", "")
-                    target_id = f"class_{class_name}@method_{target_name}"
-                else:
-                    target_id = f"{self._module_name}@method_{target_name}"
+                target_id = f"UNRESOLVED_THIS:{target_name}:{caller_id}:{arg_count}"
             else:
                 target_id = self._find_target_by_name(target_name)
                 if not target_id:
                     if receiver_name:
-                        target_id = f"UNRESOLVED_METHOD:{target_name}:{receiver_name}"
+                        target_id = f"UNRESOLVED_METHOD:{target_name}:{receiver_name}:{arg_count}"
                     else:
-                        target_id = f"UNRESOLVED_FUNC:{target_name}"
+                        target_id = f"UNRESOLVED_FUNC:{target_name}:UNKNOWN:{arg_count}"
 
             self._graph_edges.append((caller_id, target_id, "calls"))
 
@@ -494,6 +495,7 @@ class CPPParser(BaseParser):
                                     "optional_parameter_declaration",
                                 )
                             )
+                        node["param_count"] = param_count
 
                     new_id = f"{base_id}_{param_count}args_{i}"
                     node["id"] = new_id

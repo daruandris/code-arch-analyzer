@@ -234,8 +234,13 @@ class CSParser(BaseParser):
             target_name = target_node.text.decode("utf8").split("<")[0]
             caller_id = self._find_enclosing_caller(expr_node)
 
+            arg_count = 0
+            args_node = expr_node.child_by_field_name("arguments")
+            if args_node:
+                arg_count = sum(1 for c in args_node.children if c.is_named)
+
             if expr_node.type == "object_creation_expression":
-                target_id = f"UNRESOLVED_METHOD:<init>:{target_name}"
+                target_id = f"UNRESOLVED_METHOD:<init>:{target_name}:{arg_count}"
                 self._graph_edges.append((caller_id, target_id, "calls"))
                 continue
 
@@ -247,15 +252,14 @@ class CSParser(BaseParser):
                     if obj_node:
                         receiver_name = obj_node.text.decode("utf8")
 
-            # C#-ban a super megfelelője a base
             if receiver_name == "base":
-                target_id = f"UNRESOLVED_SUPER:{target_name}:{caller_id}"
+                target_id = f"UNRESOLVED_SUPER:{target_name}:{caller_id}:{arg_count}"
             elif receiver_name == "this":
-                target_id = f"UNRESOLVED_THIS:{target_name}:{caller_id}"
+                target_id = f"UNRESOLVED_THIS:{target_name}:{caller_id}:{arg_count}"
             elif receiver_name:
-                target_id = f"UNRESOLVED_METHOD:{target_name}:{receiver_name}"
+                target_id = f"UNRESOLVED_METHOD:{target_name}:{receiver_name}:{arg_count}"
             else:
-                target_id = f"UNRESOLVED_FUNC:{target_name}"
+                target_id = f"UNRESOLVED_FUNC:{target_name}:UNKNOWN:{arg_count}"
 
             self._graph_edges.append((caller_id, target_id, "calls"))
 

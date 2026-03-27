@@ -135,36 +135,38 @@ class CallResolver:
         parts = unresolved_target.split(":")
         call_type, target_name = parts[0], parts[1]
 
+        receiver_id = parts[2] if len(parts) > 2 else None
+        arg_count = int(parts[3]) if len(parts) > 3 and parts[3].isdigit() else None
+
         if call_type in ("UNRESOLVED_SUPER", "UNRESOLVED_THIS"):
-            return self._resolve_self_or_super(parts[2], target_name, ctx)
+            return self._resolve_self_or_super(receiver_id, target_name, arg_count, ctx)
 
         elif call_type == "UNRESOLVED_METHOD":
-            return self._resolve_method_call(parts[2], target_name, ctx)
+            return self._resolve_method_call(receiver_id, target_name, arg_count, ctx)
 
         elif call_type == "UNRESOLVED_FUNC":
-            caller_id = parts[2] if len(parts) > 2 else None
-            return self._resolve_func_call(caller_id, target_name, ctx)
+            return self._resolve_func_call(receiver_id, target_name, arg_count, ctx)
 
         return None
 
-    def _resolve_self_or_super(self, caller_id, target_name, ctx):
+    def _resolve_self_or_super(self, caller_id, target_name, arg_count, ctx):
         class_id = self._find_parent_class_of_caller(caller_id, ctx.contains_map)
         if class_id:
             resolved = self._find_method_in_class(
-                class_id, target_name, ctx.contains_map, ctx.node_lookup
+                class_id, target_name, arg_count, ctx.contains_map, ctx.node_lookup
             )
             if resolved:
                 return resolved
 
             for parent_class_id in ctx.implements_map.get(class_id, []):
                 resolved = self._find_method_in_class(
-                    parent_class_id, target_name, ctx.contains_map, ctx.node_lookup
+                    parent_class_id, target_name, arg_count, ctx.contains_map, ctx.node_lookup
                 )
                 if resolved:
                     return resolved
         return None
 
-    def _resolve_method_call(self, receiver_name, target_name, ctx):
+    def _resolve_method_call(self, receiver_name, target_name, arg_count, ctx):
         receiver_id = ctx.name_to_id.get(receiver_name)
         if receiver_id:
             receiver_node = ctx.node_lookup.get(receiver_id)
@@ -172,16 +174,13 @@ class CallResolver:
                 r_type = receiver_node.get("type")
                 if r_type in ("class", "abstractclass", "interface", "extclass"):
                     resolved = self._find_method_in_class(
-                        receiver_id, target_name, ctx.contains_map, ctx.node_lookup
+                        receiver_id, target_name, arg_count, ctx.contains_map, ctx.node_lookup
                     )
                     if resolved:
                         return resolved
                     for parent_class_id in ctx.implements_map.get(receiver_id, []):
                         resolved = self._find_method_in_class(
-                            parent_class_id,
-                            target_name,
-                            ctx.contains_map,
-                            ctx.node_lookup,
+                            parent_class_id, target_name, arg_count, ctx.contains_map, ctx.node_lookup
                         )
                         if resolved:
                             return resolved
@@ -195,24 +194,30 @@ class CallResolver:
                         ):
                             return child_id
 
-        if target_name in ctx.method_lookup:
-            return ctx.method_lookup[target_name][0]
+        candidates = ctx.method_lookup.get(target_name, [])
+        if candidates:
+            if arg_count is not None:
+                for c_id in candidates:
+                    if ctx.node_lookup.get(c_id, {}).get("param_count") == arg_count:
+                        return c_id
+            return candidates[0]
         return None
-
-    def _resolve_func_call(self, caller_id, target_name, ctx):
+    
+    def _resolve_func_call(self, caller_id, target_name, arg_count, ctx):
         if caller_id:
             module_id = caller_id.split("@")[0]
             for imp_node_id, resolved_names in self._resolution_map.items():
-                if (
-                    imp_node_id.startswith(module_id + "@")
-                    and target_name in resolved_names
-                ):
+                if imp_node_id.startswith(module_id + "@") and target_name in resolved_names:
                     return resolved_names[target_name]
 
-        if target_name in ctx.func_lookup:
-            return ctx.func_lookup[target_name][0]
-        if target_name in ctx.method_lookup:
-            return ctx.method_lookup[target_name][0]
+        for lookup in (ctx.func_lookup, ctx.method_lookup):
+            candidates = lookup.get(target_name, [])
+            if candidates:
+                if arg_count is not None:
+                    for c_id in candidates:
+                        if ctx.node_lookup.get(c_id, {}).get("param_count") == arg_count:
+                            return c_id
+                return candidates[0]
         return None
 
     def _resolve_attr(self, unresolved_target, ctx: GraphLookupContext):
@@ -237,16 +242,23 @@ class CallResolver:
             return ctx.attr_lookup[target_name][0]
         return None
 
-    def _find_method_in_class(self, class_id, method_name, contains_map, node_lookup):
+    def _find_method_in_class(self, class_id, method_name, arg_count, contains_map, node_lookup):
+        candidates = []
         for child_id in contains_map.get(class_id, []):
             child_node = node_lookup.get(child_id)
-            if (
-                child_node
-                and child_node.get("type") == "method"
-                and child_node.get("name") == method_name
-            ):
-                return child_id
-        return None
+            if child_node and child_node.get("type") == "method":
+                if child_node.get("name") == method_name or child_node.get("label") == method_name:
+                    candidates.append(child_node)
+        
+        if not candidates:
+            return None
+
+        if arg_count is not None:
+            for cand in candidates:
+                if cand.get("param_count") == arg_count:
+                    return cand["id"]
+                    
+        return candidates[0]["id"]
 
     def _find_attr_in_class(self, class_id, attr_name, contains_map, node_lookup):
         for child_id in contains_map.get(class_id, []):
