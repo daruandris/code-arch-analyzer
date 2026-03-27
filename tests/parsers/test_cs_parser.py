@@ -2,11 +2,13 @@ import pytest
 from tree_sitter import Language, Parser
 import tree_sitter_c_sharp as tscs
 
+
 @pytest.fixture
 def raw_cs_parser():
     language = Language(tscs.language())
     parser = Parser(language)
     return parser
+
 
 def find_node_by_type(node, target_type):
     if node.type == target_type:
@@ -17,6 +19,7 @@ def find_node_by_type(node, target_type):
             return result
     return None
 
+
 def test_get_modifiers(cs_parser, raw_cs_parser):
     code = b"public abstract class MyClass {}"
     tree = raw_cs_parser.parse(code)
@@ -26,6 +29,7 @@ def test_get_modifiers(cs_parser, raw_cs_parser):
     assert "public" in mods, "A 'public' módosítót nem találta meg!"
     assert "abstract" in mods, "Az 'abstract' módosítót nem találta meg!"
 
+
 def test_get_method_signature(cs_parser, raw_cs_parser):
     code = b"class A { void MyMethod(int a, string b) {} }"
     tree = raw_cs_parser.parse(code)
@@ -33,6 +37,7 @@ def test_get_method_signature(cs_parser, raw_cs_parser):
 
     sig = cs_parser._get_method_signature(method_node)
     assert sig == "int,string", "A paraméterek típusait nem fűzte össze helyesen!"
+
 
 def test_extract_heritage(cs_parser, raw_cs_parser):
     code = b"class MyClass : BaseClass, IInterface {}"
@@ -45,6 +50,7 @@ def test_extract_heritage(cs_parser, raw_cs_parser):
     assert heritage[0] == ("inherits", "BaseClass")
     assert heritage[1] == ("inherits", "IInterface")
 
+
 def test_create_node_details_for_method_with_param_count(cs_parser, raw_cs_parser):
     code = b"class A { void Calculate(int a, float b) {} }"
     tree = raw_cs_parser.parse(code)
@@ -54,7 +60,10 @@ def test_create_node_details_for_method_with_param_count(cs_parser, raw_cs_parse
     assert details is not None
     assert details["name"] == "Calculate", "A név nem a bázisnév lett!"
     assert details["type"] == "method", "A típus nem 'method'!"
-    assert details["param_count"] == 2, "A paraméterek számát (2) nem jól határozta meg!"
+    assert (
+        details["param_count"] == 2
+    ), "A paraméterek számát (2) nem jól határozta meg!"
+
 
 def test_create_node_details_for_property(cs_parser, raw_cs_parser):
     code = b"class A { public int Age { get; set; } }"
@@ -64,7 +73,10 @@ def test_create_node_details_for_property(cs_parser, raw_cs_parser):
     details = cs_parser._create_node_details("decl.attribute", property_node)
     assert details is not None
     assert details["name"] == "Age", "Nem találta meg a property nevét!"
-    assert details["type"] == "attribute", "A property-t nem 'attribute'-ként azonosította!"
+    assert (
+        details["type"] == "attribute"
+    ), "A property-t nem 'attribute'-ként azonosította!"
+
 
 def test_create_node_details_for_abstract_class(cs_parser, raw_cs_parser):
     code = b"abstract class BaseHandler {}"
@@ -74,4 +86,6 @@ def test_create_node_details_for_abstract_class(cs_parser, raw_cs_parser):
     details = cs_parser._create_node_details("decl.class", class_node)
     assert details is not None
     assert details["name"] == "BaseHandler"
-    assert details["type"] == "abstractclass", "Nem ismerte fel az absztrakt osztályt az 'abstract' kulcsszó alapján!"
+    assert (
+        details["type"] == "abstractclass"
+    ), "Nem ismerte fel az absztrakt osztályt az 'abstract' kulcsszó alapján!"

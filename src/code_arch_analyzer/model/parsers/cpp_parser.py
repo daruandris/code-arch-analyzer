@@ -267,7 +267,7 @@ class CPPParser(BaseParser):
                     receiver_name = arg_node.text.decode("utf8")
                     if receiver_name == "this":
                         is_this_call = True
-            
+
             arg_count = 0
             args_node = expr_node.child_by_field_name("arguments")
             if args_node:

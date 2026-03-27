@@ -39,7 +39,9 @@ def test_analyze_java_single_file(java_parser, read_test_file):
         (
             n
             for n in nodes
-            if n.get("name") == "<init>" and n.get("param_count") == 1 and n.get("type") == "method"
+            if n.get("name") == "<init>"
+            and n.get("param_count") == 1
+            and n.get("type") == "method"
         ),
         None,
     )

@@ -84,8 +84,14 @@ class JAVAParser(BaseParser):
                             )
                             details["module_id"] = self._module_name
                         else:
-                            p_count = f"_{details['param_count']}args" if "param_count" in details else ""
-                            details["id"] = f"{base_prefix}{details['type']}_{details['name']}{p_count}"
+                            p_count = (
+                                f"_{details['param_count']}args"
+                                if "param_count" in details
+                                else ""
+                            )
+                            details["id"] = (
+                                f"{base_prefix}{details['type']}_{details['name']}{p_count}"
+                            )
 
                         details["ts_node"] = node
                         details.setdefault(
@@ -118,18 +124,31 @@ class JAVAParser(BaseParser):
 
         elif tag == "decl.method":
             name_node = node.child_by_field_name("name")
-            base_name = name_node.text.decode("utf8") if name_node else f"method${node.id}"
+            base_name = (
+                name_node.text.decode("utf8") if name_node else f"method${node.id}"
+            )
             sig = self._get_method_signature(node)
-            param_count = len(sig.split(',')) if sig else 0
-            return {"name": base_name, "label": base_name, "type": "method", "param_count": param_count, "signature": sig}
+            param_count = len(sig.split(",")) if sig else 0
+            return {
+                "name": base_name,
+                "label": base_name,
+                "type": "method",
+                "param_count": param_count,
+                "signature": sig,
+            }
 
         elif tag == "decl.constructor":
             name_node = node.child_by_field_name("name")
             base_name = name_node.text.decode("utf8") if name_node else "<init>"
             sig = self._get_method_signature(node)
-            param_count = len(sig.split(',')) if sig else 0
-            return {"name": "<init>", "label": base_name, "type": "method", "param_count": param_count}
-        
+            param_count = len(sig.split(",")) if sig else 0
+            return {
+                "name": "<init>",
+                "label": base_name,
+                "type": "method",
+                "param_count": param_count,
+            }
+
         elif tag == "decl.lambda":
             return {"name": f"lambda${node.id}", "label": "lambda", "type": "method"}
 
@@ -279,7 +298,9 @@ class JAVAParser(BaseParser):
             elif receiver_name == "this":
                 target_id = f"UNRESOLVED_THIS:{target_name}:{caller_id}:{arg_count}"
             elif receiver_name:
-                target_id = f"UNRESOLVED_METHOD:{target_name}:{receiver_name}:{arg_count}"
+                target_id = (
+                    f"UNRESOLVED_METHOD:{target_name}:{receiver_name}:{arg_count}"
+                )
             else:
                 target_id = f"UNRESOLVED_FUNC:{target_name}:UNKNOWN:{arg_count}"
 
