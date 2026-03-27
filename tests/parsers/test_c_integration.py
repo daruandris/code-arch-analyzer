@@ -24,7 +24,9 @@ def test_analyze_c_main_calls(c_parser, read_test_file):
     )
 
     assert main_func is not None, "A main függvény nem található a csomópontok között."
-    assert log_func is not None, "A log_operation függvény nem található a csomópontok között."
+    assert (
+        log_func is not None
+    ), "A log_operation függvény nem található a csomópontok között."
     assert (
         main_func["id"],
         log_func["id"],

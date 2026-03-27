@@ -1,4 +1,3 @@
-import os
 import tree_sitter_java as tsjava
 from tree_sitter import Language, Parser, Query, QueryCursor, Node
 from code_arch_analyzer.model.parsers.base_parser import BaseParser
@@ -17,8 +16,6 @@ class JAVAParser(BaseParser):
         if not self._query:
             return
 
-        import os
-
         pkg_node = next(
             (c for c in tree.root_node.children if c.type == "package_declaration"),
             None,
@@ -32,8 +29,8 @@ class JAVAParser(BaseParser):
             )
             self._module_name = f"module_{pkg_text}"
         else:
-            dir_name = os.path.dirname(self._module_name)
-            if dir_name:
+            dir_name = self._file_system.dirname(self._module_name)
+            if dir_name and dir_name != ".":
                 self._module_name = f"module_{dir_name.replace('/', '.')}"
             else:
                 self._module_name = "module_root"

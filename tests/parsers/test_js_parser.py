@@ -2,11 +2,13 @@ import pytest
 from tree_sitter import Language, Parser
 import tree_sitter_javascript as tsjavascript
 
+
 @pytest.fixture
 def raw_js_parser():
     language = Language(tsjavascript.language())
     parser = Parser(language)
     return parser
+
 
 def test_get_node_name_for_class(js_parser, raw_js_parser):
     code = b"class MyAwesomeClass {}"
@@ -15,6 +17,7 @@ def test_get_node_name_for_class(js_parser, raw_js_parser):
     name = js_parser._get_node_name(class_node)
     assert name == "MyAwesomeClass"
 
+
 def test_is_exported_true(js_parser, raw_js_parser):
     code = b"export class ExportedClass {}"
     tree = raw_js_parser.parse(code)
@@ -22,17 +25,22 @@ def test_is_exported_true(js_parser, raw_js_parser):
     class_node = export_stmt.child(1)
     assert js_parser._is_exported(class_node) is True
 
+
 def test_is_exported_false(js_parser, raw_js_parser):
     code = b"class HiddenClass {}"
     tree = raw_js_parser.parse(code)
     class_node = tree.root_node.child(0)
     assert js_parser._is_exported(class_node) is False
 
+
 def test_create_node_details_for_method(js_parser):
-    details = js_parser._create_node_details(tag="decl.method", node=None, name="calculateSum")
+    details = js_parser._create_node_details(
+        tag="decl.method", node=None, name="calculateSum"
+    )
     assert details is not None
     assert details["name"] == "calculateSum"
     assert details["type"] == "method"
+
 
 def test_get_node_name_member_expression(js_parser, raw_js_parser):
     code = b"obj.myMethod();"
@@ -41,12 +49,14 @@ def test_get_node_name_member_expression(js_parser, raw_js_parser):
     name = js_parser._get_node_name(member_expr_node)
     assert name == "myMethod"
 
+
 def test_get_node_name_field_definition(js_parser, raw_js_parser):
     code = b"class A { myField = 42; }"
     tree = raw_js_parser.parse(code)
     field_node = tree.root_node.child(0).child(2).child(1)
     name = js_parser._get_node_name(field_node)
     assert name == "myField"
+
 
 def test_extract_es6_import_named(js_parser, raw_js_parser):
     code = b"import { Foo, Bar } from './my-module.js';"
@@ -61,6 +71,7 @@ def test_extract_es6_import_named(js_parser, raw_js_parser):
     assert "Bar" in result["imported_names"]
     assert result["name"] == "./my-module.js>Foo,Bar"
 
+
 def test_extract_require_simple(js_parser, raw_js_parser):
     code = b"const legacyLib = require('old-school-lib');"
     tree = raw_js_parser.parse(code)
@@ -73,6 +84,7 @@ def test_extract_require_simple(js_parser, raw_js_parser):
     assert result["imported_names"] == []
     assert result["name"] == "old-school-lib>"
 
+
 def test_extract_require_with_property(js_parser, raw_js_parser):
     code = b"const specificFunc = require('my-lib').doSomething;"
     tree = raw_js_parser.parse(code)
@@ -82,6 +94,7 @@ def test_extract_require_with_property(js_parser, raw_js_parser):
     assert result is not None
     assert result["import_source"] == "my-lib"
     assert "doSomething" in result["imported_names"]
+
 
 def test_create_node_details_various_tags(js_parser):
     cls = js_parser._create_node_details("decl.class", None, "MyClass")

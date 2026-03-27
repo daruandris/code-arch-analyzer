@@ -2,11 +2,13 @@ import pytest
 from tree_sitter import Language, Parser
 import tree_sitter_java as tsjava
 
+
 @pytest.fixture
 def raw_java_parser():
     language = Language(tsjava.language())
     parser = Parser(language)
     return parser
+
 
 def find_node_by_type(node, target_type):
     if node.type == target_type:
@@ -17,6 +19,7 @@ def find_node_by_type(node, target_type):
             return result
     return None
 
+
 def test_get_method_signature(java_parser, raw_java_parser):
     code = b"class A { void myMethod(int a, String b) {} }"
     tree = raw_java_parser.parse(code)
@@ -24,6 +27,7 @@ def test_get_method_signature(java_parser, raw_java_parser):
 
     sig = java_parser._get_method_signature(method_node)
     assert sig == "int,String", "A paraméterek típusait nem fűzte össze helyesen!"
+
 
 def test_extract_heritage(java_parser, raw_java_parser):
     code = b"class MyClass extends BaseClass implements I1, I2<String> {}"
@@ -35,7 +39,11 @@ def test_extract_heritage(java_parser, raw_java_parser):
     assert len(heritage) == 3
     assert heritage[0] == ("inherits", "BaseClass")
     assert heritage[1] == ("implements", "I1")
-    assert heritage[2] == ("implements", "I2"), "A generics <String> részt nem vágta le!"
+    assert heritage[2] == (
+        "implements",
+        "I2",
+    ), "A generics <String> részt nem vágta le!"
+
 
 def test_create_node_details_for_import(java_parser, raw_java_parser):
     code1 = b"import java.util.*;"

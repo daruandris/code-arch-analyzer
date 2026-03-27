@@ -12,7 +12,7 @@ class CPPParser(BaseParser):
         query_str = self._load_query("cpp.scm")
         if query_str:
             self._query = Query(self._language, query_str)
-            
+
     def _custom_pre_edges(self, tree):
         self._resolve_overloads()
 

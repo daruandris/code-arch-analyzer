@@ -28,8 +28,11 @@ class PathResolver:
                         break
 
         if full_path and full_path.startswith(project_root_path):
-            return self._file_system.relpath(full_path, project_root_path).replace("\\", "/")
+            return self._file_system.relpath(full_path, project_root_path).replace(
+                "\\", "/"
+            )
         return None
+
 
 class GraphLookupContext:
     def __init__(self, nodes, edges):

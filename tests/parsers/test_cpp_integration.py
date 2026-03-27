@@ -7,7 +7,9 @@ def test_analyze_standard_cpp_foo_module(cpp_parser, read_test_file):
     i_proc = next(n for n in nodes if n["name"] == "Tech::IProcessor")
     core_eng = next(n for n in nodes if n["name"] == "CoreEngine")
 
-    assert base_dev["type"] == "abstractclass", "A BaseDevice-nek abstractclass-nak kell lennie!"
+    assert (
+        base_dev["type"] == "abstractclass"
+    ), "A BaseDevice-nek abstractclass-nak kell lennie!"
     assert i_proc["type"] == "interface", "Az IProcessor-nak interface-nek kell lennie!"
     assert core_eng["type"] == "class"
     assert any(
@@ -28,7 +30,9 @@ def test_analyze_standard_cpp_foo_module(cpp_parser, read_test_file):
         (e for e in c_edges if e[0] == process_id and e[2] == "references"), None
     )
     assert ref_edge is not None
-    assert ref_edge[1] == history_attr_id, "A history referenciának pontosan a CoreEngine attribútumára kell mutatnia!"
+    assert (
+        ref_edge[1] == history_attr_id
+    ), "A history referenciának pontosan a CoreEngine attribútumára kell mutatnia!"
 
 
 def test_analyze_advanced_cpp_features(cpp_parser, read_test_file):
@@ -61,4 +65,6 @@ def test_analyze_advanced_cpp_features(cpp_parser, read_test_file):
     ]
 
     assert len(save_methods) == 2, "Nem találta meg mindkét túlterhelt save metódust!"
-    assert save_methods[0]["id"] != save_methods[1]["id"], "A túlterhelt metódusok ID-ja nem lehet azonos!"
+    assert (
+        save_methods[0]["id"] != save_methods[1]["id"]
+    ), "A túlterhelt metódusok ID-ja nem lehet azonos!"

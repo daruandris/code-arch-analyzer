@@ -17,39 +17,48 @@ from code_arch_analyzer.model.parsers.py_parser import PYParser
 def file_system():
     return FileSystem()
 
+
 @pytest.fixture
 def js_parser(file_system):
     return JSParser(file_system)
+
 
 @pytest.fixture
 def ts_parser(file_system):
     return TSParser(file_system)
 
+
 @pytest.fixture
 def tsx_parser(file_system):
     return TSXParser(file_system)
+
 
 @pytest.fixture
 def cpp_parser(file_system):
     return CPPParser(file_system)
 
+
 @pytest.fixture
 def c_parser(file_system):
     return CPPParser(file_system)
+
 
 @pytest.fixture
 def java_parser(file_system):
     return JAVAParser(file_system)
 
+
 @pytest.fixture
 def py_parser(file_system):
     return PYParser(file_system)
+
 
 @pytest.fixture
 def raw_ts_parser():
     language = Language(tstypescript.language_typescript())
     parser = Parser(language)
     return parser
+
 
 @pytest.fixture
 def read_test_file():
@@ -58,11 +67,14 @@ def read_test_file():
         file_path = os.path.join(base_dir, "test_data", lang_dir, *paths)
         with open(file_path, "r", encoding="utf-8") as f:
             return f.read()
+
     return _read
+
 
 @pytest.fixture
 def get_test_data_dir():
     def _get_dir(lang_dir: str) -> str:
         base_dir = os.path.dirname(__file__)
         return os.path.join(base_dir, "test_data", lang_dir)
+
     return _get_dir

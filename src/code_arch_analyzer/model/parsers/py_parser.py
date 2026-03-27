@@ -1,4 +1,3 @@
-import os
 import tree_sitter_python as tspython
 from tree_sitter import Language, Parser, Query, QueryCursor, Node
 from code_arch_analyzer.model.parsers.base_parser import BaseParser
@@ -13,7 +12,7 @@ class PYParser(BaseParser):
         query_str = self._load_query("python.scm")
         if query_str:
             self._query = Query(self._language, query_str)
-        
+
         self._built_in_decorators = {
             "staticmethod",
             "classmethod",

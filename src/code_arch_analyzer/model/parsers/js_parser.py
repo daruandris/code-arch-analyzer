@@ -1,4 +1,3 @@
-import os
 import tree_sitter_javascript as tsjavascript
 from tree_sitter import Language, Parser, Node, QueryCursor, Query
 from code_arch_analyzer.model.parsers.base_parser import BaseParser
