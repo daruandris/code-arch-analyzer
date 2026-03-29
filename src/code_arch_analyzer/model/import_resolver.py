@@ -3,33 +3,45 @@ class PathResolver:
         self.supported_extensions = supported_extensions
         self._file_system = file_system
 
-    def resolve(self, current_dir: str, import_source: str, project_root_path: str) -> str:
+    def resolve(
+        self, current_dir: str, import_source: str, project_root_path: str
+    ) -> str:
         proj_root_norm = self._file_system.normpath(project_root_path)
-        
+
         # 1. Alapvető útvonalak (Relatív importok, vagy pontos abszolút importok)
         base_paths_to_check = [
             # A) Relatív import a jelenlegi mappából (pl. JS/TS: './valami')
-            self._file_system.normpath(self._file_system.join_path(current_dir, import_source)),
+            self._file_system.normpath(
+                self._file_system.join_path(current_dir, import_source)
+            ),
             # B) Abszolút import a projekt gyökeréből (pl. 'src/model/...')
-            self._file_system.normpath(self._file_system.join_path(proj_root_norm, import_source)),
+            self._file_system.normpath(
+                self._file_system.join_path(proj_root_norm, import_source)
+            ),
             # C) Bónusz: Abszolút import egy feltételezett "src" mappából
-            self._file_system.normpath(self._file_system.join_path(proj_root_norm, "src", import_source))
+            self._file_system.normpath(
+                self._file_system.join_path(proj_root_norm, "src", import_source)
+            ),
         ]
-        
+
         # 2. ÚJ LOGIKA (Suffix Matching): A gyökérfüggetlen feloldás
         # Felbontjuk az importot (pl. "a/b/c" -> ["a", "b", "c"])
         parts = import_source.replace("\\", "/").split("/")
-        
-        # Balról jobbra haladva vágjuk le a modul nevét, és nézzük meg, 
+
+        # Balról jobbra haladva vágjuk le a modul nevét, és nézzük meg,
         # hogy a maradék útvonal létezik-e a mi projektünkben.
         # Ez megoldja azt, amikor az import tartalmazza a főkönyvtár nevét is!
         for i in range(1, len(parts)):
             truncated_source = "/".join(parts[i:])
             base_paths_to_check.append(
-                self._file_system.normpath(self._file_system.join_path(proj_root_norm, truncated_source))
+                self._file_system.normpath(
+                    self._file_system.join_path(proj_root_norm, truncated_source)
+                )
             )
             base_paths_to_check.append(
-                self._file_system.normpath(self._file_system.join_path(proj_root_norm, "src", truncated_source))
+                self._file_system.normpath(
+                    self._file_system.join_path(proj_root_norm, "src", truncated_source)
+                )
             )
 
         full_path = None
@@ -40,14 +52,14 @@ class PathResolver:
             if self._file_system.is_file(base_path):
                 full_path = base_path
                 break
-            
+
             # Kiterjesztések hozzápróbálása (.py, .js, .ts stb.)
             for ext in self.supported_extensions:
                 candidate = base_path + ext
                 if self._file_system.is_file(candidate):
                     full_path = candidate
                     break
-            
+
             if full_path:
                 break
 
@@ -55,17 +67,21 @@ class PathResolver:
             if self._file_system.is_dir(base_path):
                 for ext in self.supported_extensions:
                     # Python csomagok (__init__.py)
-                    candidate_init = self._file_system.join_path(base_path, f"__init__{ext}")
+                    candidate_init = self._file_system.join_path(
+                        base_path, f"__init__{ext}"
+                    )
                     if self._file_system.is_file(candidate_init):
                         full_path = candidate_init
                         break
-                        
+
                     # JS/TS csomagok (index.js)
-                    candidate_index = self._file_system.join_path(base_path, f"index{ext}")
+                    candidate_index = self._file_system.join_path(
+                        base_path, f"index{ext}"
+                    )
                     if self._file_system.is_file(candidate_index):
                         full_path = candidate_index
                         break
-            
+
             if full_path:
                 break
 
@@ -75,8 +91,9 @@ class PathResolver:
             if full_path_norm.startswith(proj_root_norm):
                 rel_path = self._file_system.relpath(full_path_norm, proj_root_norm)
                 return rel_path.replace("\\", "/")
-                
+
         return None
+
 
 class GraphLookupContext:
     def __init__(self, nodes, edges):
@@ -448,3 +465,48 @@ class ImportResolver:
         graph_builder.add_edge(parent_mod_id, item_id, "contains")
         self._external_items[key] = item_id
         return item_id
+
+    def resolve_directory_hierarchy(self, graph_builder):
+        existing_nodes = {n["id"] for n in graph_builder.get_nodes()}
+        nodes_to_add = []
+        edges_to_add = []
+
+        for node in graph_builder.get_nodes():
+            if node["type"] == "module":
+                parts = str(node["id"]).split("/")
+
+                if len(parts) > 1:
+                    current_dir_id = ""
+                    for i in range(len(parts) - 1):
+                        folder_name = parts[i]
+                        parent_dir_id = current_dir_id
+
+                        current_dir_id = (
+                            f"{current_dir_id}/{folder_name}"
+                            if current_dir_id
+                            else folder_name
+                        )
+
+                        if current_dir_id not in existing_nodes:
+                            nodes_to_add.append(
+                                {
+                                    "id": current_dir_id,
+                                    "type": "module",
+                                    "name": folder_name,
+                                    "is_exported": True,
+                                }
+                            )
+                            existing_nodes.add(current_dir_id)
+
+                        if parent_dir_id:
+                            edges_to_add.append(
+                                (parent_dir_id, current_dir_id, "contains")
+                            )
+
+                    edges_to_add.append((current_dir_id, node["id"], "contains"))
+
+        for n in nodes_to_add:
+            graph_builder.add_node(n["id"], n["type"], **n)
+
+        for src, trg, label in edges_to_add:
+            graph_builder.add_edge(src, trg, label)

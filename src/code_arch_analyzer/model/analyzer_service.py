@@ -26,6 +26,7 @@ class AnalyzerService:
         print("[AnalyzerService] 1. Fázis: Statikus kódelemzés indítása (Parserek)...")
         self._scan_and_parse(path)
 
+        self._import_resolver.resolve_directory_hierarchy(self._graph_builder)
         self._import_resolver.resolve_imports(
             self.pending_imports, self.export_registry, self._graph_builder, path
         )
