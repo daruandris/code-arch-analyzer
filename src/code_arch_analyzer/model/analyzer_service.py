@@ -4,6 +4,7 @@ from code_arch_analyzer.model.import_resolver import ImportResolver
 from code_arch_analyzer.model.parser_factory import ParserFactory
 from code_arch_analyzer.persistence.ai_client import GeminiClient
 from code_arch_analyzer.model.ai_manager import AIManager
+
 # from app.models.rules import RuleChecker
 
 
@@ -33,12 +34,16 @@ class AnalyzerService:
 
         for parser in self._parser_factory.get_unique_parsers():
             parser.post_process(self._graph_builder)
-        
+
         if use_ai:
             print("[AnalyzerService] 2. Fázis: AI szemantikai elemzés indítása...")
-            self._ai_manager.enhance_graph_with_semantic_edges(self._graph_builder, path)
+            self._ai_manager.enhance_graph_with_semantic_edges(
+                self._graph_builder, path
+            )
         else:
-            print("[AnalyzerService] AI elemzés kikapcsolva. Csak statikus gráf készül.")
+            print(
+                "[AnalyzerService] AI elemzés kikapcsolva. Csak statikus gráf készül."
+            )
 
         print("[AnalyzerService] 3. Fázis: Gráf JSON előállítása...")
         return self._graph_builder.build_graph()

@@ -1,14 +1,31 @@
 from typing import Dict, List, Tuple, Any
 
+
 class GraphBuilder:
     VALID_NODE_TYPES = {
-        "module", "extmodule", "class", "abstractclass", "extclass", 
-        "interface", "function", "method", "attribute", "import"
+        "module",
+        "extmodule",
+        "class",
+        "abstractclass",
+        "extclass",
+        "interface",
+        "function",
+        "method",
+        "attribute",
+        "import",
     }
 
     VALID_EDGE_TYPES = {
-        "contains", "imports", "implements", "inherits", "calls", "references",
-        "internal_api_call", "interop_call", "process_spawn", "message_exchange",
+        "contains",
+        "imports",
+        "implements",
+        "inherits",
+        "calls",
+        "references",
+        "internal_api_call",
+        "interop_call",
+        "process_spawn",
+        "message_exchange",
     }
 
     def __init__(self):
@@ -17,7 +34,9 @@ class GraphBuilder:
 
     def add_node(self, node_id: str, node_type: str, **kwargs) -> None:
         if node_type not in self.VALID_NODE_TYPES:
-            print(f"[FIGYELMEZTETÉS] Érvénytelen csúcstípus: {node_type} (Node ID: {node_id})")
+            print(
+                f"[FIGYELMEZTETÉS] Érvénytelen csúcstípus: {node_type} (Node ID: {node_id})"
+            )
 
         if node_id not in self._nodes:
             node = {"id": node_id, "type": node_type}
@@ -32,7 +51,14 @@ class GraphBuilder:
         if edge_key not in self._edges:
             self._edges[edge_key] = weight
         else:
-            if label in ("calls", "references", "api_call", "rpc_call", "db_query", "message_publish"):
+            if label in (
+                "calls",
+                "references",
+                "api_call",
+                "rpc_call",
+                "db_query",
+                "message_publish",
+            ):
                 self._edges[edge_key] += weight
 
     def get_nodes(self) -> List[Dict[str, Any]]:
@@ -54,7 +80,7 @@ class GraphBuilder:
 
     def build_graph(self) -> Dict[str, List[Dict[str, Any]]]:
         elements = []
-        
+
         import_node_ids = {
             n_id for n_id, n in self._nodes.items() if n["type"] == "import"
         }
@@ -65,7 +91,9 @@ class GraphBuilder:
                     {
                         "data": {
                             "id": str(node["id"]),
-                            "label": node.get("label") or node.get("name") or str(node["id"]),
+                            "label": node.get("label")
+                            or node.get("name")
+                            or str(node["id"]),
                             "type": node.get("type", ""),
                         }
                     }
