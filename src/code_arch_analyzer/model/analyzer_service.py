@@ -22,8 +22,7 @@ class AnalyzerService:
         self.export_registry = {}
         self.pending_imports = []
 
-    def analyze_project(self, path: str, use_ai: bool = True) -> dict:
-        use_ai = False
+    def analyze_project(self, path: str, use_ai: bool = False) -> dict:
         print("[AnalyzerService] 1. Fázis: Statikus kódelemzés indítása (Parserek)...")
         self._scan_and_parse(path)
 
