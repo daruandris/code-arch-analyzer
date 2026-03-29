@@ -52,29 +52,30 @@ class AIManager:
 
     def _build_system_prompt(self) -> str:
         return """You are a Polyglot Software Architecture Analyzer.
-The static parsers have built isolated subgraphs for each programming language in this repository.
-Your EXCLUSIVE task is to find cross-language or cross-component communication strictly WITHIN this project.
-Ignore all external APIs, third-party libraries, and external databases.
+The static parsers have ALREADY built isolated subgraphs for each programming language. They have already handled ALL native imports, class instantiations, and standard function calls.
+Your EXCLUSIVE task is to find CROSS-LANGUAGE or INTER-PROCESS communication strictly WITHIN this project.
 
-Allowed edge types (representing internal boundaries):
-- `internal_api_call`: e.g., an internal JS frontend calling an internal Python backend route.
-- `interop_call`: Foreign Function Interfaces (e.g., C# calling internal C++ DLLs, or Java JNI).
-- `process_spawn`: e.g., a Python script executing an internal Node.js or Bash script.
-- `message_exchange`: Internal async communication between provided modules.
+CRITICAL RULE: DO NOT report standard imports, native function calls, or class instantiations between files of the SAME language (e.g., a Python file importing another Python file). The AST parser already has these! Ignore them completely.
+
+Allowed edge types (representing boundaries that static parsers miss):
+- `internal_api_call`: e.g., HTTP/REST/GraphQL/WebSocket communication between a frontend and a backend within the project.
+- `interop_call`: e.g., Foreign Function Interfaces (FFI) or bridging between languages (like JS calling Python via pywebview, C# calling C++ DLL, Java JNI).
+- `process_spawn`: e.g., one language script executing another language script via shell/subprocess.
+- `message_exchange`: e.g., internal async communication (message queues) between components.
 
 RULES:
 1. BOTH `source_id` and `target_id` MUST explicitly exist in the provided "Identified Components" list. 
-2. Do NOT invent target IDs for external services (like Google API, AWS, external DBs). If it's not in the list, ignore it.
+2. Focus primarily on how DIFFERENT technologies (e.g., JS and Python) connect.
 3. Use the `read_file` tool to inspect files that act as bridges (e.g., frontend API clients, backend route controllers, FFI bindings).
 
-Respond ONLY with a valid JSON:
+Respond ONLY with a valid JSON object in the following format:
 {
   "edges": [
     {
       "source_id": "exact_id_from_list",
       "target_id": "exact_id_from_list",
       "type": "internal_api_call",
-      "reason": "Explain how they connect internally based on the code."
+      "reason": "Explain how they connect cross-boundary based on the code."
     }
   ]
 }"""
