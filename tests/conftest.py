@@ -4,10 +4,8 @@ from tree_sitter import Language, Parser
 import tree_sitter_typescript as tstypescript
 
 from code_arch_analyzer.persistence.file_system import FileSystem
-
 from code_arch_analyzer.model.parsers.js_parser import JSParser
 from code_arch_analyzer.model.parsers.ts_parser import TSParser
-from code_arch_analyzer.model.parsers.tsx_parser import TSXParser
 from code_arch_analyzer.model.parsers.cpp_parser import CPPParser
 from code_arch_analyzer.model.parsers.java_parser import JAVAParser
 from code_arch_analyzer.model.parsers.py_parser import PYParser
@@ -27,11 +25,6 @@ def js_parser(file_system):
 @pytest.fixture
 def ts_parser(file_system):
     return TSParser(file_system)
-
-
-@pytest.fixture
-def tsx_parser(file_system):
-    return TSXParser(file_system)
 
 
 @pytest.fixture
