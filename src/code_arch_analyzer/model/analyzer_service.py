@@ -16,8 +16,8 @@ class AnalyzerService:
         # self._rule_checker = RuleChecker()
         self._parser_factory = ParserFactory(self._file_system)
 
-        self._ai_client = GeminiClient(self._file_system)
-        self._ai_manager = AIManager(self._ai_client, self._file_system)
+        self._ai_client = None
+        self._ai_manager = None
 
         self.export_registry = {}
         self.pending_imports = []
@@ -38,6 +38,8 @@ class AnalyzerService:
 
         if use_ai:
             print("[AnalyzerService] 2. Fázis: AI szemantikai elemzés indítása...")
+            self._ai_client = GeminiClient(self._file_system)
+            self._ai_manager = AIManager(self._ai_client, self._file_system)
             self._ai_manager.enhance_graph_with_semantic_edges(
                 self._graph_builder, path
             )
