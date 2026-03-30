@@ -1,5 +1,4 @@
 import json
-from typing import List, Dict, Any
 
 from code_arch_analyzer.persistence.file_system import FileSystem
 from code_arch_analyzer.persistence.ai_client import BaseAIClient
@@ -32,7 +31,7 @@ class AIManager:
         user_prompt_template = self._load_prompt("edge_finding_user.txt")
         user_prompt = user_prompt_template.format(
             tree_structure=tree_structure,
-            nodes_str=json.dumps(relevant_nodes, indent=2)
+            nodes_str=json.dumps(relevant_nodes, indent=2),
         )
 
         print(
@@ -53,11 +52,13 @@ class AIManager:
             self._file_system.relpath(f, project_path).replace("\\", "/") for f in files
         ]
         return "\n".join(relative_files)
-    
+
     def _load_prompt(self, filename: str) -> str:
         current_dir = self._file_system.dirname(__file__)
-        prompt_path = self._file_system.join_path(current_dir, "..", "resources", "prompts", filename)
-        
+        prompt_path = self._file_system.join_path(
+            current_dir, "..", "resources", "prompts", filename
+        )
+
         content = self._file_system.read_file(prompt_path)
         if not content:
             print(f"[FIGYELMEZTETÉS] Nem található vagy üres a prompt fájl: {filename}")
