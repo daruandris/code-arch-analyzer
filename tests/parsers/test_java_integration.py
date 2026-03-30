@@ -1,6 +1,5 @@
 from code_arch_analyzer.model.analyzer_service import AnalyzerService
 
-
 def test_analyze_java_single_file(java_parser, read_test_file):
     code = read_test_file("java", "com", "example", "MainApp.java")
     result = java_parser.analyze_file("com/example/MainApp.java", code)
@@ -156,3 +155,27 @@ def test_analyze_java_project_integration(get_test_data_dir):
         None,
     )
     assert import_edge is not None, "A csomag -> List extclass import él hiányzik!"
+
+    anon_class = next(
+        (n for n in nodes if n.get("type") == "class" and "AnonClass" in n.get("name")), 
+        None
+    )
+    assert anon_class is not None, "Nem találta meg az anonim osztályt a gráfban!"
+    
+    anon_process_method = next(
+        (n for n in nodes if n.get("type") == "method" and n.get("name") == "process" and anon_class["id"] in n.get("id")),
+        None
+    )
+    assert anon_process_method is not None, "Nem találta meg az anonim osztály process() metódusát!"
+    
+    anon_call_edge = next(
+        (
+            e
+            for e in edges
+            if e.get("source") == process_1args_id
+            and e.get("target") == anon_process_method["id"]
+            and e.get("label") == "calls"
+        ),
+        None,
+    )
+    assert anon_call_edge is not None, "Hiba az EdgeResolver-ben: Az anon.process() hívás nem a lokális anonim osztályra lett feloldva!"

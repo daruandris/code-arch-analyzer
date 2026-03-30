@@ -65,7 +65,7 @@ class EdgeResolver:
 
             # B) Hívások feloldása
             elif label == "calls" and trg.startswith("UNRESOLVED_"):
-                resolved_target = self._resolve_call(trg, ctx)
+                resolved_target = self._resolve_call(trg, ctx, src)
                 target = resolved_target if resolved_target else trg
                 resolved_edges.append((src, target, "calls", weight))
 
@@ -81,7 +81,7 @@ class EdgeResolver:
 
         graph_builder.set_edges(resolved_edges)
 
-    def _resolve_call(self, unresolved_target, ctx: GraphLookupContext):
+    def _resolve_call(self, unresolved_target, ctx: GraphLookupContext, caller_id=None):
         parts = unresolved_target.split(":")
         call_type, target_name = parts[0], parts[1]
         receiver_id = parts[2] if len(parts) > 2 else None
@@ -90,7 +90,7 @@ class EdgeResolver:
         if call_type in ("UNRESOLVED_SUPER", "UNRESOLVED_THIS"):
             return self._resolve_self_or_super(receiver_id, target_name, arg_count, ctx)
         elif call_type == "UNRESOLVED_METHOD":
-            return self._resolve_method_call(receiver_id, target_name, arg_count, ctx)
+            return self._resolve_method_call(receiver_id, target_name, arg_count, ctx, caller_id)
         elif call_type == "UNRESOLVED_FUNC":
             return self._resolve_func_call(receiver_id, target_name, arg_count, ctx)
         return None
@@ -115,7 +115,7 @@ class EdgeResolver:
         return None
 
     def _resolve_method_call(
-        self, receiver_name, target_name, arg_count, ctx: GraphLookupContext
+        self, receiver_name, target_name, arg_count, ctx: GraphLookupContext, caller_id =None
     ):
         receiver_id = ctx.name_to_id.get(receiver_name)
         if receiver_id:
@@ -146,11 +146,29 @@ class EdgeResolver:
 
         candidates = ctx.method_lookup.get(target_name, [])
         if candidates:
+            valid_candidates = candidates
             if arg_count is not None:
-                for c_id in candidates:
-                    if ctx.node_lookup.get(c_id, {}).get("param_count") == arg_count:
+                valid_candidates = [
+                    c for c in candidates 
+                    if ctx.node_lookup.get(c, {}).get("param_count") == arg_count
+                ]
+            
+            if not valid_candidates:
+                return candidates[0]
+
+            if caller_id:
+                for c_id in valid_candidates:
+                    class_id = ctx.parent_map.get(c_id)
+                    if class_id and class_id in ctx.contains_map.get(caller_id, []):
                         return c_id
-            return candidates[0]
+                
+                caller_class_id = ctx.parent_map.get(caller_id)
+                if caller_class_id:
+                    for c_id in valid_candidates:
+                        if ctx.parent_map.get(c_id) == caller_class_id:
+                            return c_id
+
+            return valid_candidates[0]
         return None
 
     def _resolve_func_call(
