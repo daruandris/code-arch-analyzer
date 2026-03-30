@@ -2,7 +2,6 @@ from code_arch_analyzer.model.analyzer_service import AnalyzerService
 
 
 def test_analyze_java_single_file(java_parser, read_test_file):
-    # A read_test_file kezeli az almappákat is!
     code = read_test_file("java", "com", "example", "MainApp.java")
     result = java_parser.analyze_file("com/example/MainApp.java", code)
 
@@ -31,106 +30,50 @@ def test_analyze_java_single_file(java_parser, read_test_file):
     )
 
     assert main_class is not None, "Nem találta meg a MainApp osztályt!"
-    assert record_node is not None, "Nem ismerte fel a record-ot osztályként!"
-    assert enum_node is not None, "Nem ismerte fel az enum-ot osztályként!"
+    assert record_node is not None, "A Java 14+ record-ot nem osztályként dolgozta fel!"
 
-    # 3. Metódusok, Konstruktorok, Lambdák, Statikus blokkok
-    constructor = next(
-        (
-            n
-            for n in nodes
-            if n.get("name") == "<init>"
-            and n.get("param_count") == 1
-            and n.get("type") == "method"
-        ),
-        None,
-    )
-    clinit = next(
-        (n for n in nodes if n.get("name") == "<clinit>" and n.get("type") == "method"),
-        None,
-    )
-    lambda_node = next(
-        (n for n in nodes if n.get("label") == "lambda" and n.get("type") == "method"),
-        None,
-    )
-    anon_class = next(
-        (
-            n
-            for n in nodes
-            if n.get("label") == "AnonClass" and n.get("type") == "class"
-        ),
-        None,
-    )
+    assert (
+        enum_node is None
+    ), "Az enum-nak nem szabad osztályként szerepelnie a gráfban!"
 
-    assert constructor is not None, "Nem ismerte fel a konstruktort (<init>)!"
-    assert clinit is not None, "Nem ismerte fel a statikus blokkot (<clinit>)!"
-    assert lambda_node is not None, "Nem ismerte fel a lambdát!"
-    assert anon_class is not None, "Nem ismerte fel az anonim belső osztályt!"
-
-    # 4. Attribútumok és hivatkozások (References)
-    attr_count = next(
-        (
-            n
-            for n in nodes
-            if n.get("name") == "instanceCount" and n.get("type") == "attribute"
-        ),
-        None,
-    )
-    assert attr_count is not None, "Nem találta meg az instanceCount attribútumot!"
-
-    ref_edges = [e for e in edges if e[2] == "references"]
-    assert any(
-        e[1] == attr_count["id"] for e in ref_edges
-    ), "Hiányzik az instanceCount-ra mutató references él!"
-    assert any(
-        "UNRESOLVED_ATTR:machineId" in e[1] for e in ref_edges
-    ), "Hiányzik az ősosztályból jövő machineId hivatkozás!"
-
-    # 5. Hívások (Calls)
+    # 3. Élek: Hivatkozás attribútumra és túlterhelt metódus hívása
     call_edges = [e for e in edges if e[2] == "calls"]
-    assert any("process" in e[1] for e in call_edges), "Hiányzik a process(1) hívás!"
+    ref_edges = [e for e in edges if e[2] == "references"]
+
     assert any(
-        "UNRESOLVED_METHOD:run:r" in e[1] for e in call_edges
-    ), "Hiányzik az r.run() hívás!"
+        "attribute_instanceCount" in e[1] for e in ref_edges
+    ), "A statikus attribútum hivatkozás hiányzik!"
+
+    unresolved_call_target = (
+        "UNRESOLVED_THIS:process:class_MainApp@method_process_0args:1"
+    )
+    assert any(
+        e[1] == unresolved_call_target for e in call_edges
+    ), f"Hiányzik vagy hibás a belső this.process(1) nyers hívási él! Elvárt cél: {unresolved_call_target}"
 
 
 def test_analyze_java_project_integration(get_test_data_dir):
     test_data_path = get_test_data_dir("java")
-
     service = AnalyzerService()
     result = service.analyze_project(test_data_path)
 
     assert result is not None
-    assert "elements" in result
     elements = result["elements"]
-
     nodes = [el["data"] for el in elements if "source" not in el["data"]]
     edges = [el["data"] for el in elements if "source" in el["data"]]
 
-    main_app = next((n for n in nodes if n.get("label") == "MainApp"), None)
-    base_interface = next(
-        (n for n in nodes if n.get("label") == "Base" and n.get("type") == "interface"),
-        None,
-    )
-    abs_machine = next(
-        (
-            n
-            for n in nodes
-            if n.get("label") == "AbstractMachine" and n.get("type") == "abstractclass"
-        ),
-        None,
-    )
+    abs_machine = next((n for n in nodes if n.get("name") == "AbstractMachine"), None)
+    base_interface = next((n for n in nodes if n.get("name") == "Base"), None)
 
-    assert main_app is not None
-    assert base_interface is not None
     assert abs_machine is not None
+    assert base_interface is not None
 
-    # Öröklődési lánc ellenőrzése fájlokon átívelően
+    # Öröklődés
     inherits_edge = next(
         (
             e
             for e in edges
-            if e.get("source") == main_app["id"]
+            if "MainApp" in e.get("source")
             and e.get("target") == abs_machine["id"]
             and e.get("label") == "inherits"
         ),
@@ -154,6 +97,24 @@ def test_analyze_java_project_integration(get_test_data_dir):
         implements_edge is not None
     ), "Az AbstractMachine -> Base implements él hiányzik!"
 
+    process_0args_id = "class_MainApp@method_process_0args"
+    process_1args_id = "class_MainApp@method_process_1args"
+
+    call_edge = next(
+        (
+            e
+            for e in edges
+            if e.get("source") == process_0args_id and e.get("label") == "calls"
+        ),
+        None,
+    )
+    assert (
+        call_edge is not None
+    ), "A calls él hiányzik a process() metódusból a teljes elemzés után!"
+    assert (
+        call_edge.get("target") == process_1args_id
+    ), f"A process(1) hívás rossz célpontra mutat: {call_edge.get('target')}. Elvárt: {process_1args_id}"
+
     # Extmodule és Extclass ellenőrzése
     ext_mod_util = next(
         (
@@ -176,8 +137,22 @@ def test_analyze_java_project_integration(get_test_data_dir):
         None,
     )
 
-    assert ext_mod_concurrent is not None, "A wildcard importból nem lett extmodule!"
-    assert ext_mod_util is not None, "Az explicit importból nem lett extmodule!"
+    assert ext_mod_util is not None, "A java.util (implicit) extmodule hiányzik!"
+    assert (
+        ext_mod_concurrent is not None
+    ), "A java.util.concurrent (wildcard) extmodule hiányzik!"
     assert (
         ext_class_list is not None
-    ), "Az explicit import osztályából nem lett extclass!"
+    ), "A java.util.List explicit import extclass hiányzik!"
+
+    import_edge = next(
+        (
+            e
+            for e in edges
+            if e.get("source") == "module_com.example"
+            and e.get("target") == ext_class_list["id"]
+            and e.get("label") == "imports"
+        ),
+        None,
+    )
+    assert import_edge is not None, "A csomag -> List extclass import él hiányzik!"

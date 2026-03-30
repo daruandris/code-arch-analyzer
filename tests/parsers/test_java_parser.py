@@ -61,3 +61,28 @@ def test_create_node_details_for_import(java_parser, raw_java_parser):
 
     assert details2["import_source"] == "java.util"
     assert details2["imported_names"] == ["List"]
+
+
+def test_extract_heritage_anonymous_class(java_parser, raw_java_parser):
+    code = b"class A { void foo() { Runnable r = new Runnable() { public void run() {} }; } }"
+    tree = raw_java_parser.parse(code)
+
+    def find_obj_creation(node):
+        if node.type == "object_creation_expression":
+            return node
+        for child in node.children:
+            res = find_obj_creation(child)
+            if res:
+                return res
+        return None
+
+    obj_node = find_obj_creation(tree.root_node)
+    assert obj_node is not None, "Nem találta meg az object_creation_expression-t!"
+
+    heritage = java_parser._extract_heritage(obj_node)
+
+    assert len(heritage) == 1, "Nem találta meg az anonim osztály implementációját!"
+    assert heritage[0] == (
+        "implements",
+        "Runnable",
+    ), "Nem ismerte fel az anonim osztály pontos ősét (Runnable)!"

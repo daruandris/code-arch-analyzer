@@ -115,7 +115,13 @@ def test_analyze_cs_processor_file(cs_parser, read_test_file):
     assert any(
         e[1] == id_prop["id"] for e in ref_edges
     ), "Hiányzik az Id property hivatkozás (references) él!"
-    assert len(call_edges) > 0, "Hiányzik a belső this.Process(1) hívás (calls) él!"
+
+    unresolved_call_target = (
+        "UNRESOLVED_THIS:Process:class_DataProcessor@method_Process_0args:1"
+    )
+    assert any(
+        e[1] == unresolved_call_target for e in call_edges
+    ), f"Hiányzik vagy hibás a belső this.Process(1) nyers hívási él! Elvárt cél: {unresolved_call_target}"
 
 
 def test_analyze_cs_project_integration(get_test_data_dir):
@@ -168,3 +174,37 @@ def test_analyze_cs_project_integration(get_test_data_dir):
     assert (
         using_edge is not None
     ), "Hiányzik a fájlokon átívelő imports él a névterek között (using MyCompany.Models)!"
+
+    process_0args_id = "class_DataProcessor@method_Process_0args"
+    process_1args_id = "class_DataProcessor@method_Process_1args"
+    attr_id = "class_DataProcessor@attribute_Id"
+
+    call_edge = next(
+        (
+            e
+            for e in edges
+            if e.get("source") == process_0args_id and e.get("label") == "calls"
+        ),
+        None,
+    )
+    assert (
+        call_edge is not None
+    ), "A calls él hiányzik a Process() metódusból a teljes elemzés után!"
+    assert (
+        call_edge.get("target") == process_1args_id
+    ), f"A Process(1) hívás rossz célpontra mutat: {call_edge.get('target')}. Elvárt: {process_1args_id}"
+
+    ref_edge = next(
+        (
+            e
+            for e in edges
+            if e.get("source") == process_0args_id and e.get("label") == "references"
+        ),
+        None,
+    )
+    assert (
+        ref_edge is not None
+    ), "A references él hiányzik a propertyhez a teljes elemzés után!"
+    assert (
+        ref_edge.get("target") == attr_id
+    ), "Az attribútum hivatkozás nem a DataProcessor Id property-jére mutat!"

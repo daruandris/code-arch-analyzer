@@ -214,6 +214,15 @@ class JAVAParser(BaseParser):
 
     def _extract_heritage(self, node: Node) -> list:
         heritage = []
+
+        # Anonim osztályok kezelése
+        if node.type == "object_creation_expression":
+            type_node = node.child_by_field_name("type")
+            if type_node:
+                text = type_node.text.decode("utf8").split("<")[0].strip()
+                heritage.append(("implements", text))
+            return heritage
+
         superclass_node = node.child_by_field_name("superclass")
         if superclass_node:
             for child in superclass_node.children:
@@ -335,3 +344,35 @@ class JAVAParser(BaseParser):
             ):
                 return node["id"]
         return None
+
+    def _add_unresolved_call(
+        self,
+        caller_id: str,
+        target_name: str,
+        receiver_name: str,
+        arg_count: int = None,
+        is_new: bool = False,
+    ):
+        self_keywords = ("this", "super")
+        arg_str = str(arg_count) if arg_count is not None else "UNKNOWN"
+
+        if is_new:
+            target_id = f"UNRESOLVED_METHOD:<init>:{target_name}:{arg_str}"
+        elif receiver_name in self_keywords:
+            if receiver_name == "super":
+                target_id = f"UNRESOLVED_SUPER:{target_name}:{caller_id}:{arg_str}"
+            else:
+                target_id = f"UNRESOLVED_THIS:{target_name}:{caller_id}:{arg_str}"
+        elif receiver_name:
+            target_id = f"UNRESOLVED_METHOD:{target_name}:{receiver_name}:{arg_str}"
+        else:
+            class_id = (
+                caller_id.split("@")[0] if caller_id and "@" in caller_id else None
+            )
+            if class_id and class_id.startswith("class_"):
+                target_id = f"UNRESOLVED_THIS:{target_name}:{caller_id}:{arg_str}"
+            else:
+                target_id = f"UNRESOLVED_FUNC:{target_name}:UNKNOWN:{arg_str}"
+
+        edge = (caller_id, target_id, "calls")
+        self._graph_edges.append(edge)

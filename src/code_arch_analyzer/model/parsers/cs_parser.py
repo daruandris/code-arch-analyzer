@@ -297,14 +297,25 @@ class CSParser(BaseParser):
 
             arg_count = 0
             args_node = expr_node.child_by_field_name("arguments")
+            if not args_node:
+                args_node = next(
+                    (c for c in expr_node.children if c.type == "argument_list"), None
+                )
             if args_node:
-                arg_count = sum(1 for c in args_node.children if c.is_named)
+                arg_count = sum(
+                    1 for c in args_node.children if c.is_named or c.type == "argument"
+                )
 
             receiver_name = None
             if expr_node.type == "invocation_expression":
                 func_node = expr_node.child_by_field_name("function")
+                if not func_node and len(expr_node.children) > 0:
+                    func_node = expr_node.children[0]
+
                 if func_node and func_node.type == "member_access_expression":
                     obj_node = func_node.child_by_field_name("expression")
+                    if not obj_node and len(func_node.children) > 0:
+                        obj_node = func_node.children[0]
                     if obj_node:
                         receiver_name = obj_node.text.decode("utf8")
 
@@ -431,3 +442,35 @@ class CSParser(BaseParser):
         if p and p.type == "invocation_expression":
             return p.child_by_field_name("function") == ts_node
         return False
+
+    def _add_unresolved_call(
+        self,
+        caller_id: str,
+        target_name: str,
+        receiver_name: str,
+        arg_count: int = None,
+        is_new: bool = False,
+    ):
+        self_keywords = ("this", "self")
+        super_keywords = ("super", "base")
+        arg_str = str(arg_count) if arg_count is not None else "UNKNOWN"
+
+        if is_new:
+            target_id = f"UNRESOLVED_METHOD:<init>:{target_name}:{arg_str}"
+        elif receiver_name in super_keywords:
+            target_id = f"UNRESOLVED_SUPER:{target_name}:{caller_id}:{arg_str}"
+        elif receiver_name in self_keywords:
+            target_id = f"UNRESOLVED_THIS:{target_name}:{caller_id}:{arg_str}"
+        elif receiver_name:
+            target_id = f"UNRESOLVED_METHOD:{target_name}:{receiver_name}:{arg_str}"
+        else:
+            class_id = (
+                caller_id.split("@")[0] if caller_id and "@" in caller_id else None
+            )
+            if class_id and class_id.startswith("class_"):
+                target_id = f"UNRESOLVED_THIS:{target_name}:{caller_id}:{arg_str}"
+            else:
+                target_id = f"UNRESOLVED_FUNC:{target_name}:UNKNOWN:{arg_str}"
+
+        edge = (caller_id, target_id, "calls")
+        self._graph_edges.append(edge)

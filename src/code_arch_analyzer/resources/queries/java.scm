@@ -2,7 +2,6 @@
 (class_declaration) @decl.class
 (interface_declaration) @decl.interface
 (annotation_type_declaration) @decl.interface
-(enum_declaration) @decl.class
 (record_declaration) @decl.class
 
 ; -- Anonim osztályok --

@@ -27,7 +27,7 @@ public class MainApp extends AbstractMachine {
         Runnable r = () -> {
             System.out.println("Lambda fut...");
         };
-        r.run(); // calls
+        r.run();
 
         // Anonim belső osztály
         Base anon = new Base() {
