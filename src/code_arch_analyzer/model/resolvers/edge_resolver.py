@@ -99,7 +99,9 @@ class EdgeResolver:
         if call_type in ("UNRESOLVED_SUPER", "UNRESOLVED_THIS"):
             return self._resolve_self_or_super(receiver_id, target_name, arg_count, ctx)
         elif call_type == "UNRESOLVED_METHOD":
-            return self._resolve_method_call(receiver_id, target_name, arg_count, ctx, caller_id)
+            return self._resolve_method_call(
+                receiver_id, target_name, arg_count, ctx, caller_id
+            )
         elif call_type == "UNRESOLVED_FUNC":
             return self._resolve_func_call(receiver_id, target_name, arg_count, ctx)
         return None
@@ -124,7 +126,12 @@ class EdgeResolver:
         return None
 
     def _resolve_method_call(
-        self, receiver_name, target_name, arg_count, ctx: GraphLookupContext, caller_id =None
+        self,
+        receiver_name,
+        target_name,
+        arg_count,
+        ctx: GraphLookupContext,
+        caller_id=None,
     ):
         receiver_id = ctx.name_to_id.get(receiver_name)
         if receiver_id:
@@ -158,10 +165,11 @@ class EdgeResolver:
             valid_candidates = candidates
             if arg_count is not None:
                 valid_candidates = [
-                    c for c in candidates 
+                    c
+                    for c in candidates
                     if ctx.node_lookup.get(c, {}).get("param_count") == arg_count
                 ]
-            
+
             if not valid_candidates:
                 return candidates[0]
 
@@ -170,7 +178,7 @@ class EdgeResolver:
                     class_id = ctx.parent_map.get(c_id)
                     if class_id and class_id in ctx.contains_map.get(caller_id, []):
                         return c_id
-                
+
                 caller_class_id = ctx.parent_map.get(caller_id)
                 if caller_class_id:
                     for c_id in valid_candidates:

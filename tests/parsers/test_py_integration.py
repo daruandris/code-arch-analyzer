@@ -1,5 +1,6 @@
 from code_arch_analyzer.model.analyzer_service import AnalyzerService
 
+
 def test_analyze_main_app_single_file(py_parser, read_test_file):
     code = read_test_file("py", "main_app.py")
     result = py_parser.analyze_file("main_app.py", code)
@@ -45,11 +46,20 @@ def test_analyze_main_app_single_file(py_parser, read_test_file):
     assert (
         ref_edge is not None
     ), "A 'references' él hiányzik a self.power_status módosításánál!"
-    
+
     contains_power_status = next(
-        (e for e in edges if e[0] == smart_engine["id"] and e[1] == power_status["id"] and e[2] == "contains"), None
+        (
+            e
+            for e in edges
+            if e[0] == smart_engine["id"]
+            and e[1] == power_status["id"]
+            and e[2] == "contains"
+        ),
+        None,
     )
-    assert contains_power_status is not None, "Hiba a struktúrában: a 'power_status' attribútum nem a SmartEngine osztály contains éle alá került!"
+    assert (
+        contains_power_status is not None
+    ), "Hiba a struktúrában: a 'power_status' attribútum nem a SmartEngine osztály contains éle alá került!"
 
 
 def test_analyze_py_project_integration(get_test_data_dir):
@@ -186,18 +196,29 @@ def test_analyze_py_project_integration(get_test_data_dir):
     assert (
         global_call_edge is not None
     ), "Hiányzik a 'calls' él a process() és a global_init() között!"
-    
+
     diagnostic_method = next(
-        (n for n in nodes if n.get("name") == "diagnostic" and n.get("type") == "method"), None
+        (
+            n
+            for n in nodes
+            if n.get("name") == "diagnostic" and n.get("type") == "method"
+        ),
+        None,
     )
-    assert diagnostic_method is not None, "Nem találta meg a 'diagnostic' metódust az ősosztályban!"
-    
+    assert (
+        diagnostic_method is not None
+    ), "Nem találta meg a 'diagnostic' metódust az ősosztályban!"
+
     diagnostic_call_edge = next(
         (
-            e for e in edges
+            e
+            for e in edges
             if e.get("source") == process_method["id"]
             and e.get("target") == diagnostic_method["id"]
             and e.get("label") == "calls"
-        ), None
+        ),
+        None,
     )
-    assert diagnostic_call_edge is not None, "Hiba az EdgeResolver-ben: A self.diagnostic() hívás nem lett feloldva az ősosztály metódusára!"
+    assert (
+        diagnostic_call_edge is not None
+    ), "Hiba az EdgeResolver-ben: A self.diagnostic() hívás nem lett feloldva az ősosztály metódusára!"

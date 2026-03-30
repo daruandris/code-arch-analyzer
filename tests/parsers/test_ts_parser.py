@@ -49,46 +49,74 @@ def test_extract_public_field_attribute(ts_parser, raw_ts_parser):
         attr_node is not None
     ), "A 'type' attribútumot nem találta meg a TypeScript public_field_definition alapján!"
 
+
 def test_extract_interface_signatures(ts_parser, raw_ts_parser):
     code = b"interface Box { contents: string; copy(): Box; }"
     tree = raw_ts_parser.parse(code)
-    
+
     ts_parser._module_name = "test_main.ts"
     ts_parser._collected_nodes = []
     ts_parser._process_nodes(tree)
     nodes = ts_parser._collected_nodes
 
-    contents_attr = next((n for n in nodes if n.get("name") == "contents" and n.get("type") == "attribute"), None)
-    copy_method = next((n for n in nodes if n.get("name") == "copy" and n.get("type") == "method"), None)
+    contents_attr = next(
+        (
+            n
+            for n in nodes
+            if n.get("name") == "contents" and n.get("type") == "attribute"
+        ),
+        None,
+    )
+    copy_method = next(
+        (n for n in nodes if n.get("name") == "copy" and n.get("type") == "method"),
+        None,
+    )
 
-    assert contents_attr is not None, "Nem találta meg az interfész property_signature-t!"
+    assert (
+        contents_attr is not None
+    ), "Nem találta meg az interfész property_signature-t!"
     assert copy_method is not None, "Nem találta meg az interfész method_signature-t!"
 
 
 def test_extract_abstract_method(ts_parser, raw_ts_parser):
     code = b"abstract class Base { abstract doWork(): void; }"
     tree = raw_ts_parser.parse(code)
-    
+
     ts_parser._module_name = "test_types.ts"
     ts_parser._collected_nodes = []
     ts_parser._process_nodes(tree)
     nodes = ts_parser._collected_nodes
 
-    method_node = next((n for n in nodes if n.get("name") == "doWork" and n.get("type") == "method"), None)
-    assert method_node is not None, "Nem találta meg az absztrakt metódus (abstract_method_signature) csúcsot!"
+    method_node = next(
+        (n for n in nodes if n.get("name") == "doWork" and n.get("type") == "method"),
+        None,
+    )
+    assert (
+        method_node is not None
+    ), "Nem találta meg az absztrakt metódus (abstract_method_signature) csúcsot!"
 
 
 def test_extract_constructor_parameter_property(ts_parser, raw_ts_parser):
     code = b"class A { constructor(public name: string, private age: number) {} }"
     tree = raw_ts_parser.parse(code)
-    
+
     ts_parser._module_name = "test_main.ts"
     ts_parser._collected_nodes = []
     ts_parser._process_nodes(tree)
     nodes = ts_parser._collected_nodes
 
-    name_attr = next((n for n in nodes if n.get("name") == "name" and n.get("type") == "attribute"), None)
-    age_attr = next((n for n in nodes if n.get("name") == "age" and n.get("type") == "attribute"), None)
+    name_attr = next(
+        (n for n in nodes if n.get("name") == "name" and n.get("type") == "attribute"),
+        None,
+    )
+    age_attr = next(
+        (n for n in nodes if n.get("name") == "age" and n.get("type") == "attribute"),
+        None,
+    )
 
-    assert name_attr is not None, "A public konstruktor paramétert nem dolgozta fel attribútumként!"
-    assert age_attr is not None, "A private konstruktor paramétert nem dolgozta fel attribútumként!"
+    assert (
+        name_attr is not None
+    ), "A public konstruktor paramétert nem dolgozta fel attribútumként!"
+    assert (
+        age_attr is not None
+    ), "A private konstruktor paramétert nem dolgozta fel attribútumként!"

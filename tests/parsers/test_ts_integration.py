@@ -37,12 +37,14 @@ def test_analyze_main_ts_single_file(ts_parser, read_test_file):
         None,
     )
     assert status_attr is not None, "Nem találta meg a 'status' attribútumot!"
-    
+
     name_attr = next(
         (n for n in nodes if n.get("name") == "name" and n.get("type") == "attribute"),
         None,
     )
-    assert name_attr is not None, "Nem találta meg a konstruktorban definiált 'name' attribútumot!"
+    assert (
+        name_attr is not None
+    ), "Nem találta meg a konstruktorban definiált 'name' attribútumot!"
 
     make_sound_method = next(
         (
@@ -177,7 +179,12 @@ def test_analyze_ts_project_integration(get_test_data_dir):
 
     # 1. new Dog() példányosítás ellenőrzése
     dog_constructor = next(
-        (n for n in nodes if n.get("name") == "constructor" and n.get("type") == "method"), None
+        (
+            n
+            for n in nodes
+            if n.get("name") == "constructor" and n.get("type") == "method"
+        ),
+        None,
     )
     assert dog_constructor is not None, "Nem találta meg a Dog konstruktorát!"
 
@@ -191,18 +198,41 @@ def test_analyze_ts_project_integration(get_test_data_dir):
         ),
         None,
     )
-    assert new_dog_call is not None, "Hiányzik a 'new Dog()' példányosítás (calls) éle a főmodulból!"
+    assert (
+        new_dog_call is not None
+    ), "Hiányzik a 'new Dog()' példányosítás (calls) éle a főmodulból!"
 
     # 2. IAnimal interfész metódusainak ellenőrzése
-    ianimal_contains_edges = [e for e in edges if e.get("source") == ianimal_interface["id"] and e.get("label") == "contains"]
-    assert len(ianimal_contains_edges) >= 2, "Az IAnimal interfésznek tartalmaznia kell a makeSound és move metódusokat!"
+    ianimal_contains_edges = [
+        e
+        for e in edges
+        if e.get("source") == ianimal_interface["id"] and e.get("label") == "contains"
+    ]
+    assert (
+        len(ianimal_contains_edges) >= 2
+    ), "Az IAnimal interfésznek tartalmaznia kell a makeSound és move metódusokat!"
 
     # 3. AbstractCreature absztrakt metódusának ellenőrzése
-    abs_contains_edges = [e for e in edges if e.get("source") == abs_creature["id"] and e.get("label") == "contains"]
-    assert len(abs_contains_edges) >= 2, "Az AbstractCreature-nek tartalmaznia kell a breathe és sleep metódusokat!"
+    abs_contains_edges = [
+        e
+        for e in edges
+        if e.get("source") == abs_creature["id"] and e.get("label") == "contains"
+    ]
+    assert (
+        len(abs_contains_edges) >= 2
+    ), "Az AbstractCreature-nek tartalmaznia kell a breathe és sleep metódusokat!"
 
     # 4. Box interfész contents attribútumának ellenőrzése
-    box_interface = next((n for n in nodes if n.get("label") == "Box" and n.get("type") == "interface"), None)
+    box_interface = next(
+        (n for n in nodes if n.get("label") == "Box" and n.get("type") == "interface"),
+        None,
+    )
     assert box_interface is not None, "Nem találta a Box interfészt!"
-    box_contains_edges = [e for e in edges if e.get("source") == box_interface["id"] and e.get("label") == "contains"]
-    assert len(box_contains_edges) >= 1, "A Box interfésznek tartalmaznia kell a 'contents' attribútumot!"
+    box_contains_edges = [
+        e
+        for e in edges
+        if e.get("source") == box_interface["id"] and e.get("label") == "contains"
+    ]
+    assert (
+        len(box_contains_edges) >= 1
+    ), "A Box interfésznek tartalmaznia kell a 'contents' attribútumot!"

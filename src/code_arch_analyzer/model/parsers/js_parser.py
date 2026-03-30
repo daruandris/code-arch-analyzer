@@ -119,7 +119,7 @@ class JSParser(BaseParser):
                 receiver_nodes[0].text.decode("utf8") if receiver_nodes else None
             )
             caller_id = self._find_enclosing_caller(expr_node)
-            
+
             is_new = expr_node.type == "new_expression"
 
             if is_new:

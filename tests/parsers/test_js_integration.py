@@ -139,30 +139,56 @@ def test_analyze_project_integration(get_test_data_dir):
     assert (
         import_edge is not None
     ), f"Hiányzik az imports él a '{main_module_id}' és a Foo osztály között!"
-    
+
     hello_world_method = next(
-        (n for n in nodes if n.get("name") == "helloWorld" and n.get("type") == "method"), 
-        None
+        (
+            n
+            for n in nodes
+            if n.get("name") == "helloWorld" and n.get("type") == "method"
+        ),
+        None,
     )
     assert hello_world_method is not None, "Nem találta meg a 'helloWorld' metódust!"
-    
+
     contains_hw_edge = next(
-        (e for e in edges if e.get("source") == a_class["id"] and e.get("target") == hello_world_method["id"] and e.get("label") == "contains"),
-        None
+        (
+            e
+            for e in edges
+            if e.get("source") == a_class["id"]
+            and e.get("target") == hello_world_method["id"]
+            and e.get("label") == "contains"
+        ),
+        None,
     )
-    assert contains_hw_edge is not None, "Az 'A' osztály nem tartalmazza a 'helloWorld' metódust (hiányzó contains él)!"
+    assert (
+        contains_hw_edge is not None
+    ), "Az 'A' osztály nem tartalmazza a 'helloWorld' metódust (hiányzó contains él)!"
 
     foo_do_something = next(
-        (n for n in nodes if n.get("name") == "doSomething" and n.get("type") == "method"), 
-        None
+        (
+            n
+            for n in nodes
+            if n.get("name") == "doSomething" and n.get("type") == "method"
+        ),
+        None,
     )
-    assert foo_do_something is not None, "Nem találta meg a 'doSomething' metódust a 'Foo' osztályban!"
-    
+    assert (
+        foo_do_something is not None
+    ), "Nem találta meg a 'doSomething' metódust a 'Foo' osztályban!"
+
     contains_ds_edge = next(
-        (e for e in edges if e.get("source") == foo_class["id"] and e.get("target") == foo_do_something["id"] and e.get("label") == "contains"),
-        None
+        (
+            e
+            for e in edges
+            if e.get("source") == foo_class["id"]
+            and e.get("target") == foo_do_something["id"]
+            and e.get("label") == "contains"
+        ),
+        None,
     )
-    assert contains_ds_edge is not None, "A 'Foo' osztály nem tartalmazza a 'doSomething' metódust (hiányzó contains él)!"
+    assert (
+        contains_ds_edge is not None
+    ), "A 'Foo' osztály nem tartalmazza a 'doSomething' metódust (hiányzó contains él)!"
 
     super_call_edge = next(
         (
@@ -174,8 +200,9 @@ def test_analyze_project_integration(get_test_data_dir):
         ),
         None,
     )
-    assert super_call_edge is not None, "Hiba az EdgeResolver-ben: A super.doSomething() hívás nem lett feloldva a Foo.doSomething() metódusra!"
-
+    assert (
+        super_call_edge is not None
+    ), "Hiba az EdgeResolver-ben: A super.doSomething() hívás nem lett feloldva a Foo.doSomething() metódusra!"
 
     # --- TEST.JS SPECIFIKUS ELLENŐRZÉSEK ---
     vehicle_class = next(
