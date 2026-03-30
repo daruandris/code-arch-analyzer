@@ -117,14 +117,12 @@
                         </div>
                     </div>
                     
-                    <div class="card-body p-0 d-flex flex-column flex-grow-1 position-relative">
-                        
+                    <div class="card-body p-0 d-flex flex-column flex-grow-1 position-relative">  
                         <div id="emptyState" class="d-flex flex-column align-items-center justify-content-center flex-grow-1 text-muted p-5">
                             <span style="font-size: 3rem;">📊</span>
                             <h5 class="fw-normal mt-3">Nincs megjeleníthető adat</h5>
                             <p class="small">Kérlek, add meg a forráskód útvonalát és indítsd el az elemzést.</p>
                         </div>
-
                         <div id="loadingState" class="d-none flex-column align-items-center justify-content-center flex-grow-1 p-5">
                             <div class="spinner-border text-primary mb-3" role="status" style="width: 3rem; height: 3rem;"></div>
                             <h6 id="loadingText" class="text-secondary fw-semibold">Elemzés folyamatban...</h6>
@@ -132,27 +130,23 @@
                                 <div class="progress-bar progress-bar-striped progress-bar-animated w-100" role="progressbar"></div>
                             </div>
                         </div>
-
                         <div id="errorState" class="d-none flex-column align-items-center justify-content-center flex-grow-1 p-5">
-                            <div class="alert alert-danger shadow-sm text-center" role="alert" style="max-width: 600px;">
-                                <h5 class="alert-heading">❌ Hiba történt az elemzés során!</h5>
+                            <div class="alert alert-danger shadow-sm text-center" role="alert" style="max-width: 600px; width: 100%;">
+                                <h5 class="alert-heading fw-bold">❌ Hiba történt!</h5>
                                 <hr>
-                                <p id="errorText" class="mb-0 fw-medium"></p>
+                                <p id="errorText" class="mb-2 fw-medium fs-5"></p>
+                                <div id="errorDetailsContainer" class="bg-white text-danger border border-danger rounded p-2 text-start mt-3 d-none" style="max-height: 150px; overflow-y: auto;">
+                                    <small class="fw-bold">Rendszerüzenet:</small><br>
+                                    <code id="errorDetails" class="text-danger" style="font-size: 0.8rem;"></code>
+                                </div>
                             </div>
                         </div>
-
-                        <div id="cy" class="d-none w-100 h-100" style="min-height: 550px;"></div>
-
-                    </div>
-                </div>
-            </div>
-        </div>
-
-        <div class="row mb-5">
-            <div class="col-12">
-                <div class="card shadow-sm border-0">
-                    <div class="card-body p-0">
-                        <div id="output">A rendszer készen áll az elemzésre...</div>
+                        <div id="mainContentArea" class="d-none d-flex flex-column w-100 h-100 flex-grow-1">
+                            <div id="cy" class="w-100" style="flex: 1; min-height: 550px;"></div>
+                            <div id="metricsArea" class="w-100 border-top bg-light p-3 d-none">
+                                <h6 class="text-secondary fw-bold mb-0">Metrikák és Szabályok helye</h6>
+                            </div>
+                        </div>
                     </div>
                 </div>
             </div>

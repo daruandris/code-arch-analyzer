@@ -21,7 +21,6 @@ class App {
             pathInput: document.querySelector("#path_input"),
             githubInput: document.querySelector("#github_input"),
             browseBtn: document.querySelector("#browse_btn"),
-            output: document.querySelector("#output"),
             downloadBtn: document.querySelector("#download_json"),
             includeInput: document.querySelector("#include_input"),
             excludeInput: document.querySelector("#exclude_input"),
@@ -31,7 +30,8 @@ class App {
             loadingText: document.querySelector("#loadingText"),
             errorState: document.querySelector("#errorState"),
             errorText: document.querySelector("#errorText"),
-            graphControls: document.querySelector("#graphControls")
+            graphControls: document.querySelector("#graphControls"),
+            mainContentArea: document.querySelector("#mainContentArea")
         };
 
         this._init();
@@ -72,8 +72,9 @@ class App {
         }
     }
 
-    _setUIState(state, message = "") {
-        [this.ui.emptyState, this.ui.loadingState, this.ui.errorState, this.ui.cyContainer, this.ui.graphControls]
+    _setUIState(state, message = "", details = "") {
+        // Mindent elrejtünk először (cyContainer helyett a mainContentArea-t rejtjük!)
+        [this.ui.emptyState, this.ui.loadingState, this.ui.errorState, this.ui.mainContentArea, this.ui.graphControls]
             .forEach(el => el && el.classList.add('d-none'));
 
         if (state === 'empty') {
@@ -84,8 +85,21 @@ class App {
         } else if (state === 'error') {
             this.ui.errorState?.classList.remove('d-none');
             if (this.ui.errorText) this.ui.errorText.innerText = message;
-        } else if (state === 'graph') {
-            this.ui.cyContainer?.classList.remove('d-none');
+            
+            const detailsContainer = document.querySelector("#errorDetailsContainer");
+            const detailsEl = document.querySelector("#errorDetails");
+            
+            if (detailsContainer && detailsEl) {
+                if (details) {
+                    detailsEl.innerText = details;
+                    detailsContainer.classList.remove('d-none');
+                } else {
+                    detailsContainer.classList.add('d-none');
+                }
+            }
+        } else if (state === 'graph' || state === 'main') {
+            this.ui.mainContentArea?.classList.remove('d-none');
+            this.ui.mainContentArea?.classList.add('d-flex');
             this.ui.graphControls?.classList.remove('d-none');
         }
     }
@@ -95,6 +109,7 @@ class App {
 
         if (this.ui.typeLocal) this.ui.typeLocal.addEventListener('change', () => this._toggleSourceView());
         if (this.ui.typeGithub) this.ui.typeGithub.addEventListener('change', () => this._toggleSourceView());
+        
         if (this.ui.browseBtn) {
             this.ui.browseBtn.addEventListener('click', async () => {
                 if (window.pywebview && window.pywebview.api && window.pywebview.api.select_folder) {
@@ -103,7 +118,7 @@ class App {
                         this.ui.pathInput.value = folder;
                     }
                 } else {
-                    alert("A tallózás csak az asztali alkalmazásban működik.");
+                    this._setUIState("error", "A tallózás csak az asztali alkalmazásban működik.")
                 }
             });
         }
@@ -130,6 +145,7 @@ class App {
         if (this.ui.attrToggle) this.ui.attrToggle.addEventListener('change', triggerRender);
         if (this.ui.extToggle) this.ui.extToggle.addEventListener('change', triggerRender);
         if (this.ui.callsToggle) this.ui.callsToggle.addEventListener('change', triggerRender);
+        
         if (this.ui.uploadForm) {
             this.ui.uploadForm.addEventListener("submit", async (e) => {
                 e.preventDefault();
@@ -148,8 +164,6 @@ class App {
         try {
             const loadingMsg = sourceType === 'github' ? "GitHub repo letöltése és elemzése folyamatban..." : "Kód elemzése folyamatban...";
             this._setUIState('loading', loadingMsg);
-            if (this.ui.output) this.ui.output.innerText = "Kérlek várj...";
-
             const parseInput = (inputEle) => {
                 if (!inputEle || !inputEle.value) return [];
                 return inputEle.value.split(',').map(s => s.trim()).filter(Boolean);
@@ -160,20 +174,31 @@ class App {
             const defaultExcludes = parseInput(this.ui.defaultExcludesArea);
             const excludes = [...new Set([...defaultExcludes, ...customExcludes])];
             
-            const res = await fetch('/analyze', {
-                method: 'POST',
-                headers: {'Content-type': 'application/json'},
-                body: JSON.stringify({ 
-                    type: sourceType,
-                    path: sourcePath,
-                    include: includes,
-                    exclude: excludes
-                })
-            });
+            let res;
+            try {
+                // Külön try-catch a nyers hálózati hibákhoz (pl. nem fut a szerver)
+                res = await fetch('/analyze', {
+                    method: 'POST',
+                    headers: {'Content-type': 'application/json'},
+                    body: JSON.stringify({ 
+                        type: sourceType,
+                        path: sourcePath,
+                        include: includes,
+                        exclude: excludes
+                    })
+                });
+            } catch (networkError) {
+                throw new Error("Hálózati hiba: Nem sikerült kapcsolódni a szerverhez. Ellenőrizd, hogy fut-e az alkalmazás!");
+            }
 
             const result = await res.json();
             
-            if (!res.ok) throw new Error(result.error || "Ismeretlen hiba történt");
+            if (!res.ok) {
+                // Csomagoljuk be az emberi és technikai hibaüzenetet egy Error objektumba
+                const err = new Error(result.error || "Ismeretlen API hiba történt");
+                err.details = result.details || ""; 
+                throw err;
+            }
 
             this.allElements = result.elements || result;
             
@@ -184,13 +209,7 @@ class App {
             if (this.allElements.length > ELEMENT_TRESHOLD) {
                 if (this.ui.attrToggle) this.ui.attrToggle.checked = false;
                 if (this.ui.callsToggle) this.ui.callsToggle.checked = false;
-                if (this.ui.output) {
-                    this.ui.output.innerHTML = `<span class="text-warning fw-bold">Nagy projekt (${this.allElements.length} elem)!</span> Az attribútumok és függvényhívások alapértelmezetten elrejtve a teljesítmény érdekében.`;
-                }
-            } else {
-                if (this.ui.output) this.ui.output.innerText = `Elemzés kész! ${this.allElements.length} elem feldolgozva.`;
             }
-            
             if (this.ui.downloadBtn) this.ui.downloadBtn.disabled = false;
             this._setUIState('loading', "Gráf elrendezése és kirajzolása (ez nagy projekteknél beletelhet egy kis időbe)...");
             
@@ -199,8 +218,7 @@ class App {
 
         } catch (error) {
             console.error(error);
-            this._setUIState('error', error.message);
-            if (this.ui.output) this.ui.output.innerText = "Hiba az elemzés során.";
+            this._setUIState('error', error.message, error.details);
             if (this.ui.downloadBtn) this.ui.downloadBtn.disabled = true;
         }
     }
@@ -222,18 +240,12 @@ class App {
 
         const dataStr = JSON.stringify(this.allElements, null, 2);
         
-        if (window.pywebview && window.pywebview.api && window.pywebview.api.save_graph_json) {
-            if (this.ui.output) this.ui.output.innerText = "Mentés folyamatban...";
-            
-            const success = await window.pywebview.api.save_graph_json(dataStr);
-            
-            if (success) {
-                if (this.ui.output) this.ui.output.innerText = "JSON sikeresen elmentve!";
-            } else {
-                if (this.ui.output) this.ui.output.innerText = "A mentés megszakítva.";
-            }
+        if (window.pywebview && window.pywebview.api && window.pywebview.api.save_graph_json) {            
+            await window.pywebview.api.save_graph_json(dataStr);
         } else {
-            console.error("Pywebview API nem található.");
+            const msg = "A fájl mentése csak az asztali alkalmazásban (PyWebview) működik, böngészőből nem elérhető.";
+            console.warn(msg);
+            this._setUIState("error", msg);
         }
     }
 }
