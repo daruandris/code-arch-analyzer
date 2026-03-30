@@ -15,7 +15,10 @@ class App {
             uploadForm: document.querySelector("#upload_form"),
             pathInput: document.querySelector("#path_input"),
             output: document.querySelector("#output"),
-            downloadBtn: document.querySelector("#download_json")
+            downloadBtn: document.querySelector("#download_json"),
+            includeInput: document.querySelector("#include_input"),
+            excludeInput: document.querySelector("#exclude_input"),
+            defaultExcludesArea: document.querySelector("#default_excludes_area")
         };
 
         this._init();
@@ -24,6 +27,20 @@ class App {
     _init() {
         this.graphManager = new GraphManager(this.ui.cyContainer);
         this._setupEventListeners();
+        this._loadDefaultExcludes()
+    }
+
+    async _loadDefaultExcludes() {
+        try {
+            const res = await fetch('/default-excludes');
+            const data = await res.json();
+            
+            if (data.excludes && this.ui.defaultExcludesArea) {
+                this.ui.defaultExcludesArea.value = data.excludes.join(', ');
+            }
+        } catch (error) {
+            console.error("Nem sikerült betölteni az alapértelmezett exclude listát:", error);
+        }
     }
 
     _setupEventListeners() {
@@ -67,11 +84,25 @@ class App {
     async _analyzeProject(folderPath) {
         try {
             if (this.ui.output) this.ui.output.innerText = "Elemzés folyamatban...";
+
+            const parseInput = (inputEle) => {
+                if (!inputEle || !inputEle.value) return [];
+                return inputEle.value.split(',').map(s => s.trim()).filter(Boolean);
+            };
+
+            const includes = parseInput(this.ui.includeInput);
+            const customExcludes = parseInput(this.ui.excludeInput);
+            const defaultExcludes = parseInput(this.ui.defaultExcludesArea);
+            const excludes = [...new Set([...defaultExcludes, ...customExcludes])];
             
             const res = await fetch('/analyze', {
                 method: 'POST',
                 headers: {'Content-type': 'application/json'},
-                body: JSON.stringify({path: folderPath})
+                body: JSON.stringify({ 
+                    path: folderPath,
+                    include: includes,
+                    exclude: excludes
+                })
             });
 
             const result = await res.json();

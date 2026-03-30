@@ -11,12 +11,18 @@ class AIManager:
         self._file_system = file_system
 
     def enhance_graph_with_semantic_edges(
-        self, graph_builder: GraphBuilder, project_path: str
+        self,
+        graph_builder: GraphBuilder,
+        project_path: str,
+        include: list = None,
+        exclude: list = None,
     ) -> None:
         print("[AI MANAGER] Szemantikai kontextus építése az LLM számára...")
 
         # 1. Fájlstruktúra begyűjtése
-        tree_structure = self._build_directory_tree_string(project_path)
+        tree_structure = self._build_directory_tree_string(
+            project_path, include, exclude
+        )
 
         # 2. Releváns csomópontok begyűjtése (modulok és osztályok kellenek csak)
         nodes = graph_builder.get_nodes()
@@ -46,8 +52,10 @@ class AIManager:
         # 5. Eredmény feldolgozása és a gráf bővítése
         self._process_and_apply_ai_edges(raw_json_response, graph_builder)
 
-    def _build_directory_tree_string(self, project_path: str) -> str:
-        files = list(self._file_system.scan_directory(project_path))
+    def _build_directory_tree_string(
+        self, project_path: str, include: list = None, exclude: list = None
+    ) -> str:
+        files = list(self._file_system.scan_directory(project_path, include, exclude))
         relative_files = [
             self._file_system.relpath(f, project_path).replace("\\", "/") for f in files
         ]

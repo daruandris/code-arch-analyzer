@@ -22,9 +22,15 @@ class AnalyzerService:
         self.export_registry = {}
         self.pending_imports = []
 
-    def analyze_project(self, path: str, use_ai: bool = False) -> dict:
+    def analyze_project(
+        self,
+        path: str,
+        include: list = None,
+        exclude: list = None,
+        use_ai: bool = False,
+    ) -> dict:
         print("[AnalyzerService] 1. Fázis: Statikus kódelemzés indítása (Parserek)...")
-        self._scan_and_parse(path)
+        self._scan_and_parse(path, include, exclude)
 
         self._edge_resolver.resolve(
             self.pending_imports, self.export_registry, self._graph_builder, path
@@ -38,7 +44,7 @@ class AnalyzerService:
             self._ai_client = GeminiClient(self._file_system)
             self._ai_manager = AIManager(self._ai_client, self._file_system)
             self._ai_manager.enhance_graph_with_semantic_edges(
-                self._graph_builder, path
+                self._graph_builder, path, include, exclude
             )
         else:
             print(
@@ -48,8 +54,8 @@ class AnalyzerService:
         print("[AnalyzerService] 3. Fázis: Gráf JSON előállítása...")
         return self._graph_builder.build_graph()
 
-    def _scan_and_parse(self, path: str):
-        for full_path in self._file_system.scan_directory(path):
+    def _scan_and_parse(self, path: str, include: list, exclude: list):
+        for full_path in self._file_system.scan_directory(path, include, exclude):
             ext = self._file_system.get_extension(full_path)
 
             parser = self._parser_factory.get_parser(ext)

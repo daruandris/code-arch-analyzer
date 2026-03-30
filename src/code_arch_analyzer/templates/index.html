@@ -42,6 +42,26 @@
                                     </button>
                                 </div>
                             </div>
+                            <div class="row g-3 align-items-start mt-2">
+                                <div class="col-md-6">
+                                    <label for="include_input" class="form-label fw-semibold text-success small">Include (Csak ezeket)</label>
+                                    <input type="text" id="include_input" class="form-control form-control-sm" placeholder="pl: src, *.py">
+                                </div>
+                                <div class="col-md-6">
+                                    <label for="exclude_input" class="form-label fw-semibold text-danger small">Plusz Exclude (További kizárások)</label>
+                                    <input type="text" id="exclude_input" class="form-control form-control-sm" placeholder="pl: temp_dir, *.log">
+                                </div>
+                                
+                                <div class="col-12 mt-1">
+                                    <a href="#advancedExcludes" data-bs-toggle="collapse" class="text-decoration-none small text-secondary fw-semibold">
+                                        ⚙️ Alapértelmezett kizárások megtekintése / módosítása
+                                    </a>
+                                    <div class="collapse mt-2" id="advancedExcludes">
+                                        <textarea id="default_excludes_area" class="form-control form-control-sm text-muted" rows="3" placeholder="Betöltés..."></textarea>
+                                        <div class="form-text" style="font-size: 0.75rem;">Ezek az elemek alapból ki vannak zárva. Ha valamit mégis elemezni szeretnél (pl. tesztek), egyszerűen töröld ki innen a listából!</div>
+                                    </div>
+                                </div>
+                            </div>
                         </form>
                     </div>
                 </div>
