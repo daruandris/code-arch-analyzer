@@ -3,6 +3,7 @@ import json
 from code_arch_analyzer.persistence.file_system import FileSystem
 from code_arch_analyzer.persistence.ai_client import BaseAIClient
 from code_arch_analyzer.model.graph_builder import GraphBuilder
+from code_arch_analyzer.model.constants import STRUCTURAL_NODE_TYPES
 
 
 class AIManager:
@@ -29,7 +30,7 @@ class AIManager:
         relevant_nodes = [
             {"id": n["id"], "name": n["name"], "type": n["type"]}
             for n in nodes
-            if n["type"] in ("module", "class", "abstractclass", "interface")
+            if n["type"] in STRUCTURAL_NODE_TYPES
         ]
 
         # 3. Promptok összeállítása

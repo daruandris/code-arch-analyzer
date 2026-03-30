@@ -20,10 +20,6 @@ class BaseAIClient(ABC):
 class GeminiClient(BaseAIClient):
     def __init__(self, file_system: FileSystem, model_name: str = "gemini-2.5-flash"):
         super().__init__(file_system)
-        if not genai:
-            raise ImportError(
-                "A google-genai csomag nincs telepítve. Futtasd: pip install google-genai"
-            )
 
         api_key = os.environ.get("GEMINI_API_KEY") or os.environ.get("GOOGLE_API_KEY")
         if not api_key:

@@ -1,24 +1,12 @@
 from .path_resolver import PathResolver
 from .lookup_context import GraphLookupContext
+from code_arch_analyzer.model.constants import SUPPORTED_EXTENSIONS
 
 
 class EdgeResolver:
-    def __init__(self, file_system, supported_extensions=None):
+    def __init__(self, file_system):
         self._file_system = file_system
-        self.supported_extensions = supported_extensions or [
-            ".js",
-            ".jsx",
-            ".ts",
-            ".tsx",
-            ".py",
-            ".java",
-            ".cs",
-            ".php",
-            ".cpp",
-            ".hpp",
-            ".c",
-            ".h",
-        ]
+        self.supported_extensions = SUPPORTED_EXTENSIONS
         self._resolution_map = {}
         self._external_modules = {}
         self._external_items = {}
