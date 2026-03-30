@@ -175,5 +175,5 @@ DEFAULT_EXCLUDES = [
     # ".cache",
     # === További ===
     "examples",
-    "example"
+    "example",
 ]
