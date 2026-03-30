@@ -1,13 +1,12 @@
 #include <stdio.h>      // imports (extmodule)
 #include "math_utils.h" // imports (internal)
 
-// Globális változó (attribute a modul szintjén)
 int call_count = 0;
 
 // function
 void log_operation(const char* msg) {
     printf("Log: %s\n", msg); // calls
-    call_count++;             // references
+    call_count++;            
 }
 
 // function (Entry point)

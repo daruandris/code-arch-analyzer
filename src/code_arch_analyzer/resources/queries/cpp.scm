@@ -1,6 +1,6 @@
 ; -- Osztályok és struktúrák --
-(class_specifier) @decl.class
-(struct_specifier) @decl.class
+(class_specifier body: (_)) @decl.class
+(struct_specifier body: (_)) @decl.class
 
 ; -- Metódus DEKLARÁCIÓK (osztályon belül) --
 (field_declaration
