@@ -4,8 +4,8 @@ from code_arch_analyzer.model.resolvers.edge_resolver import EdgeResolver
 from code_arch_analyzer.model.parser_factory import ParserFactory
 from code_arch_analyzer.persistence.ai_client import GeminiClient
 from code_arch_analyzer.model.ai_manager import AIManager
-
-# from app.models.rules import RuleChecker
+from code_arch_analyzer.model.constants import DEFAULT_EXCLUDES
+from code_arch_analyzer.persistence.github_downloader import GithubDownloader
 
 
 class AnalyzerService:
@@ -13,7 +13,6 @@ class AnalyzerService:
         self._file_system = FileSystem()
         self._graph_builder = GraphBuilder()
         self._edge_resolver = EdgeResolver(self._file_system)
-        # self._rule_checker = RuleChecker()
         self._parser_factory = ParserFactory(self._file_system)
 
         self._ai_client = None
@@ -22,12 +21,30 @@ class AnalyzerService:
         self.export_registry = {}
         self.pending_imports = []
 
+    @staticmethod
+    def get_default_excludes() -> list:
+        return DEFAULT_EXCLUDES
+
     def analyze_project(
         self,
         path: str,
         include: list = None,
         exclude: list = None,
         use_ai: bool = False,
+        source_type: str = "local",
+    ) -> dict:
+        if source_type == "github":
+            print(f"[AnalyzerService] GitHub repó letöltése: {path}")
+            downloader = GithubDownloader()
+            with downloader.download_repo(path) as repo_path:
+                return self._run_analysis(repo_path, include, exclude, use_ai)
+        else:
+            if not self._file_system.is_dir(path):
+                raise ValueError(f"A megadott helyi mappa nem létezik: {path}")
+            return self._run_analysis(path, include, exclude, use_ai)
+
+    def _run_analysis(
+        self, path: str, include: list, exclude: list, use_ai: bool
     ) -> dict:
         print("[AnalyzerService] 1. Fázis: Statikus kódelemzés indítása (Parserek)...")
         self._scan_and_parse(path, include, exclude)

@@ -13,7 +13,13 @@ class App {
             attrToggle: document.querySelector("#showAttributesToggle"),
             cyContainer: document.querySelector("#cy"),
             uploadForm: document.querySelector("#upload_form"),
+            typeLocal: document.querySelector("#typeLocal"),
+            typeGithub: document.querySelector("#typeGithub"),
+            localContainer: document.querySelector("#localInputContainer"),
+            githubContainer: document.querySelector("#githubInputContainer"),
             pathInput: document.querySelector("#path_input"),
+            githubInput: document.querySelector("#github_input"),
+            browseBtn: document.querySelector("#browse_btn"),
             output: document.querySelector("#output"),
             downloadBtn: document.querySelector("#download_json"),
             includeInput: document.querySelector("#include_input"),
@@ -27,7 +33,8 @@ class App {
     _init() {
         this.graphManager = new GraphManager(this.ui.cyContainer);
         this._setupEventListeners();
-        this._loadDefaultExcludes()
+        this._loadDefaultExcludes();
+        this._toggleSourceView();
     }
 
     async _loadDefaultExcludes() {
@@ -43,8 +50,37 @@ class App {
         }
     }
 
+    _toggleSourceView() {
+        if (this.ui.typeLocal && this.ui.typeLocal.checked) {
+            this.ui.localContainer.classList.remove('d-none');
+            this.ui.githubContainer.classList.add('d-none');
+            this.ui.pathInput.required = true;
+            this.ui.githubInput.required = false;
+        } else if (this.ui.typeGithub) {
+            this.ui.localContainer.classList.add('d-none');
+            this.ui.githubContainer.classList.remove('d-none');
+            this.ui.pathInput.required = false;
+            this.ui.githubInput.required = true;
+        }
+    }
+
     _setupEventListeners() {
         const triggerRender = () => this._updateGraph();
+
+        if (this.ui.typeLocal) this.ui.typeLocal.addEventListener('change', () => this._toggleSourceView());
+        if (this.ui.typeGithub) this.ui.typeGithub.addEventListener('change', () => this._toggleSourceView());
+        if (this.ui.browseBtn) {
+            this.ui.browseBtn.addEventListener('click', async () => {
+                if (window.pywebview && window.pywebview.api && window.pywebview.api.select_folder) {
+                    const folder = await window.pywebview.api.select_folder();
+                    if (folder) {
+                        this.ui.pathInput.value = folder;
+                    }
+                } else {
+                    alert("A tallózás csak az asztali alkalmazásban működik.");
+                }
+            });
+        }
 
         if (this.ui.funcToggle) {
             this.ui.funcToggle.addEventListener('change', () => {
@@ -68,11 +104,12 @@ class App {
         if (this.ui.attrToggle) this.ui.attrToggle.addEventListener('change', triggerRender);
         if (this.ui.extToggle) this.ui.extToggle.addEventListener('change', triggerRender);
         if (this.ui.callsToggle) this.ui.callsToggle.addEventListener('change', triggerRender);
-
         if (this.ui.uploadForm) {
             this.ui.uploadForm.addEventListener("submit", async (e) => {
                 e.preventDefault();
-                await this._analyzeProject(this.ui.pathInput.value);
+                const type = this.ui.typeLocal.checked ? 'local' : 'github';
+                const pathOrUrl = type === 'local' ? this.ui.pathInput.value : this.ui.githubInput.value;
+                await this._analyzeProject(type, pathOrUrl);
             });
         }
 
@@ -81,9 +118,9 @@ class App {
         }
     }
 
-    async _analyzeProject(folderPath) {
+    async _analyzeProject(sourceType, sourcePath) {
         try {
-            if (this.ui.output) this.ui.output.innerText = "Elemzés folyamatban...";
+            if (this.ui.output) this.ui.output.innerText = sourceType === 'github' ? "GitHub repo letöltése és elemzése folyamatban..." : "Elemzés folyamatban...";
 
             const parseInput = (inputEle) => {
                 if (!inputEle || !inputEle.value) return [];
@@ -99,14 +136,18 @@ class App {
                 method: 'POST',
                 headers: {'Content-type': 'application/json'},
                 body: JSON.stringify({ 
-                    path: folderPath,
+                    type: sourceType,
+                    path: sourcePath,
                     include: includes,
                     exclude: excludes
                 })
             });
 
             const result = await res.json();
-            this.allElements = result.elements;
+            
+            if (!res.ok) throw new Error(result.error || "Ismeretlen hiba történt");
+
+            this.allElements = result.elements || result;
             
             if (this.ui.downloadBtn) this.ui.downloadBtn.disabled = false;
             
@@ -115,7 +156,7 @@ class App {
             this._updateGraph();
         } catch (error) {
             console.error(error);
-            if (this.ui.output) this.ui.output.innerText = "Hiba az elemzés során!";
+            if (this.ui.output) this.ui.output.innerText = `Hiba az elemzés során: ${error.message}`;
         }
     }
 
@@ -136,7 +177,7 @@ class App {
 
         const dataStr = JSON.stringify(this.allElements, null, 2);
         
-        if (window.pywebview && window.pywebview.api) {
+        if (window.pywebview && window.pywebview.api && window.pywebview.api.save_graph_json) {
             if (this.ui.output) this.ui.output.innerText = "Mentés folyamatban...";
             
             const success = await window.pywebview.api.save_graph_json(dataStr);

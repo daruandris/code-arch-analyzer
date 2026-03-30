@@ -1,27 +1,36 @@
-import os
 from flask import Blueprint, request, jsonify
 from code_arch_analyzer.model.analyzer_service import AnalyzerService
-from code_arch_analyzer.persistence.default_excludes import DEFAULT_EXCLUDES
 
 api_bp = Blueprint("api", __name__)
 
 
 @api_bp.route("/default-excludes", methods=["GET"])
 def get_default_excludes():
-    return jsonify({"excludes": DEFAULT_EXCLUDES})
+    excludes = AnalyzerService.get_default_excludes()
+    return jsonify({"excludes": excludes})
 
 
 @api_bp.route("/analyze", methods=["POST"])
 def analyze():
     data = request.get_json()
-    folder_path = data.get("path")
+    source_type = data.get("type", "local")
+    source_path = data.get("path")
     include_list = data.get("include", [])
     exclude_list = data.get("exclude", [])
 
-    if not folder_path or not os.path.isdir(folder_path):
-        return jsonify({"error": "Incorrect path"}), 400
+    if not source_path:
+        return jsonify({"error": "Hiányzó elérési út vagy URL"}), 400
 
     analyzer_service = AnalyzerService()
-    result = analyzer_service.analyze_project(folder_path, include_list, exclude_list)
 
-    return jsonify(result)
+    try:
+        result = analyzer_service.analyze_project(
+            path=source_path,
+            include=include_list,
+            exclude=exclude_list,
+            source_type=source_type,
+        )
+        return jsonify(result)
+
+    except Exception as e:
+        return jsonify({"error": f"Hiba az elemzés során: {str(e)}"}), 500

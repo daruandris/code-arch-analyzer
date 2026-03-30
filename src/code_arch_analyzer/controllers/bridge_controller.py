@@ -26,3 +26,15 @@ class BridgeController:
                 print(f"Hiba a fájl mentésekor: {e}")
                 return False
         return False
+
+    def select_folder(self):
+        if not self._window:
+            return None
+
+        result = self._window.create_file_dialog(
+            webview.FileDialog.FOLDER, allow_multiple=False
+        )
+
+        if result:
+            return result[0] if isinstance(result, tuple) else result
+        return None
