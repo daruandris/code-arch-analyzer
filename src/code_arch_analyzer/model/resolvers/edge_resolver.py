@@ -50,8 +50,17 @@ class EdgeResolver:
             n["id"] for n in graph_builder.get_nodes() if n.get("type") == "import"
         }
 
+        # 1. KÖR: Öröklések (inherits, implements) feloldása és a Context frissítése
+        for src, trg, label, weight in graph_builder.get_edges():
+            if label in ("implements", "inherits") and trg in import_node_ids:
+                new_targets = self._find_real_heritage_sources(trg, src, ctx, label)
+                if new_targets:
+                    for new_trg in new_targets:
+                        ctx.implements_map.setdefault(src, []).append(new_trg)
+
         resolved_edges = []
 
+        # 2. KÖR: Az összes él végleges feloldása és rögzítése
         for src, trg, label, weight in graph_builder.get_edges():
             # A) Öröklés/Implements feloldása
             if label in ("implements", "inherits") and trg in import_node_ids:
