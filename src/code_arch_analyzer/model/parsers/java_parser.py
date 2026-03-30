@@ -276,16 +276,12 @@ class JAVAParser(BaseParser):
 
             target_name = target_node.text.decode("utf8").split("<")[0]
             caller_id = self._find_enclosing_caller(expr_node)
+            is_new = expr_node.type == "object_creation_expression"
 
             arg_count = 0
             args_node = expr_node.child_by_field_name("arguments")
             if args_node:
                 arg_count = sum(1 for c in args_node.children if c.is_named)
-
-            if expr_node.type == "object_creation_expression":
-                target_id = f"UNRESOLVED_METHOD:<init>:{target_name}:{arg_count}"
-                self._graph_edges.append((caller_id, target_id, "calls"))
-                continue
 
             receiver_name = None
             if expr_node.type == "method_invocation":
@@ -293,18 +289,9 @@ class JAVAParser(BaseParser):
                 if obj_node:
                     receiver_name = obj_node.text.decode("utf8")
 
-            if receiver_name == "super":
-                target_id = f"UNRESOLVED_SUPER:{target_name}:{caller_id}:{arg_count}"
-            elif receiver_name == "this":
-                target_id = f"UNRESOLVED_THIS:{target_name}:{caller_id}:{arg_count}"
-            elif receiver_name:
-                target_id = (
-                    f"UNRESOLVED_METHOD:{target_name}:{receiver_name}:{arg_count}"
-                )
-            else:
-                target_id = f"UNRESOLVED_FUNC:{target_name}:UNKNOWN:{arg_count}"
-
-            self._graph_edges.append((caller_id, target_id, "calls"))
+            self._add_unresolved_call(
+                caller_id, target_name, receiver_name, arg_count, is_new
+            )
 
     def _process_references(self, tree):
         if not self._query:
@@ -318,27 +305,12 @@ class JAVAParser(BaseParser):
                     target_name = node.child_by_field_name("field").text.decode("utf8")
                     obj_node = node.child_by_field_name("object")
                     receiver = obj_node.text.decode("utf8") if obj_node else None
-
                     caller_id = self._find_enclosing_caller(node)
                     class_id = self._find_enclosing_class(node)
 
-                    is_local = class_id and self._is_known_attribute(
-                        class_id, target_name
+                    self._add_unresolved_reference(
+                        caller_id, class_id, target_name, receiver
                     )
-
-                    if receiver == "this":
-                        if is_local:
-                            target_id = f"{class_id}@attribute_{target_name}"
-                        else:
-                            target_id = f"UNRESOLVED_ATTR:{target_name}:{class_id}"
-                    elif receiver:
-                        target_id = f"UNRESOLVED_ATTR:{target_name}:{receiver}"
-                    else:
-                        target_id = f"UNRESOLVED_ATTR:{target_name}:UNKNOWN"
-
-                    edge = (caller_id, target_id, "references")
-                    if edge not in self._graph_edges:
-                        self._graph_edges.append(edge)
 
             if "ref.bare" in match_dict:
                 for node in match_dict["ref.bare"]:
@@ -350,18 +322,9 @@ class JAVAParser(BaseParser):
 
                     if class_id and self._is_known_attribute(class_id, target_name):
                         caller_id = self._find_enclosing_caller(node)
-                        target_id = f"{class_id}@attribute_{target_name}"
-
-                        edge = (caller_id, target_id, "references")
-                        if edge not in self._graph_edges:
-                            self._graph_edges.append(edge)
-
-    def _is_known_attribute(self, class_id, attr_name):
-        expected_id = f"{class_id}@attribute_{attr_name}"
-        for n in self._collected_nodes:
-            if n.get("id") == expected_id:
-                return True
-        return False
+                        self._add_unresolved_reference(
+                            caller_id, class_id, target_name, receiver_name="this"
+                        )
 
     def _find_class_by_name(self, name: str):
         for node in self._collected_nodes:

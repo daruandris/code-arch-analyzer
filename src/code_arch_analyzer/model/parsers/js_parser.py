@@ -114,26 +114,15 @@ class JSParser(BaseParser):
                 continue
 
             expr_node = expr_nodes[0]
-            target_node = target_nodes[0]
-            target_name = target_node.text.decode("utf8")
+            target_name = target_nodes[0].text.decode("utf8")
             receiver_name = (
                 receiver_nodes[0].text.decode("utf8") if receiver_nodes else None
             )
-
             caller_id = self._find_enclosing_caller(expr_node)
-            target_id = self._find_target_by_name(target_name)
 
-            if not target_id:
-                if receiver_name == "super":
-                    target_id = f"UNRESOLVED_SUPER:{target_name}:{caller_id}"
-                elif receiver_name == "this":
-                    target_id = f"UNRESOLVED_THIS:{target_name}:{caller_id}"
-                elif receiver_name:
-                    target_id = f"UNRESOLVED_METHOD:{target_name}:{receiver_name}"
-                else:
-                    target_id = f"UNRESOLVED_FUNC:{target_name}"
-
-            self._graph_edges.append((caller_id, target_id, "calls"))
+            self._add_unresolved_call(
+                caller_id, target_name, receiver_name, arg_count=None, is_new=False
+            )
 
     def _process_references(self, tree):
         if not self._query:
@@ -152,8 +141,9 @@ class JSParser(BaseParser):
                 caller_id = self._find_enclosing_caller(node)
                 class_id = self._find_enclosing_class(node)
 
-                target_id = f"UNRESOLVED_ATTR:{target_name}:{class_id}"
-                self._graph_edges.append((caller_id, target_id, "references"))
+                self._add_unresolved_reference(
+                    caller_id, class_id, target_name, receiver_name="this"
+                )
 
     def _create_node_details(self, tag, node, name):
         if tag in ("decl.class", "decl.var_class"):

@@ -295,19 +295,12 @@ class PYParser(BaseParser):
             if obj_node:
                 receiver_name = obj_node.text.decode("utf8")
 
-        target_id = self._find_target_by_name(target_name)
+        if receiver_name == "super()":
+            receiver_name = "super"
 
-        if not target_id:
-            if receiver_name == "super()":
-                target_id = f"UNRESOLVED_SUPER:{target_name}:{caller_id}"
-            elif receiver_name == "self":
-                target_id = f"UNRESOLVED_THIS:{target_name}:{caller_id}"
-            elif receiver_name:
-                target_id = f"UNRESOLVED_METHOD:{target_name}:{receiver_name}"
-            else:
-                target_id = f"UNRESOLVED_FUNC:{target_name}:{caller_id}"
-
-        self._graph_edges.append((caller_id, target_id, "calls"))
+        self._add_unresolved_call(
+            caller_id, target_name, receiver_name, arg_count=None, is_new=False
+        )
 
     def _handle_decorator(self, node: Node):
         caller_id = self._get_decorator_caller_id(node)
@@ -357,11 +350,12 @@ class PYParser(BaseParser):
                     obj_node = node.child_by_field_name("object")
                     receiver = obj_node.text.decode("utf8") if obj_node else None
 
-                    if receiver == "self":
-                        caller_id = self._find_enclosing_caller(node)
-                        class_id = self._find_enclosing_class(node)
-                        target_id = f"UNRESOLVED_ATTR:{target_name}:{class_id}"
-                        self._graph_edges.append((caller_id, target_id, "references"))
+                    caller_id = self._find_enclosing_caller(node)
+                    class_id = self._find_enclosing_class(node)
+
+                    self._add_unresolved_reference(
+                        caller_id, class_id, target_name, receiver
+                    )
 
     def _find_class_by_name(self, name: str):
         base_name = name.split(".")[-1]

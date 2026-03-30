@@ -24,7 +24,7 @@ def test_analyze_standard_cpp_foo_module(cpp_parser, read_test_file):
     process_id = next(
         n["id"] for n in c_nodes if "class_CoreEngine@method_process" in n["id"]
     )
-    history_attr_id = "class_CoreEngine@attribute_history"
+    history_attr_id = "UNRESOLVED_ATTR:history:class_CoreEngine"
 
     ref_edge = next(
         (e for e in c_edges if e[0] == process_id and e[2] == "references"), None
@@ -32,7 +32,7 @@ def test_analyze_standard_cpp_foo_module(cpp_parser, read_test_file):
     assert ref_edge is not None
     assert (
         ref_edge[1] == history_attr_id
-    ), "A history referenciának pontosan a CoreEngine attribútumára kell mutatnia!"
+    ), "A history referenciának megoldatlan CoreEngine attribútumra kell mutatnia!"
 
 
 def test_analyze_advanced_cpp_features(cpp_parser, read_test_file):

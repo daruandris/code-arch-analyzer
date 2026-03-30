@@ -258,46 +258,21 @@ class CPPParser(BaseParser):
             caller_id = self._find_enclosing_caller(expr_node)
 
             func_node = expr_node.child_by_field_name("function")
-            is_this_call = False
             receiver_name = None
 
             if func_node and func_node.type == "field_expression":
                 arg_node = func_node.child_by_field_name("argument")
                 if arg_node:
                     receiver_name = arg_node.text.decode("utf8")
-                    if receiver_name == "this":
-                        is_this_call = True
 
             arg_count = 0
             args_node = expr_node.child_by_field_name("arguments")
             if args_node:
                 arg_count = sum(1 for c in args_node.children if c.is_named)
 
-            if is_this_call:
-                target_id = f"UNRESOLVED_THIS:{target_name}:{caller_id}:{arg_count}"
-            else:
-                target_id = self._find_target_by_name(target_name)
-                if not target_id:
-                    if receiver_name:
-                        target_id = f"UNRESOLVED_METHOD:{target_name}:{receiver_name}:{arg_count}"
-                    else:
-                        target_id = f"UNRESOLVED_FUNC:{target_name}:UNKNOWN:{arg_count}"
-
-            self._graph_edges.append((caller_id, target_id, "calls"))
-
-    def _find_enclosing_caller(self, ts_node):
-        current = ts_node.parent
-        while current:
-            for candidate in self._collected_nodes:
-                ts_node_candidate = candidate.get("ts_node")
-                if (
-                    ts_node_candidate
-                    and ts_node_candidate.id == current.id
-                    and candidate.get("type") in ("function", "method")
-                ):
-                    return candidate["id"]
-            current = current.parent
-        return self._module_name  # Fallback a fájl modulra
+            self._add_unresolved_call(
+                caller_id, target_name, receiver_name, arg_count, is_new=False
+            )
 
     def _process_references(self, tree):
         if not self._query:
@@ -313,39 +288,27 @@ class CPPParser(BaseParser):
 
                     target_name = node.text.decode("utf8")
                     caller_id = self._find_enclosing_caller(node)
+                    class_id = self._find_enclosing_class(node)
+                    if not class_id and caller_id and "@" in caller_id:
+                        prefix = caller_id.split("@")[0]
+                        if prefix.startswith("class_"):
+                            class_id = prefix
 
                     receiver_name = None
 
                     if node.parent and node.parent.type == "field_expression":
                         arg_node = node.parent.child_by_field_name("argument")
-                        if arg_node and arg_node.text.decode("utf8") == "this":
-                            receiver_name = "this"
+                        if arg_node:
+                            receiver_name = arg_node.text.decode("utf8")
 
                     if not receiver_name and "ref.receiver" in match_dict:
-                        if match_dict["ref.receiver"][0].text.decode("utf8") == "this":
-                            receiver_name = "this"
-                        else:
-                            receiver_name = match_dict["ref.receiver"][0].text.decode(
-                                "utf8"
-                            )
-
-                    if receiver_name == "this":
-                        class_scope = None
-                        if "@" in caller_id:
-                            prefix = caller_id.split("@")[0]
-                            if prefix.startswith("class_"):
-                                class_scope = prefix[6:]
-
-                        target_id = (
-                            f"class_{class_scope}@attribute_{target_name}"
-                            if class_scope
-                            else f"{self._module_name}@attribute_{target_name}"
+                        receiver_name = match_dict["ref.receiver"][0].text.decode(
+                            "utf8"
                         )
-                    else:
-                        target_id = f"UNRESOLVED_ATTR:{target_name}:{receiver_name}"
 
-                    if (caller_id, target_id, "references") not in self._graph_edges:
-                        self._graph_edges.append((caller_id, target_id, "references"))
+                    self._add_unresolved_reference(
+                        caller_id, class_id, target_name, receiver_name
+                    )
 
     def _is_actually_call(self, ts_node):
         p = ts_node.parent

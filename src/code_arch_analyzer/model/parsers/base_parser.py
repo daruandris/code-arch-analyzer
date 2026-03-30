@@ -147,3 +147,60 @@ class BaseParser(ABC):
                     return candidate["id"]
             current = current.parent
         return None
+
+    def _is_known_attribute(self, class_id: str, attr_name: str) -> bool:
+        """Ellenőrzi, hogy az adott attribútum be van-e regisztrálva az osztályhoz."""
+        expected_id = f"{class_id}@attribute_{attr_name}"
+        for n in self._collected_nodes:
+            if n.get("id") == expected_id:
+                return True
+        return False
+
+    def _add_unresolved_call(
+        self,
+        caller_id: str,
+        target_name: str,
+        receiver_name: str,
+        arg_count: int = None,
+        is_new: bool = False,
+    ):
+        target_id = self._find_target_by_name(target_name)
+
+        if not target_id:
+            self_keywords = ("this", "self")
+            super_keywords = ("super", "base")
+            arg_str = str(arg_count) if arg_count is not None else "UNKNOWN"
+
+            if is_new:
+                target_id = f"UNRESOLVED_METHOD:<init>:{target_name}:{arg_str}"
+            elif receiver_name in super_keywords:
+                target_id = f"UNRESOLVED_SUPER:{target_name}:{caller_id}:{arg_str}"
+            elif receiver_name in self_keywords:
+                target_id = f"UNRESOLVED_THIS:{target_name}:{caller_id}:{arg_str}"
+            elif receiver_name:
+                target_id = f"UNRESOLVED_METHOD:{target_name}:{receiver_name}:{arg_str}"
+            else:
+                target_id = f"UNRESOLVED_FUNC:{target_name}:UNKNOWN:{arg_str}"
+
+        edge = (caller_id, target_id, "calls")
+        self._graph_edges.append(edge)
+
+    def _add_unresolved_reference(
+        self, caller_id: str, class_id: str, target_name: str, receiver_name: str
+    ):
+        self_keywords = ("this", "self")
+        is_local = class_id and self._is_known_attribute(class_id, target_name)
+
+        if receiver_name in self_keywords:
+            if is_local:
+                target_id = f"{class_id}@attribute_{target_name}"
+            else:
+                target_id = f"UNRESOLVED_ATTR:{target_name}:{class_id}"
+        elif receiver_name:
+            target_id = f"UNRESOLVED_ATTR:{target_name}:{receiver_name}"
+        else:
+            target_id = f"UNRESOLVED_ATTR:{target_name}:UNKNOWN"
+
+        edge = (caller_id, target_id, "references")
+        if edge not in self._graph_edges:
+            self._graph_edges.append(edge)

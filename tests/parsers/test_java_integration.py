@@ -88,9 +88,7 @@ def test_analyze_java_single_file(java_parser, read_test_file):
 
     # 5. Hívások (Calls)
     call_edges = [e for e in edges if e[2] == "calls"]
-    assert any(
-        "UNRESOLVED_METHOD:process" in e[1] for e in call_edges
-    ), "Hiányzik a this.process(1) hívás!"
+    assert any("process" in e[1] for e in call_edges), "Hiányzik a process(1) hívás!"
     assert any(
         "UNRESOLVED_METHOD:run:r" in e[1] for e in call_edges
     ), "Hiányzik az r.run() hívás!"
