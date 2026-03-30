@@ -1,0 +1,7 @@
+Project Directory Structure:
+{tree_structure}
+
+Identified Components (Valid Source and Target IDs):
+{nodes_str}
+
+Please analyze the architecture, use the `read_file` tool to inspect files where semantic boundaries cross, and return the discovered edges in the requested JSON format.

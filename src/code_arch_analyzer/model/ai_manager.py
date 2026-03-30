@@ -28,8 +28,12 @@ class AIManager:
         ]
 
         # 3. Promptok összeállítása
-        system_prompt = self._build_system_prompt()
-        user_prompt = self._build_user_prompt(tree_structure, relevant_nodes)
+        system_prompt = self._load_prompt("edge_finding_system.txt")
+        user_prompt_template = self._load_prompt("edge_finding_user.txt")
+        user_prompt = user_prompt_template.format(
+            tree_structure=tree_structure,
+            nodes_str=json.dumps(relevant_nodes, indent=2)
+        )
 
         print(
             "[AI MANAGER] Elemzés indítása (ez eltarthat egy ideig a tool hívások miatt)..."
@@ -49,49 +53,16 @@ class AIManager:
             self._file_system.relpath(f, project_path).replace("\\", "/") for f in files
         ]
         return "\n".join(relative_files)
-
-    def _build_system_prompt(self) -> str:
-        return """You are a Polyglot Software Architecture Analyzer.
-The static parsers have ALREADY built isolated subgraphs for each programming language. They have already handled ALL native imports, class instantiations, and standard function calls.
-Your EXCLUSIVE task is to find CROSS-LANGUAGE or INTER-PROCESS communication strictly WITHIN this project.
-
-CRITICAL RULE: DO NOT report standard imports, native function calls, or class instantiations between files of the SAME language (e.g., a Python file importing another Python file). The AST parser already has these! Ignore them completely.
-
-Allowed edge types (representing boundaries that static parsers miss):
-- `internal_api_call`: e.g., HTTP/REST/GraphQL/WebSocket communication between a frontend and a backend within the project.
-- `interop_call`: e.g., Foreign Function Interfaces (FFI) or bridging between languages (like JS calling Python via pywebview, C# calling C++ DLL, Java JNI).
-- `process_spawn`: e.g., one language script executing another language script via shell/subprocess.
-- `message_exchange`: e.g., internal async communication (message queues) between components.
-
-RULES:
-1. BOTH `source_id` and `target_id` MUST explicitly exist in the provided "Identified Components" list. 
-2. Focus primarily on how DIFFERENT technologies (e.g., JS and Python) connect.
-3. Use the `read_file` tool to inspect files that act as bridges (e.g., frontend API clients, backend route controllers, FFI bindings).
-
-Respond ONLY with a valid JSON object in the following format:
-{
-  "edges": [
-    {
-      "source_id": "exact_id_from_list",
-      "target_id": "exact_id_from_list",
-      "type": "internal_api_call",
-      "reason": "Explain how they connect cross-boundary based on the code."
-    }
-  ]
-}"""
-
-    def _build_user_prompt(
-        self, tree_structure: str, nodes: List[Dict[str, Any]]
-    ) -> str:
-        nodes_str = json.dumps(nodes, indent=2)
-        return f"""Project Directory Structure:
-{tree_structure}
-
-Identified Components (Valid Source and Target IDs):
-{nodes_str}
-
-Please analyze the architecture, use the `read_file` tool to inspect files where semantic boundaries cross, and return the discovered edges in the requested JSON format.
-"""
+    
+    def _load_prompt(self, filename: str) -> str:
+        current_dir = self._file_system.dirname(__file__)
+        prompt_path = self._file_system.join_path(current_dir, "..", "resources", "prompts", filename)
+        
+        content = self._file_system.read_file(prompt_path)
+        if not content:
+            print(f"[FIGYELMEZTETÉS] Nem található vagy üres a prompt fájl: {filename}")
+            return ""
+        return content
 
     def _process_and_apply_ai_edges(
         self, raw_json: str, graph_builder: GraphBuilder
