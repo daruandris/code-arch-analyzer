@@ -3,7 +3,7 @@
 
 namespace Architecture {
 
-    // Komplex scope feloldás: Névtér + Osztály + Metódus [cite: 17-19]
+    // Komplex scope feloldás: Névtér + Osztály + Metódus
     void SmartCache::log(const char* msg) {
         std::cout << "[CACHE LOG]: " << msg << std::endl;
     }

@@ -16,12 +16,8 @@ class CPPParser(BaseParser):
     def _custom_pre_edges(self, tree):
         self._resolve_overloads()
 
-    def _custom_post_edges(self, tree):
-        self._build_namespace_and_file_modules()
-
-    def _get_class_scope(self, ts_node):
+    def _get_parent_scopes(self, ts_node):
         scopes = []
-
         if ts_node.type == "function_definition":
             decl = ts_node.child_by_field_name("declarator")
             if decl and decl.type == "function_declarator":
@@ -29,21 +25,30 @@ class CPPParser(BaseParser):
                 if inner_decl and inner_decl.type == "qualified_identifier":
                     scope_node = inner_decl.child_by_field_name("scope")
                     if scope_node:
-                        scopes.append(scope_node.text.decode("utf8"))
+                        scopes.append(
+                            {"name": scope_node.text.decode("utf8"), "type": "class"}
+                        )
 
         current = ts_node.parent
         while current:
-            if current.type in (
-                "class_specifier",
-                "struct_specifier",
-                "namespace_definition",
-            ):
+            if current.type in ("class_specifier", "struct_specifier"):
                 name_node = current.child_by_field_name("name")
                 if name_node:
-                    scopes.insert(0, name_node.text.decode("utf8"))
+                    scopes.insert(
+                        0, {"name": name_node.text.decode("utf8"), "type": "class"}
+                    )
+            elif current.type == "namespace_definition":
+                name_node = current.child_by_field_name("name")
+                if name_node:
+                    scopes.insert(
+                        0, {"name": name_node.text.decode("utf8"), "type": "namespace"}
+                    )
             current = current.parent
+        return scopes
 
-        return "::".join(scopes) if scopes else None
+    def _get_class_scope(self, ts_node):
+        scopes = self._get_parent_scopes(ts_node)
+        return "::".join(s["name"] for s in scopes) if scopes else None
 
     def _process_nodes(self, tree):
         if not self._query:
@@ -146,10 +151,11 @@ class CPPParser(BaseParser):
         if node.type in ("function_definition", "field_declaration"):
             decl = node.child_by_field_name("declarator")
 
+            # Ne elgyen majd függvényen belüli függvény!
             def find_name(n):
                 if not n:
                     return None
-                if n.type in ("identifier", "field_identifier"):
+                if n.type in ("identifier", "field_identifier", "destructor_name"):
                     return n.text.decode("utf8")
                 if n.type == "qualified_identifier":
                     name_node = n.child_by_field_name("name")
@@ -184,13 +190,91 @@ class CPPParser(BaseParser):
 
     def _build_edges(self):
         extra_nodes = []
+        file_module_needed = False
+        top_level_types = ("class", "abstractclass", "interface", "function")
+        namespaces_created = {}
+
+        # 1. Eldöntjük, kell-e a fájl modul (Van-e névtéren kívüli kód?)
+        for node in self._collected_nodes:
+            if node["type"] in top_level_types:
+                scopes = self._get_parent_scopes(node.get("ts_node"))
+                if not any(s["type"] == "namespace" for s in scopes):
+                    file_module_needed = True
+                    break
+
+        # Van egyáltalán névtér a fájlban? Ha nincs, a fájl modul kötelező.
+        has_namespaces = False
+        for node in self._collected_nodes:
+            if node["type"] in top_level_types:
+                scopes = self._get_parent_scopes(node.get("ts_node"))
+                if any(s["type"] == "namespace" for s in scopes):
+                    has_namespaces = True
+                    break
+
+        if not has_namespaces:
+            file_module_needed = True
+
+        # Ha a fájl modul nem jön létre, az importokat az első névtérhez rendeljük
+        file_alias_id = self._module_name
+        if not file_module_needed:
+            for node in self._collected_nodes:
+                if node["type"] in top_level_types:
+                    for s in self._get_parent_scopes(node.get("ts_node")):
+                        if s["type"] == "namespace":
+                            file_alias_id = f"module_{s['name']}"
+                            break
+                    if file_alias_id != self._module_name:
+                        break
+
         for node in self._collected_nodes:
             if node["type"] == "module":
+                if node["id"] == self._module_name and file_module_needed:
+                    self._graph_nodes.append(node)
+                continue
+
+            if node["type"] == "import":
+                node.setdefault("imported_names", [])
+                node["module_id"] = file_alias_id
                 self._graph_nodes.append(node)
                 continue
 
-            parent = self._find_graph_parent(node)
-            parent_id = parent["id"] if parent else self._module_name
+            parent_id = None
+            scopes = self._get_parent_scopes(node.get("ts_node"))
+            current_path = []
+
+            for scope in scopes:
+                current_path.append(scope["name"])
+                if scope["type"] == "namespace":
+                    ns_name = "::".join(current_path)
+                    ns_id = f"module_{ns_name}"
+
+                    if ns_id not in namespaces_created:
+                        ns_node = {
+                            "id": ns_id,
+                            "name": ns_name,
+                            "label": scope["name"],
+                            "type": "module",
+                            "is_exported": True,
+                        }
+                        self._graph_nodes.append(ns_node)
+                        namespaces_created[ns_id] = ns_node
+
+                        if parent_id:
+                            self._graph_edges.append((parent_id, ns_id, "contains"))
+                        elif file_module_needed:
+                            self._graph_edges.append(
+                                (self._module_name, ns_id, "contains")
+                            )
+
+                    parent_id = ns_id
+
+                elif scope["type"] == "class":
+                    class_fqn = "::".join(current_path)
+                    class_id = f"class_{class_fqn}"
+                    parent_id = class_id
+
+            if parent_id is None:
+                parent_id = self._module_name if file_module_needed else file_alias_id
 
             self._graph_edges.append((parent_id, node["id"], "contains"))
             self._graph_nodes.append(node)
@@ -200,7 +284,6 @@ class CPPParser(BaseParser):
             ):
                 for rel_type, heritage_name in node["heritage"]:
                     target_id = self._find_class_by_name(heritage_name)
-
                     if not target_id:
                         target_id = self._ensure_external_node(
                             heritage_name, extra_nodes
@@ -212,16 +295,9 @@ class CPPParser(BaseParser):
                         )
                         if target_node and target_node["type"] == "interface":
                             rel_type = "implements"
-
                     self._graph_edges.append((node["id"], target_id, rel_type))
 
         self._graph_nodes.extend(extra_nodes)
-
-    def _find_graph_parent(self, node: dict):
-        class_scope = self._get_class_scope(node["ts_node"])
-        if class_scope:
-            return {"id": f"class_{class_scope}"}
-        return {"id": self._module_name}
 
     def _find_class_by_name(self, name: str):
         for node in self._collected_nodes:
@@ -254,12 +330,21 @@ class CPPParser(BaseParser):
 
             expr_node = expr_nodes[0]
             target_node = target_nodes[0]
+
             target_name = target_node.text.decode("utf8")
+            receiver_name = None
+
+            if target_node.type == "qualified_identifier":
+                name_n = target_node.child_by_field_name("name")
+                scope_n = target_node.child_by_field_name("scope")
+                if name_n:
+                    target_name = name_n.text.decode("utf8")
+                if scope_n:
+                    receiver_name = scope_n.text.decode("utf8").replace(" ", "")
+
             caller_id = self._find_enclosing_caller(expr_node)
 
             func_node = expr_node.child_by_field_name("function")
-            receiver_name = None
-
             if func_node and func_node.type == "field_expression":
                 arg_node = func_node.child_by_field_name("argument")
                 if arg_node:
@@ -289,6 +374,7 @@ class CPPParser(BaseParser):
                     target_name = node.text.decode("utf8")
                     caller_id = self._find_enclosing_caller(node)
                     class_id = self._find_enclosing_class(node)
+
                     if not class_id and caller_id and "@" in caller_id:
                         prefix = caller_id.split("@")[0]
                         if prefix.startswith("class_"):
@@ -300,6 +386,8 @@ class CPPParser(BaseParser):
                         arg_node = node.parent.child_by_field_name("argument")
                         if arg_node:
                             receiver_name = arg_node.text.decode("utf8")
+                    elif node.parent and node.parent.type == "field_initializer":
+                        receiver_name = "this"
 
                     if not receiver_name and "ref.receiver" in match_dict:
                         receiver_name = match_dict["ref.receiver"][0].text.decode(
@@ -345,7 +433,7 @@ class CPPParser(BaseParser):
 
         module_groups = {}
         for node in nodes:
-            if node["type"] == "module":
+            if node["type"] in ("module", "unknown"):
                 mod_id = node["id"]
                 base_name, ext = os.path.splitext(mod_id)
 
@@ -462,70 +550,3 @@ class CPPParser(BaseParser):
 
                     new_id = f"{base_id}_{param_count}args_{i}"
                     node["id"] = new_id
-
-    def _build_namespace_and_file_modules(self):
-        top_level_types = ("class", "abstractclass", "interface", "function")
-        target_ids_to_reparent = {
-            n["id"] for n in self._collected_nodes if n.get("type") in top_level_types
-        }
-
-        self._graph_edges = [
-            e
-            for e in self._graph_edges
-            if not (e[2] == "contains" and e[1] in target_ids_to_reparent)
-        ]
-
-        file_module_id = self._module_name
-        namespaces_created = {}
-
-        if not any(n["id"] == file_module_id for n in self._collected_nodes):
-            f_node = {
-                "id": file_module_id,
-                "name": self._module_name,
-                "label": self._module_name,
-                "type": "module",
-                "is_exported": True,
-            }
-            self._collected_nodes.append(f_node)
-            self._graph_nodes.append(f_node)  # <-- EZ HIÁNYZOTT!
-
-        new_edges = []
-        for node in self._collected_nodes:
-            if node.get("type") not in top_level_types:
-                continue
-
-            fqn = node.get("name", "")
-            if "::" in fqn:
-                parts = fqn.split("::")
-                ns_parts = parts[:-1]
-                current_parent_id = None
-
-                for i in range(len(ns_parts)):
-                    ns_name = "::".join(ns_parts[: i + 1])
-                    short_name = ns_parts[i]
-                    ns_id = f"module_{ns_name}"
-
-                    if ns_id not in namespaces_created:
-                        ns_node = {
-                            "id": ns_id,
-                            "name": ns_name,
-                            "label": short_name,
-                            "type": "module",
-                            "is_exported": True,
-                        }
-                        self._collected_nodes.append(ns_node)
-                        self._graph_nodes.append(ns_node)  # <-- EZ HIÁNYZOTT!
-                        namespaces_created[ns_id] = ns_node
-
-                        if current_parent_id:
-                            new_edges.append((current_parent_id, ns_id, "contains"))
-
-                    current_parent_id = ns_id
-
-                new_edges.append((current_parent_id, node["id"], "contains"))
-            else:
-                new_edges.append((file_module_id, node["id"], "contains"))
-
-        for edge in new_edges:
-            if edge not in self._graph_edges:
-                self._graph_edges.append(edge)

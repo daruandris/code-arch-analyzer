@@ -135,8 +135,10 @@ class GraphBuilder:
             self.add_edge(src, trg, label, weight)
 
         unresolved = [
-            v.index for v in self._graph.vs 
-            if v["id"].startswith("UNRESOLVED_") or (v["type"] == "unknown" and self._graph.degree(v.index) == 0)
+            v.index
+            for v in self._graph.vs
+            if v["id"].startswith("UNRESOLVED_")
+            or (v["type"] == "unknown" and self._graph.degree(v.index) == 0)
         ]
         if unresolved:
             self._graph.delete_vertices(unresolved)

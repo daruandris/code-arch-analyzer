@@ -32,15 +32,17 @@
   function: [
     (identifier) @call.target
     (field_expression field: (field_identifier) @call.target)
-    (qualified_identifier name: (identifier) @call.target)
+    (qualified_identifier) @call.target
   ]) @call.expr
 
-; -- Hivatkozások (attribútumok elérése explicit this-> kulcsszóval) --
+; -- Hivatkozások --
 (field_expression
   argument: (this)
   field: (field_identifier) @ref.attribute)
 
-; -- C-stílusú mezőhivatkozások (p->x vagy obj.x) --
 (field_expression
   argument: (_) @ref.receiver
   field: (field_identifier) @ref.attribute) @ref.expr
+
+(field_initializer
+  (field_identifier) @ref.attribute) @ref.init
