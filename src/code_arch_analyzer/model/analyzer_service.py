@@ -1,6 +1,6 @@
 from code_arch_analyzer.persistence.file_system import FileSystem
 from code_arch_analyzer.model.graph_builder import GraphBuilder
-from code_arch_analyzer.model.import_resolver import ImportResolver
+from code_arch_analyzer.model.resolvers.edge_resolver import EdgeResolver
 from code_arch_analyzer.model.parser_factory import ParserFactory
 from code_arch_analyzer.persistence.ai_client import GeminiClient
 from code_arch_analyzer.model.ai_manager import AIManager
@@ -12,7 +12,7 @@ class AnalyzerService:
     def __init__(self):
         self._file_system = FileSystem()
         self._graph_builder = GraphBuilder()
-        self._import_resolver = ImportResolver(self._file_system)
+        self._edge_resolver = EdgeResolver(self._file_system)
         # self._rule_checker = RuleChecker()
         self._parser_factory = ParserFactory(self._file_system)
 
@@ -26,12 +26,9 @@ class AnalyzerService:
         print("[AnalyzerService] 1. Fázis: Statikus kódelemzés indítása (Parserek)...")
         self._scan_and_parse(path)
 
-        self._import_resolver.resolve_directory_hierarchy(self._graph_builder)
-        self._import_resolver.resolve_imports(
+        self._edge_resolver.resolve(
             self.pending_imports, self.export_registry, self._graph_builder, path
         )
-        self._import_resolver.rewire_heritage_edges(self._graph_builder)
-        self._import_resolver.resolve_global_calls(self._graph_builder)
 
         for parser in self._parser_factory.get_unique_parsers():
             parser.post_process(self._graph_builder)
