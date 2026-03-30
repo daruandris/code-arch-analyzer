@@ -32,7 +32,7 @@ DEFAULT_EXCLUDES = [
     "test_*.py",
     "*_test.py",
     "conftest.py",
-    "setup.py",  # Python fájlok
+    "setup.py",
     # === JavaScript / TypeScript specifikus ===
     "node_modules",
     "bower_components",
@@ -41,8 +41,8 @@ DEFAULT_EXCLUDES = [
     ".nuxt",
     ".vuepress",
     ".cache",
-    "dist",
-    "build",
+    #"dist",
+    #"build",
     "out",
     "*.min.js",
     "*.bundle.js",
@@ -50,7 +50,7 @@ DEFAULT_EXCLUDES = [
     "*.spec.js",
     "*.test.ts",
     "*.spec.ts",
-    "*.d.ts",  # JS/TS fájlok
+    "*.d.ts",
     "jest.config.*",
     "webpack.config.*",
     "vite.config.*",
@@ -61,16 +61,16 @@ DEFAULT_EXCLUDES = [
     "karma.config.*",
     # === Java specifikus ===
     "target",
-    "build",
-    "out",
+    #"build",
+    #"out",
     "bin",
     ".gradle",
     ".mvn",
     "*Test.java",
     "*Tests.java",
-    "*TestCase.java",  # Java fájlok
+    "*TestCase.java",
     # === C# / .NET specifikus ===
-    "bin",
+    #"bin",
     "obj",
     "TestResults",
     "packages",
@@ -80,11 +80,11 @@ DEFAULT_EXCLUDES = [
     "*.Designer.cs",
     "*.g.cs",
     "*.g.i.cs",
-    "AssemblyAttributes.cs",  # C# fájlok
+    "AssemblyAttributes.cs",
     # === C / C++ specifikus ===
-    "build",
-    "out",
-    "bin",
+    #"build",
+    #"out",
+    #"bin",
     "Release",
     "Debug",
     "CMakeFiles",
@@ -96,7 +96,7 @@ DEFAULT_EXCLUDES = [
     "*_test.c",
     "moc_*.cpp",
     "qrc_*.cpp",
-    "ui_*.h",  # C/C++ fájlok
+    "ui_*.h",
     # === Tesztek és Dokumentáció (Általános mappák) ===
     "test",
     "tests",
@@ -117,5 +117,5 @@ DEFAULT_EXCLUDES = [
     "logs",
     "log",
     "cache",
-    ".cache",
+    #".cache",
 ]
