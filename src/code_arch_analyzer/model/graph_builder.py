@@ -46,6 +46,7 @@ class GraphBuilder:
     def add_edge(self, src: str, trg: str, label: str, weight: int = 1) -> None:
         if label not in VALID_EDGE_TYPES:
             print(f"[FIGYELMEZTETÉS] Érvénytelen éltípus: {label} ({src} -> {trg})")
+            raise ValueError(f"Érvénytelen éltípus: {label} ({src} -> {trg})")
 
         if src not in self._node_indices:
             self.add_node(src, "unknown", name=src, is_exported=False)

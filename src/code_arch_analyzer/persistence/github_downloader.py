@@ -1,4 +1,5 @@
 import urllib.request
+import urllib.error  # <-- Ez kell a hálózati hibák bontásához
 import zipfile
 import tempfile
 import os
@@ -11,7 +12,9 @@ class GithubDownloader:
     def download_repo(self, url: str):
         match = re.search(r"github\.com/([^/]+)/([^/.]+)", url)
         if not match:
-            raise ValueError("Érvénytelen GitHub URL formátum.")
+            raise ValueError(
+                "Érvénytelen GitHub URL formátum. Példa: https://github.com/user/repo"
+            )
 
         owner, repo = match.groups()
         api_url = f"https://api.github.com/repos/{owner}/{repo}/zipball"
@@ -31,9 +34,39 @@ class GithubDownloader:
                 ):
                     out_file.write(response.read())
 
+            except urllib.error.HTTPError as e:
+                if e.code == 404:
+                    raise ValueError(
+                        f"A GitHub repository nem található. Lehet, hogy privát a repó, vagy elírtad az URL-t? (Részletek: {e.reason})"
+                    )
+                elif e.code == 403:
+                    raise RuntimeError(
+                        f"A GitHub API limitálta a kéréseket (403). Kérlek próbáld újra később! (Részletek: {e.reason})"
+                    )
+                else:
+                    raise
+            except urllib.error.URLError as e:
+                raise RuntimeError(
+                    f"Hálózati hiba: Nem sikerült kapcsolódni a GitHub szervereihez. ({e.reason})"
+                )
+            except IOError as e:
+                raise RuntimeError(
+                    f"Fájlírási hiba az ideiglenes mappa használatakor: {e}"
+                )
+
+            try:
                 with zipfile.ZipFile(zip_path, "r") as zip_ref:
                     zip_ref.extractall(extract_dir)
+            except zipfile.BadZipFile:
+                raise RuntimeError(
+                    "A letöltött adat megsérült, vagy  nem érvényes ZIP fájl."
+                )
+            except Exception as e:
+                raise RuntimeError(
+                    f"Váratlan hiba a fájlok kicsomagolása során: {str(e)}"
+                )
 
+            try:
                 extracted_items = os.listdir(extract_dir)
                 if len(extracted_items) == 1 and os.path.isdir(
                     os.path.join(extract_dir, extracted_items[0])
@@ -41,10 +74,9 @@ class GithubDownloader:
                     final_source_path = os.path.join(extract_dir, extracted_items[0])
                 else:
                     final_source_path = extract_dir
-
-                yield final_source_path
-
             except Exception as e:
                 raise RuntimeError(
-                    f"Nem sikerült a letöltés vagy kicsomagolás: {str(e)}"
+                    f"Nem sikerült beolvasni az ideiglenes fájlokat: {str(e)}"
                 )
+
+            yield final_source_path

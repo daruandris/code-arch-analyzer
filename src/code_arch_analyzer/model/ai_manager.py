@@ -71,7 +71,7 @@ class AIManager:
         content = self._file_system.read_file(prompt_path)
         if not content:
             print(f"[FIGYELMEZTETÉS] Nem található vagy üres a prompt fájl: {filename}")
-            return ""
+            raise ValueError(f"Nem található vagy üres a prompt fájl: {filename}")
         return content
 
     def _process_and_apply_ai_edges(
@@ -100,5 +100,6 @@ class AIManager:
                     print(f"  + [{edge_type}] {src} -> {trg} (Indok: {reason})")
 
         except json.JSONDecodeError as e:
-            print(f"[HIBA] Az AI válasza nem volt valid JSON. Részletek: {e}")
+            print(f"[HIBA] Az AI válasza nem volt valid JSON. Részletek: {str(e)}")
             print(f"Nyers válasz:\n{raw_json}")
+            raise ValueError(f"Az AI válasza nem volt valid JSON. Részletek: {str(e)}")

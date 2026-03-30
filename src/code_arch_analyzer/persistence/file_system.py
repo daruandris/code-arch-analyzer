@@ -50,7 +50,7 @@ class FileSystem:
                 return f.read()
         except Exception as e:
             print(f"Hiba a fájl olvasásakor: {e}")
-            return ""
+            raise ValueError(f"Nem sikerült a {path} fájlt beolvasni: {e}")
 
     def is_file(self, path: str) -> bool:
         return os.path.isfile(path)

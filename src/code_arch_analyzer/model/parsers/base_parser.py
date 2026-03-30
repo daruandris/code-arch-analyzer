@@ -25,7 +25,7 @@ class BaseParser(ABC):
             source_bytes = code.encode("utf-8")
         except Exception as e:
             print(f"Hiba a kódolásakor ({path}): {e}")
-            return None
+            raise RuntimeError(f"Hiba a kódolásakor ({path}): {e}")
 
         tree = self._parser.parse(source_bytes)
         self._extract_data(tree)
@@ -48,6 +48,7 @@ class BaseParser(ABC):
         query_content = self._file_system.read_file(query_path)
         if not query_content:
             print(f"Figyelem: Nem található vagy üres a lekérdezés: {filename}")
+            raise ValueError(f"Nem található vagy üres a lekérdezés: {filename}")
         return query_content
 
     def _extract_data(self, tree):
