@@ -242,8 +242,13 @@ class PYParser(BaseParser):
                 self._graph_nodes.append(node)
                 continue
 
-            parent = self._find_graph_parent(node)
-            parent_id = parent["id"] if parent else self._module_name
+            if node["type"] == "attribute":
+                parent_id = self._find_enclosing_class(node["ts_node"])
+                if not parent_id:
+                    parent_id = self._module_name
+            else:
+                parent = self._find_graph_parent(node)
+                parent_id = parent["id"] if parent else self._module_name
 
             if node.get("type") in ("class", "abstractclass", "interface") and node.get(
                 "heritage"

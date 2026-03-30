@@ -100,3 +100,26 @@ def test_determine_class_type_normal_class(py_parser, raw_py_parser):
     heritage = []
     class_type = py_parser._determine_class_type(class_node, heritage)
     assert class_type == "class", "Sima osztálynak class-nak kell maradnia!"
+
+def test_build_edges_attribute_parent(py_parser, raw_py_parser):
+    code = b"class A:\n    def __init__(self):\n        self.my_attr = 1"
+    tree = raw_py_parser.parse(code)
+    
+    py_parser._module_name = "test_mod"
+    py_parser._collected_nodes = []
+    py_parser._graph_nodes = []
+    py_parser._graph_edges = []
+    
+    py_parser._extract_data(tree)
+    
+    nodes = py_parser._graph_nodes
+    edges = py_parser._graph_edges
+    
+    class_node = next((n for n in nodes if n["type"] == "class" and n["name"] == "A"), None)
+    attr_node = next((n for n in nodes if n["type"] == "attribute" and n["name"] == "my_attr"), None)
+    
+    assert class_node is not None, "A parser nem találta az osztályt!"
+    assert attr_node is not None, "A parser nem találta a példányváltozót (attribútumot)!"
+    
+    contains_edge = next((e for e in edges if e[0] == class_node["id"] and e[1] == attr_node["id"] and e[2] == "contains"), None)
+    assert contains_edge is not None, "Az attribútum nem az osztályhoz lett bekötve (hiányzó contains él)!"
