@@ -1,14 +1,13 @@
+import traceback
 from flask import Blueprint, request, jsonify
 from code_arch_analyzer.model.analyzer_service import AnalyzerService
 
 api_bp = Blueprint("api", __name__)
 
-
 @api_bp.route("/default-excludes", methods=["GET"])
 def get_default_excludes():
     excludes = AnalyzerService.get_default_excludes()
     return jsonify({"excludes": excludes})
-
 
 @api_bp.route("/analyze", methods=["POST"])
 def analyze():
@@ -19,7 +18,7 @@ def analyze():
     exclude_list = data.get("exclude", [])
 
     if not source_path:
-        return jsonify({"error": "Hiányzó elérési út vagy URL"}), 400
+        return jsonify({"error": "Hiányzó elérési út vagy URL", "details": ""}), 400
 
     analyzer_service = AnalyzerService()
 
@@ -32,5 +31,15 @@ def analyze():
         )
         return jsonify(result)
 
+    except (ValueError, RuntimeError) as e:
+        return jsonify({
+            "error": str(e),
+            "details": ""
+        }), 400
+
     except Exception as e:
-        return jsonify({"error": f"Hiba az elemzés során: {str(e)}"}), 500
+        error_details = traceback.format_exc()
+        return jsonify({
+            "error": "Váratlan, hiba.",
+            "details": error_details
+        }), 500
