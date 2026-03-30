@@ -106,3 +106,5 @@ export const getStyleConfig = () => {
         }
     ];
 };
+
+export const ELEMENT_TRESHOLD = 5000;

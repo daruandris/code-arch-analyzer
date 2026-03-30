@@ -1,4 +1,5 @@
 import { GraphManager } from './graph.js';
+import { ELEMENT_TRESHOLD } from './config.js';
 
 class App {
     constructor() {
@@ -24,7 +25,13 @@ class App {
             downloadBtn: document.querySelector("#download_json"),
             includeInput: document.querySelector("#include_input"),
             excludeInput: document.querySelector("#exclude_input"),
-            defaultExcludesArea: document.querySelector("#default_excludes_area")
+            defaultExcludesArea: document.querySelector("#default_excludes_area"),
+            emptyState: document.querySelector("#emptyState"),
+            loadingState: document.querySelector("#loadingState"),
+            loadingText: document.querySelector("#loadingText"),
+            errorState: document.querySelector("#errorState"),
+            errorText: document.querySelector("#errorText"),
+            graphControls: document.querySelector("#graphControls")
         };
 
         this._init();
@@ -35,6 +42,7 @@ class App {
         this._setupEventListeners();
         this._loadDefaultExcludes();
         this._toggleSourceView();
+        this._setUIState('empty');
     }
 
     async _loadDefaultExcludes() {
@@ -61,6 +69,24 @@ class App {
             this.ui.githubContainer.classList.remove('d-none');
             this.ui.pathInput.required = false;
             this.ui.githubInput.required = true;
+        }
+    }
+
+    _setUIState(state, message = "") {
+        [this.ui.emptyState, this.ui.loadingState, this.ui.errorState, this.ui.cyContainer, this.ui.graphControls]
+            .forEach(el => el && el.classList.add('d-none'));
+
+        if (state === 'empty') {
+            this.ui.emptyState?.classList.remove('d-none');
+        } else if (state === 'loading') {
+            this.ui.loadingState?.classList.remove('d-none');
+            if (this.ui.loadingText) this.ui.loadingText.innerText = message || "Betöltés...";
+        } else if (state === 'error') {
+            this.ui.errorState?.classList.remove('d-none');
+            if (this.ui.errorText) this.ui.errorText.innerText = message;
+        } else if (state === 'graph') {
+            this.ui.cyContainer?.classList.remove('d-none');
+            this.ui.graphControls?.classList.remove('d-none');
         }
     }
 
@@ -120,7 +146,9 @@ class App {
 
     async _analyzeProject(sourceType, sourcePath) {
         try {
-            if (this.ui.output) this.ui.output.innerText = sourceType === 'github' ? "GitHub repo letöltése és elemzése folyamatban..." : "Elemzés folyamatban...";
+            const loadingMsg = sourceType === 'github' ? "GitHub repo letöltése és elemzése folyamatban..." : "Kód elemzése folyamatban...";
+            this._setUIState('loading', loadingMsg);
+            if (this.ui.output) this.ui.output.innerText = "Kérlek várj...";
 
             const parseInput = (inputEle) => {
                 if (!inputEle || !inputEle.value) return [];
@@ -149,18 +177,35 @@ class App {
 
             this.allElements = result.elements || result;
             
+            if (this.allElements.length === 0) {
+                throw new Error("Az elemzés sikeres, de nem található kód a megadott mappában/szűrőkkel.");
+            }
+
+            if (this.allElements.length > ELEMENT_TRESHOLD) {
+                if (this.ui.attrToggle) this.ui.attrToggle.checked = false;
+                if (this.ui.callsToggle) this.ui.callsToggle.checked = false;
+                if (this.ui.output) {
+                    this.ui.output.innerHTML = `<span class="text-warning fw-bold">Nagy projekt (${this.allElements.length} elem)!</span> Az attribútumok és függvényhívások alapértelmezetten elrejtve a teljesítmény érdekében.`;
+                }
+            } else {
+                if (this.ui.output) this.ui.output.innerText = `Elemzés kész! ${this.allElements.length} elem feldolgozva.`;
+            }
+            
             if (this.ui.downloadBtn) this.ui.downloadBtn.disabled = false;
+            this._setUIState('loading', "Gráf elrendezése és kirajzolása (ez nagy projekteknél beletelhet egy kis időbe)...");
             
-            if (this.ui.output) this.ui.output.innerText = `Elemzés kész! ${this.allElements.length} elem betöltve.`;
-            
-            this._updateGraph();
+            await this._updateGraph();
+            this._setUIState('graph');
+
         } catch (error) {
             console.error(error);
-            if (this.ui.output) this.ui.output.innerText = `Hiba az elemzés során: ${error.message}`;
+            this._setUIState('error', error.message);
+            if (this.ui.output) this.ui.output.innerText = "Hiba az elemzés során.";
+            if (this.ui.downloadBtn) this.ui.downloadBtn.disabled = true;
         }
     }
 
-    _updateGraph() {
+    async _updateGraph() {
         const toggles = {
             showFunctions: this.ui.funcToggle?.checked ?? true,
             showClasses: this.ui.classToggle?.checked ?? true,
@@ -169,7 +214,7 @@ class App {
             showCalls: this.ui.callsToggle?.checked ?? true
         };
 
-        this.graphManager.render(this.allElements, toggles);
+        await this.graphManager.render(this.allElements, toggles);
     }
 
     async _downloadJson() {

@@ -89,44 +89,60 @@
 
         <div class="row mb-4">
             <div class="col-12">
-                <div class="card shadow-sm">
-                    <div class="card-header bg-white py-3">
-                        <h6 class="mb-3 fw-bold text-secondary">Architektúra Gráf</h6>
-                        <div class="d-flex flex-wrap gap-3">
+                <div class="card shadow-sm" style="min-height: 600px; display: flex; flex-direction: column;">
+                    <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center flex-wrap gap-2">
+                        <h6 class="mb-0 fw-bold text-secondary">Architektúra Gráf</h6>
+                        
+                        <div class="d-flex flex-wrap gap-3 d-none" id="graphControls">
                             <div class="form-check form-switch">
                                 <input class="form-check-input" type="checkbox" id="showClassesToggle" checked style="cursor: pointer;">
-                                <label class="form-check-label small fw-semibold text-muted" for="showClassesToggle" style="cursor: pointer;">
-                                    Show classes
-                                </label>
+                                <label class="form-check-label small fw-semibold text-muted" for="showClassesToggle">Show classes</label>
                             </div>
                             <div class="form-check form-switch">
                                 <input class="form-check-input" type="checkbox" id="showFunctionsToggle" checked style="cursor: pointer;">
-                                <label class="form-check-label small fw-semibold text-muted" for="showFunctionsToggle" style="cursor: pointer;">
-                                    Show functions, methods
-                                </label>
+                                <label class="form-check-label small fw-semibold text-muted" for="showFunctionsToggle">Show functions</label>
                             </div>
                             <div class="form-check form-switch">
                                 <input class="form-check-input" type="checkbox" id="showAttributesToggle" checked style="cursor: pointer;">
-                                <label class="form-check-label small fw-semibold text-muted" for="showAttributesToggle" style="cursor: pointer;">
-                                    Show attributes
-                                </label>
+                                <label class="form-check-label small fw-semibold text-muted" for="showAttributesToggle">Show attributes</label>
                             </div>
                             <div class="form-check form-switch">
                                 <input class="form-check-input" type="checkbox" id="showExternalToggle" checked style="cursor: pointer;">
-                                <label class="form-check-label small fw-semibold text-muted" for="showExternalToggle" style="cursor: pointer;">
-                                    Show external modules
-                                </label>
+                                <label class="form-check-label small fw-semibold text-muted" for="showExternalToggle">Show external</label>
                             </div>
                             <div class="form-check form-switch">
                                 <input class="form-check-input" type="checkbox" id="showCallsToggle" checked style="cursor: pointer;">
-                                <label class="form-check-label small fw-semibold text-muted" for="showCallsToggle" style="cursor: pointer;">
-                                    Show calls & refs
-                                </label>
+                                <label class="form-check-label small fw-semibold text-muted" for="showCallsToggle">Show calls & refs</label>
                             </div>
                         </div>
                     </div>
-                    <div class="card-body p-0">
-                        <div id="cy"></div>
+                    
+                    <div class="card-body p-0 d-flex flex-column flex-grow-1 position-relative">
+                        
+                        <div id="emptyState" class="d-flex flex-column align-items-center justify-content-center flex-grow-1 text-muted p-5">
+                            <span style="font-size: 3rem;">📊</span>
+                            <h5 class="fw-normal mt-3">Nincs megjeleníthető adat</h5>
+                            <p class="small">Kérlek, add meg a forráskód útvonalát és indítsd el az elemzést.</p>
+                        </div>
+
+                        <div id="loadingState" class="d-none flex-column align-items-center justify-content-center flex-grow-1 p-5">
+                            <div class="spinner-border text-primary mb-3" role="status" style="width: 3rem; height: 3rem;"></div>
+                            <h6 id="loadingText" class="text-secondary fw-semibold">Elemzés folyamatban...</h6>
+                            <div class="progress w-50 mt-3" style="height: 10px;">
+                                <div class="progress-bar progress-bar-striped progress-bar-animated w-100" role="progressbar"></div>
+                            </div>
+                        </div>
+
+                        <div id="errorState" class="d-none flex-column align-items-center justify-content-center flex-grow-1 p-5">
+                            <div class="alert alert-danger shadow-sm text-center" role="alert" style="max-width: 600px;">
+                                <h5 class="alert-heading">❌ Hiba történt az elemzés során!</h5>
+                                <hr>
+                                <p id="errorText" class="mb-0 fw-medium"></p>
+                            </div>
+                        </div>
+
+                        <div id="cy" class="d-none w-100 h-100" style="min-height: 550px;"></div>
+
                     </div>
                 </div>
             </div>

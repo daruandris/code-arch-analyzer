@@ -9,22 +9,32 @@ export class GraphManager {
     }
 
     render(elements, toggles) {
-        if (!elements || elements.length === 0) return;
+        return new Promise((resolve) => {
+            if (!elements || elements.length === 0) {
+                resolve();
+                return;
+            }
 
-        this.cy.elements().remove();
-        
-        const elementsToAdd = this._filterElements(elements, toggles);
-        this.cy.add(elementsToAdd);
+            this.cy.elements().remove();
+            
+            const elementsToAdd = this._filterElements(elements, toggles);
+            this.cy.add(elementsToAdd);
 
-        const nodeCount = elementsToAdd.filter(el => !el.data.source).length;
-        const layoutConfig = getLayoutConfig(nodeCount);
+            const nodeCount = elementsToAdd.filter(el => !el.data.source).length;
+            const layoutConfig = getLayoutConfig(nodeCount);
 
-        this.cy.layout(layoutConfig).run();
+            const layout = this.cy.layout(layoutConfig);
+            
+            layout.one('layoutstop', () => {
+                if (!layoutConfig.fit) {
+                    this.cy.zoom(1);
+                    this.cy.center();
+                }
+                resolve();
+            });
 
-        if (!layoutConfig.fit) {
-            this.cy.zoom(1);
-            this.cy.center();
-        }
+            layout.run();
+        });
     }
 
     _filterElements(elements, toggles) {
