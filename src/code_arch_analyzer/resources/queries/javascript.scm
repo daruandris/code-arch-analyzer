@@ -56,6 +56,14 @@
   ]
 ) @call.expr
 
+; -- Példányosítás (new hívások) --
+(new_expression
+  constructor: [
+    (identifier) @call.target
+    (member_expression property: (property_identifier) @call.target)
+  ]
+) @call.new
+
 ; -- Hivatkozások (Attribútum használata) --
 (member_expression 
   object: (this) 

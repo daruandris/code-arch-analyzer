@@ -106,7 +106,7 @@ class JSParser(BaseParser):
         matches = query_cursor.matches(tree.root_node)
 
         for pattern_index, match_dict in matches:
-            expr_nodes = match_dict.get("call.expr")
+            expr_nodes = match_dict.get("call.expr") or match_dict.get("call.new")
             target_nodes = match_dict.get("call.target")
             receiver_nodes = match_dict.get("call.receiver")
 
@@ -119,10 +119,16 @@ class JSParser(BaseParser):
                 receiver_nodes[0].text.decode("utf8") if receiver_nodes else None
             )
             caller_id = self._find_enclosing_caller(expr_node)
+            
+            is_new = expr_node.type == "new_expression"
 
-            self._add_unresolved_call(
-                caller_id, target_name, receiver_name, arg_count=None, is_new=False
-            )
+            if is_new:
+                target_id = f"UNRESOLVED_METHOD:constructor:{target_name}:UNKNOWN"
+                self._graph_edges.append((caller_id, target_id, "calls"))
+            else:
+                self._add_unresolved_call(
+                    caller_id, target_name, receiver_name, arg_count=None, is_new=False
+                )
 
     def _process_references(self, tree):
         if not self._query:
