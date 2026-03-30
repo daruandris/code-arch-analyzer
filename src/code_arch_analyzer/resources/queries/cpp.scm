@@ -2,20 +2,20 @@
 (class_specifier) @decl.class
 (struct_specifier) @decl.class
 
-; -- Metódus DEKLARÁCIÓK (osztályon belül, pl. foo.hpp) --
+; -- Metódus DEKLARÁCIÓK (osztályon belül) --
 (field_declaration
   declarator: (function_declarator)) @decl.method
 
-; -- Metódus DEFINÍCIÓK (osztályon belüli inline, pl. test.cpp Vehicle metódusok) --
+; -- Metódus DEFINÍCIÓK (osztályon belüli inlinek) --
 (field_declaration_list
   (function_definition) @decl.method)
 
-; -- Metódus és Konstruktor DEFINÍCIÓK (osztályon kívül, pl. foo.cpp) --
+; -- Metódus és Konstruktor DEFINÍCIÓK (osztályon kívül) --
 (function_definition
   declarator: (function_declarator
     declarator: (qualified_identifier))) @decl.method
 
-; -- Globális függvények (Minden egyéb) --
+; -- Globális függvények --
 (function_definition
   declarator: (function_declarator
     declarator: (identifier))) @decl.function

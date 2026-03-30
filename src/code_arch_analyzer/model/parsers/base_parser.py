@@ -41,7 +41,7 @@ class BaseParser(ABC):
 
     def _load_query(self, filename: str) -> str:
         current_dir = self._file_system.dirname(__file__)
-        query_path = self._file_system.join_path(current_dir, "..", "queries", filename)
+        query_path = self._file_system.join_path(current_dir, "..", "..", "resources", "queries", filename)
 
         query_content = self._file_system.read_file(query_path)
         if not query_content:

@@ -56,7 +56,7 @@
   ]
 ) @call.expr
 
-; -- Hivatkozások (Attribútum használata pl. this.prop) --
+; -- Hivatkozások (Attribútum használata) --
 (member_expression 
   object: (this) 
   property: (property_identifier) @ref.attribute

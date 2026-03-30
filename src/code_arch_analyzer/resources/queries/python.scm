@@ -2,7 +2,7 @@
 (class_definition
   name: (identifier) @decl.class.name) @decl.class
 
-; -- Függvények és Metódusok (egységesen) --
+; -- Függvények és Metódusok --
 (function_definition
   name: (identifier) @decl.function.name) @decl.function
 
