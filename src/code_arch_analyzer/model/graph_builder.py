@@ -1,16 +1,33 @@
 import igraph as ig
 from typing import Dict, List, Tuple, Any
 
+
 class GraphBuilder:
     VALID_NODE_TYPES = {
-        "module", "extmodule", "class", "abstractclass", "extclass", 
-        "interface", "function", "method", "attribute", "import", "unknown"
+        "module",
+        "extmodule",
+        "class",
+        "abstractclass",
+        "extclass",
+        "interface",
+        "function",
+        "method",
+        "attribute",
+        "import",
+        "unknown",
     }
 
     VALID_EDGE_TYPES = {
-        "contains", "imports", "implements", "inherits", "calls", 
-        "references", "internal_api_call", "interop_call", 
-        "process_spawn", "message_exchange",
+        "contains",
+        "imports",
+        "implements",
+        "inherits",
+        "calls",
+        "references",
+        "internal_api_call",
+        "interop_call",
+        "process_spawn",
+        "message_exchange",
     }
 
     def __init__(self):
@@ -27,17 +44,19 @@ class GraphBuilder:
 
     def add_node(self, node_id: str, node_type: str, **kwargs) -> None:
         if node_type not in self.VALID_NODE_TYPES:
-            print(f"[FIGYELMEZTETÉS] Érvénytelen csúcstípus: {node_type} (Node ID: {node_id})")
+            print(
+                f"[FIGYELMEZTETÉS] Érvénytelen csúcstípus: {node_type} (Node ID: {node_id})"
+            )
 
         if node_id not in self._node_indices:
             v_idx = self._graph.vcount()
             self._graph.add_vertices(1)
             self._node_indices[node_id] = v_idx
-            
+
             self._graph.vs[v_idx]["name"] = kwargs.get("name", node_id)
             self._graph.vs[v_idx]["id"] = node_id
             self._graph.vs[v_idx]["type"] = node_type
-            
+
             for k, v in kwargs.items():
                 self._graph.vs[v_idx][k] = v
         else:
@@ -67,7 +86,13 @@ class GraphBuilder:
                 break
 
         if existing_eid is not None:
-            if label in ("calls", "references", "internal_api_call", "interop_call", "message_exchange"):
+            if label in (
+                "calls",
+                "references",
+                "internal_api_call",
+                "interop_call",
+                "message_exchange",
+            ):
                 self._graph.es[existing_eid]["weight"] += weight
         else:
             self._graph.add_edges([(src_idx, trg_idx)])
@@ -80,31 +105,38 @@ class GraphBuilder:
 
     def set_nodes(self, nodes_list: List[Dict[str, Any]]) -> None:
         old_edges = self.get_edges()
-        
+
         self._graph.clear()
         self._node_indices.clear()
-        
+
         for n in nodes_list:
             kwargs = {k: v for k, v in n.items() if k not in ("id", "type")}
             self.add_node(n["id"], n.get("type", "unknown"), **kwargs)
-            
+
         for src, trg, label, weight in old_edges:
             self.add_edge(src, trg, label, weight)
 
     def get_edges(self) -> List[Tuple[str, str, str, int]]:
         return [
-            (self._graph.vs[e.source]["id"], self._graph.vs[e.target]["id"], e["label"], e["weight"])
+            (
+                self._graph.vs[e.source]["id"],
+                self._graph.vs[e.target]["id"],
+                e["label"],
+                e["weight"],
+            )
             for e in self._graph.es
         ]
 
     def set_edges(self, new_edges: List[Tuple[str, str, str, int]]) -> None:
         if self._graph.ecount() > 0:
             self._graph.delete_edges(range(self._graph.ecount()))
-            
+
         for src, trg, label, weight in new_edges:
             self.add_edge(src, trg, label, weight)
 
-        unresolved = [v.index for v in self._graph.vs if v["id"].startswith("UNRESOLVED_")]
+        unresolved = [
+            v.index for v in self._graph.vs if v["id"].startswith("UNRESOLVED_")
+        ]
         if unresolved:
             self._graph.delete_vertices(unresolved)
             self._rebuild_indices()
@@ -114,22 +146,29 @@ class GraphBuilder:
         import_node_indices = {v.index for v in self._graph.vs if v["type"] == "import"}
 
         for v in self._graph.vs:
-            if v.index not in import_node_indices and not v["id"].startswith("UNRESOLVED_"):
+            if v.index not in import_node_indices and not v["id"].startswith(
+                "UNRESOLVED_"
+            ):
                 data = {k: val for k, val in v.attributes().items() if val is not None}
                 if "label" not in data:
                     data["label"] = data.get("name", str(data.get("id")))
                 elements.append({"data": data})
 
         for i, e in enumerate(self._graph.es):
-            if e.source not in import_node_indices and e.target not in import_node_indices:
-                elements.append({
-                    "data": {
-                        "id": f"e{i}",
-                        "source": self._graph.vs[e.source]["id"],
-                        "target": self._graph.vs[e.target]["id"],
-                        "label": e["label"],
-                        "weight": e["weight"]
+            if (
+                e.source not in import_node_indices
+                and e.target not in import_node_indices
+            ):
+                elements.append(
+                    {
+                        "data": {
+                            "id": f"e{i}",
+                            "source": self._graph.vs[e.source]["id"],
+                            "target": self._graph.vs[e.target]["id"],
+                            "label": e["label"],
+                            "weight": e["weight"],
+                        }
                     }
-                })
+                )
 
         return {"elements": elements}
