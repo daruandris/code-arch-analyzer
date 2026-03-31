@@ -2,9 +2,18 @@ export const TYPES = {
     FUNCTIONS: ["function", "method"],
     CLASSES: ["class", "abstractclass", "interface"],
     EXTERNAL: ["extmodule", "extclass"],
-    MODULES: ["module"],
+    MODULES: ["module", "namespace"],
     ATTRIBUTES: ["attribute"]
 };
+
+export const WEIGHTED_EDGE_TYPES = [
+    "calls", 
+    "references", 
+    "internal_api_call", 
+    "interop_call", 
+    "message_exchange",
+    "process_spawn"
+];
 
 export const getLayoutConfig = (nodeCount) => {
     let config = {
@@ -76,28 +85,20 @@ export const getStyleConfig = () => {
                 "width": ele => 1 + ((ele.data("weight") || 1) * 0.8),
                 "curve-style": "bezier",
                 "target-arrow-shape": "triangle",
-                "line-color": ele => {
-                    const l = ele.data("label");
-                    if (l === "imports") return "#3498db";
-                    if (l === "implements" || l === "inherits") return "#9b59b6";
-                    if (l === "calls") return "#e74c3c";
-                    if (l === "references") return "#F9C74F";
-                    return "#888";
+                "line-color": ele => getEdgeColor(ele.data("label")),
+                "target-arrow-color": ele => getEdgeColor(ele.data("label")),
+                "line-style": ele => getEdgeStyle(ele.data("label")),
+                "label": ele => {
+                    // Ha a súly nagyobb mint 1, kiírjuk az élre
+                    const w = ele.data("weight");
+                    return w > 1 ? `${ele.data("label")} (${w})` : "";
                 },
-                "target-arrow-color": ele => {
-                    const l = ele.data("label");
-                    if (l === "imports") return "#3498db";
-                    if (l === "implements" || l === "inherits") return "#9b59b6";
-                    if (l === "calls") return "#e74c3c";
-                    if (l === "references") return "#F9C74F";
-                    return "#888";
-                },
-                "line-style": ele => {
-                    const l = ele.data("label");
-                    if (["imports", "implements", "inherits"].includes(l)) return "dashed";
-                    if (l === "references") return "dotted";
-                    return "solid";
-                }
+                "font-size": 8,
+                "text-rotation": "none",
+                "text-margin-y": -10,
+                "text-background-opacity": 0.8,
+                "text-background-color": "#333",
+                "color": "#fff"
             }
         },
         {
@@ -106,5 +107,21 @@ export const getStyleConfig = () => {
         }
     ];
 };
+
+function getEdgeColor(label) {
+    if (label === "imports") return "#3498db";
+    if (label === "implements" || label === "inherits") return "#9b59b6";
+    if (["calls", "internal_api_call", "interop_call"].includes(label)) return "#e74c3c";
+    if (label === "references") return "#F9C74F";
+    if (["process_spawn", "message_exchange"].includes(label)) return "#2ecc71";
+    if (label === "contains") return "#555";
+    return "#888";
+}
+
+function getEdgeStyle(label) {
+    if (["imports", "implements", "inherits", "process_spawn"].includes(label)) return "dashed";
+    if (["references", "message_exchange"].includes(label)) return "dotted";
+    return "solid";
+}
 
 export const ELEMENT_TRESHOLD = 5000;

@@ -51,14 +51,10 @@
                                 </div>
 
                                 <div class="col-md-2">
-                                    <button type="submit" class="btn btn-primary w-100">
-                                        Start
-                                    </button>
+                                    <button type="submit" class="btn btn-primary w-100">Start</button>
                                 </div>
                                 <div class="col-md-2">
-                                    <button type="button" id="download_json" class="btn btn-outline-success w-100" disabled>
-                                        JSON Letöltése
-                                    </button>
+                                    <button type="button" id="download_json" class="btn btn-outline-success w-100" disabled>JSON Letöltése</button>
                                 </div>
                             </div>
                             <div class="row g-3 align-items-start mt-2">
@@ -90,30 +86,45 @@
         <div class="row mb-4">
             <div class="col-12">
                 <div class="card shadow-sm" style="min-height: 600px; display: flex; flex-direction: column;">
-                    <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center flex-wrap gap-2">
+                    <div class="card-header bg-white py-3 d-flex flex-column gap-3">
                         <h6 class="mb-0 fw-bold text-secondary">Architektúra Gráf</h6>
                         
-                        <div class="d-flex flex-wrap gap-3 d-none" id="graphControls">
-                            <div class="form-check form-switch">
-                                <input class="form-check-input" type="checkbox" id="showClassesToggle" checked style="cursor: pointer;">
-                                <label class="form-check-label small fw-semibold text-muted" for="showClassesToggle">Show classes</label>
+                        <div class="d-flex flex-wrap gap-3 d-none bg-light p-2 rounded border" id="advancedGraphControls">
+                            <div class="input-group input-group-sm" style="width: auto; min-width: 250px;">
+                                <span class="input-group-text fw-bold bg-white">Fókusz (Modul)</span>
+                                <select class="form-select" id="rootModuleSelect">
+                                    <option value="ALL">Teljes rendszer</option>
+                                </select>
                             </div>
-                            <div class="form-check form-switch">
-                                <input class="form-check-input" type="checkbox" id="showFunctionsToggle" checked style="cursor: pointer;">
-                                <label class="form-check-label small fw-semibold text-muted" for="showFunctionsToggle">Show functions</label>
+                            
+                            <div class="input-group input-group-sm" style="width: auto; min-width: 250px;">
+                                <span class="input-group-text fw-bold bg-white">Nézet (Preset)</span>
+                                <select class="form-select" id="viewModeSelect">
+                                    <option value="ALL">Minden megjelenítése</option>
+                                    <option value="STRUCTURAL">Tartalmazási fa (G_struct)</option>
+                                    <option value="MODULAR">Moduláris függőségi gráf (G_imp)</option>
+                                    <option value="INHERITANCE">Öröklési fa (G_hier)</option>
+                                    <option value="CALL">Hívási gráf (G_call)</option>
+                                    <option value="CUSTOM" disabled>Egyéni...</option>
+                                </select>
                             </div>
-                            <div class="form-check form-switch">
-                                <input class="form-check-input" type="checkbox" id="showAttributesToggle" checked style="cursor: pointer;">
-                                <label class="form-check-label small fw-semibold text-muted" for="showAttributesToggle">Show attributes</label>
-                            </div>
-                            <div class="form-check form-switch">
-                                <input class="form-check-input" type="checkbox" id="showExternalToggle" checked style="cursor: pointer;">
-                                <label class="form-check-label small fw-semibold text-muted" for="showExternalToggle">Show external</label>
-                            </div>
-                            <div class="form-check form-switch">
-                                <input class="form-check-input" type="checkbox" id="showCallsToggle" checked style="cursor: pointer;">
-                                <label class="form-check-label small fw-semibold text-muted" for="showCallsToggle">Show calls & refs</label>
-                            </div>
+                        </div>
+
+                        <div class="d-flex flex-wrap gap-3 p-2 border-bottom d-none" id="nodeControls">
+                            <strong class="small text-secondary w-100 mb-1">Csomópontok:</strong>
+                            <div class="form-check form-switch"><input class="form-check-input" type="checkbox" id="tglNodeModule" checked><label class="form-check-label small" for="tglNodeModule">Modulok</label></div>
+                            <div class="form-check form-switch"><input class="form-check-input" type="checkbox" id="tglNodeClass" checked><label class="form-check-label small" for="tglNodeClass">Osztályok/Interfészek</label></div>
+                            <div class="form-check form-switch"><input class="form-check-input" type="checkbox" id="tglNodeFunc" checked><label class="form-check-label small" for="tglNodeFunc">Függvények/Metódusok</label></div>
+                            <div class="form-check form-switch"><input class="form-check-input" type="checkbox" id="tglNodeAttr" checked><label class="form-check-label small" for="tglNodeAttr">Attribútumok</label></div>
+                            <div class="form-check form-switch"><input class="form-check-input" type="checkbox" id="tglNodeExt" checked><label class="form-check-label small" for="tglNodeExt">Külső elemek</label></div>
+                        </div>
+
+                        <div class="d-flex flex-wrap gap-3 p-2 d-none" id="edgeControls">
+                            <strong class="small text-secondary w-100 mb-1">Élek:</strong>
+                            <div class="form-check form-switch"><input class="form-check-input" type="checkbox" id="tglEdgeContains" checked><label class="form-check-label small" for="tglEdgeContains">Tartalmazás (contains)</label></div>
+                            <div class="form-check form-switch"><input class="form-check-input" type="checkbox" id="tglEdgeImport" checked><label class="form-check-label small" for="tglEdgeImport">Importálások</label></div>
+                            <div class="form-check form-switch"><input class="form-check-input" type="checkbox" id="tglEdgeInherit" checked><label class="form-check-label small" for="tglEdgeInherit">Öröklődés (inherits/impl)</label></div>
+                            <div class="form-check form-switch"><input class="form-check-input" type="checkbox" id="tglEdgeCall" checked><label class="form-check-label small" for="tglEdgeCall">Hívások és AI élek</label></div>
                         </div>
                     </div>
                     
