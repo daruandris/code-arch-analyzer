@@ -88,7 +88,7 @@ class JSParser(BaseParser):
                     if not target_id:
                         target_id = self._find_import_by_name(heritage_name)
                     if not target_id:
-                        target_id = self.ensure_external_node(
+                        target_id = self._ensure_external_node(
                             heritage_name, extra_nodes
                         )
                     self._graph_edges.append((node["id"], target_id, rel_type))
