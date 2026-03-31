@@ -1,4 +1,5 @@
 import time
+from concurrent.futures import ProcessPoolExecutor, as_completed
 from code_arch_analyzer.persistence.file_system import FileSystem
 from code_arch_analyzer.model.graph_builder import GraphBuilder
 from code_arch_analyzer.model.resolvers.edge_resolver import EdgeResolver
@@ -8,6 +9,26 @@ from code_arch_analyzer.model.ai_manager import AIManager
 from code_arch_analyzer.model.constants import DEFAULT_EXCLUDES
 from code_arch_analyzer.persistence.github_downloader import GithubDownloader
 
+def _parse_file_worker(full_path: str, base_path: str, ext: str):
+    fs = FileSystem()
+    factory = ParserFactory(fs)
+    parser = factory.get_parser(ext)
+
+    if not parser:
+        return None
+
+    rel_path = fs.relpath(full_path, base_path).replace("\\", "/")
+    dir_path = fs.dirname(full_path)
+
+    try:
+        code = fs.read_file(full_path)
+        result = parser.analyze_file(rel_path, code)
+        if result:
+            result["rel_path"] = rel_path
+            result["dir_path"] = dir_path
+        return result
+    except Exception as e:
+        return {"error": str(e), "rel_path": rel_path}
 
 class AnalyzerService:
     def __init__(self):
@@ -126,32 +147,42 @@ class AnalyzerService:
         if total_files == 0:
             return
 
-        for i, full_path in enumerate(files_to_scan):
-            # Csak X fájlonként küldünk update-et, hogy ne terheljük túl a streamet, de azért folyamatos maradjon
-            if i % max(1, total_files // 20) == 0 or i == total_files - 1:
-                # Arányosítás 5% és 50% közé
-                current_pct = 5 + int((i / total_files) * 45)
-                self._report(
-                    current_pct,
-                    f"Fájl parse-olása ({i+1}/{total_files}): {self._file_system.basename(full_path)}",
-                )
-            ext = self._file_system.get_extension(full_path)
-            parser = self._parser_factory.get_parser(ext)
+        # Indítjuk a processzor magok számának megfelelő Workert
+        with ProcessPoolExecutor() as executor:
+            future_to_file = {}
+            for full_path in files_to_scan:
+                ext = self._file_system.get_extension(full_path)
+                # A feladatok kiküldése a workereknek
+                future = executor.submit(_parse_file_worker, full_path, path, ext)
+                future_to_file[future] = full_path
 
-            if parser:
-                rel_path = self._file_system.relpath(full_path, path).replace("\\", "/")
-                try:
-                    code = self._file_system.read_file(full_path)
-                    result = parser.analyze_file(rel_path, code)
-                except Exception as e:
-                    raise RuntimeError(
-                        f"Nem sikerült a '{rel_path}' fájl beolvasása vagy elemzése: {str(e)}"
+            processed = 0
+            # Az as_completed biztosítja, hogy amint egy fájl kész, azonnal feldolgozzuk
+            for future in as_completed(future_to_file):
+                processed += 1
+                
+                # Progress update kiszámítása és küldése
+                if processed % max(1, total_files // 20) == 0 or processed == total_files:
+                    current_pct = 5 + int((processed / total_files) * 45)
+                    self._report(
+                        current_pct,
+                        f"Fájlok parse-olása ({processed}/{total_files})"
                     )
 
-                if not result:
-                    continue
-
                 try:
+                    result = future.result()
+                    if not result:
+                        continue
+                        
+                    if "error" in result:
+                        raise RuntimeError(
+                            f"Nem sikerült a '{result['rel_path']}' fájl beolvasása: {result['error']}"
+                        )
+
+                    rel_path = result["rel_path"]
+                    dir_path = result["dir_path"]
+
+                    # Szinkronizált betöltés: itt már a fő szálban vagyunk, biztonságos írni a gráfot
                     for node in result.get("nodes", []):
                         self._graph_builder.add_node(node["id"], node["type"], **node)
 
@@ -165,7 +196,7 @@ class AnalyzerService:
                                 {
                                     "node_id": node["id"],
                                     "source_module_id": node.get("module_id", rel_path),
-                                    "dir_path": self._file_system.dirname(full_path),
+                                    "dir_path": dir_path,
                                     "source": node.get("import_source"),
                                     "names": node.get("imported_names", []),
                                 }
@@ -176,7 +207,7 @@ class AnalyzerService:
 
                 except Exception as e:
                     raise RuntimeError(
-                        f"Nem sikerült a '{rel_path}' fájl gráf elemeinek regisztrálása: {str(e)}"
+                        f"Kritikus hiba a fájlok gráf elemeinek regisztrálásakor: {str(e)}"
                     )
 
     def _analyze_graph_placeholder(self):
