@@ -135,11 +135,13 @@
                             <p class="small">Kérlek, add meg a forráskód útvonalát és indítsd el az elemzést.</p>
                         </div>
                         <div id="loadingState" class="d-none flex-column align-items-center justify-content-center flex-grow-1 p-5">
-                            <div class="spinner-border text-primary mb-3" role="status" style="width: 3rem; height: 3rem;"></div>
-                            <h6 id="loadingText" class="text-secondary fw-semibold">Elemzés folyamatban...</h6>
-                            <div class="progress w-50 mt-3" style="height: 10px;">
-                                <div class="progress-bar progress-bar-striped progress-bar-animated w-100" role="progressbar"></div>
+                            <h5 id="loadingText" class="text-secondary fw-bold mb-4" style="letter-spacing: 0.5px;">Elemzés inicializálása...</h5>
+                            
+                            <div class="progress w-75 shadow-sm" style="height: 28px; border-radius: 14px; background-color: #e9ecef; overflow: hidden;">
+                                <div id="analyzeProgressBar" class="progress-bar progress-bar-striped progress-bar-animated bg-primary" role="progressbar" style="width: 0%; transition: width 0.4s ease; font-weight: bold; font-size: 14px;">0%</div>
                             </div>
+                            
+                            <div id="loadingSubText" class="text-muted mt-3 fw-medium" style="font-size: 0.95rem; min-height: 24px;">Kapcsolódás a szerverhez...</div>
                         </div>
                         <div id="errorState" class="d-none flex-column align-items-center justify-content-center flex-grow-1 p-5">
                             <div class="alert alert-danger shadow-sm text-center" role="alert" style="max-width: 600px; width: 100%;">

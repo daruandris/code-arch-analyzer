@@ -235,8 +235,8 @@ class App {
 
     async _analyzeProject(sourceType, sourcePath) {
         try {
-            const loadingMsg = sourceType === 'github' ? "GitHub repo letöltése és elemzése folyamatban..." : "Kód elemzése folyamatban...";
-            this._setUIState('loading', loadingMsg);
+            this._setUIState('loading');
+            this._updateProgress(0, "Kapcsolódás a szerverhez...");
             
             const parseInput = (inputEle) => {
                 if (!inputEle || !inputEle.value) return [];
@@ -248,42 +248,75 @@ class App {
             const defaultExcludes = parseInput(this.ui.defaultExcludesArea);
             const excludes = [...new Set([...defaultExcludes, ...customExcludes])];
             
-            let res;
-            try {
-                res = await fetch('/analyze', {
-                    method: 'POST',
-                    headers: {'Content-type': 'application/json'},
-                    body: JSON.stringify({ type: sourceType, path: sourcePath, include: includes, exclude: excludes })
-                });
-            } catch (networkError) {
-                throw new Error("Hálózati hiba: Nem sikerült kapcsolódni a szerverhez.");
-            }
+            // Lekérés (Fetch) a Stream API-hoz
+            const res = await fetch('/analyze', {
+                method: 'POST',
+                headers: {'Content-type': 'application/json'},
+                body: JSON.stringify({ type: sourceType, path: sourcePath, include: includes, exclude: excludes })
+            });
 
-            const result = await res.json();
             if (!res.ok) {
-                const err = new Error(result.error || "Ismeretlen API hiba történt");
-                err.details = result.details || ""; 
-                throw err;
+                const errorData = await res.json().catch(() => ({}));
+                throw new Error(errorData.error || "Hálózati hiba a kérés során.");
             }
 
-            this.allElements = result.elements || result;
-            if (this.allElements.length === 0) throw new Error("Az elemzés sikeres, de nem található kód a megadott mappában/szűrőkkel.");
+            // Stream Olvasó beállítása
+            const reader = res.body.getReader();
+            const decoder = new TextDecoder();
+            let buffer = "";
 
-            this._populateModuleDropdown();
-            this._applyPreset("ALL"); 
-            this.ui.viewModeSelect.value = "ALL";
+            while (true) {
+                const { value, done } = await reader.read();
+                if (value) {
+                    buffer += decoder.decode(value, { stream: true });
+                    const lines = buffer.split("\n");
+                    buffer = lines.pop(); // Az utolsó, még esetleg befejezetlen sort megtartjuk
 
-            if (this.allElements.length > ELEMENT_TRESHOLD) {
-                this.ui.tglNodeAttr.checked = false;
-                this.ui.tglEdgeCall.checked = false;
-                this._checkCustomState();
+                    for (const line of lines) {
+                        if (!line.trim()) continue;
+                        const data = JSON.parse(line);
+
+                        if (data.type === "progress") {
+                            this._updateProgress(data.progress, data.message);
+                        } 
+                        else if (data.type === "error") {
+                            const err = new Error(data.message);
+                            err.details = data.details || "";
+                            throw err;
+                        } 
+                        else if (data.type === "result") {
+                            this.allElements = data.data.elements || data.data;
+                            
+                            if (this.allElements.length === 0) {
+                                throw new Error("Az elemzés sikeres, de nem található kód a megadott mappában/szűrőkkel.");
+                            }
+
+                            // 85-100% Kliens oldali generálás fázisa
+                            this._updateProgress(90, "Adatok feldolgozása kliens oldalon...");
+                            this._populateModuleDropdown();
+                            this._applyPreset("ALL"); 
+                            this.ui.viewModeSelect.value = "ALL";
+
+                            if (this.allElements.length > ELEMENT_TRESHOLD) {
+                                this.ui.tglNodeAttr.checked = false;
+                                this.ui.tglEdgeCall.checked = false;
+                                this._checkCustomState();
+                            }
+                            this.ui.downloadBtn.disabled = false;
+                            
+                            this._updateProgress(95, "Cytoscape layout kiszámítása (ez nagy gráfoknál időt vehet igénybe)...");
+                            
+                            await this._updateGraph();
+                            
+                            this._updateProgress(100, "Kész!");
+                            setTimeout(() => {
+                                this._setUIState('graph');
+                            }, 400); // Egy pici késleltetés, hogy lehessen látni a 100%-ot
+                        }
+                    }
+                }
+                if (done) break;
             }
-            this.ui.downloadBtn.disabled = false;
-            
-            this._setUIState('loading', "Gráf elrendezése és kirajzolása (ez nagy projekteknél beletelhet egy kis időbe)...");
-            
-            await this._updateGraph();
-            this._setUIState('graph');
 
         } catch (error) {
             console.error(error);
@@ -327,6 +360,30 @@ class App {
             await window.pywebview.api.save_graph_json(dataStr);
         } else {
             this._setUIState("error", "A fájl mentése csak az asztali alkalmazásban (PyWebview) működik.");
+        }
+    }
+
+    _updateProgress(percent, message) {
+        const bar = document.querySelector("#analyzeProgressBar");
+        const subText = document.querySelector("#loadingSubText");
+        const titleText = document.querySelector("#loadingText");
+
+        if (bar) {
+            bar.style.width = `${percent}%`;
+            bar.innerText = `${percent}%`;
+            
+            // Színváltás fázisonként, hogy még jobban nézzen ki
+            bar.className = `progress-bar progress-bar-striped progress-bar-animated ${percent >= 85 ? 'bg-success' : 'bg-primary'}`;
+        }
+        
+        if (subText) subText.innerText = message;
+        
+        if (titleText) {
+            if (percent < 5) titleText.innerText = "Letöltés és előkészítés...";
+            else if (percent < 50) titleText.innerText = "Kód beolvasása és elemzése...";
+            else if (percent < 70) titleText.innerText = "Összefüggések (AI) keresése...";
+            else if (percent < 85) titleText.innerText = "Metrikák és minőségvizsgálat...";
+            else titleText.innerText = "Gráf elrendezése és kirajzolása...";
         }
     }
 }

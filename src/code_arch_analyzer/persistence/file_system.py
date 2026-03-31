@@ -72,3 +72,6 @@ class FileSystem:
 
     def get_extension(self, path: str) -> str:
         return os.path.splitext(path)[1].lower()
+    
+    def basename(self, path: str) -> str:
+        return os.path.basename(path)
