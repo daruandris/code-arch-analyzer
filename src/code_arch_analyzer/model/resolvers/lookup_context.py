@@ -17,7 +17,7 @@ class GraphLookupContext:
         # 1. Csúcsok iterálása
         for n in node_iterator:
             n_type, n_name, n_id = n.get("type"), n.get("name"), n["id"]
-            
+
             # Felesleges pl. az "unknown", vagy a nagyon alap node-okat cache-elni
             if n_type not in ("unknown", "import", "export"):
                 self.node_lookup[n_id] = n

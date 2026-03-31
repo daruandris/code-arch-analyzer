@@ -76,7 +76,7 @@ class EdgeResolver:
                 target = resolved_target if resolved_target else trg
                 edges_to_add.append((src, target, "references", weight))
 
-            # D) Normál élek: NEM CSINÁLUNK SEMMIT! 
+            # D) Normál élek: NEM CSINÁLUNK SEMMIT!
 
         graph_builder.apply_edge_changes(edges_to_delete, edges_to_add)
 

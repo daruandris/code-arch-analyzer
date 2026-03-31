@@ -9,6 +9,7 @@ from code_arch_analyzer.model.ai_manager import AIManager
 from code_arch_analyzer.model.constants import DEFAULT_EXCLUDES
 from code_arch_analyzer.persistence.github_downloader import GithubDownloader
 
+
 def _parse_file_worker(full_path: str, base_path: str, ext: str):
     fs = FileSystem()
     factory = ParserFactory(fs)
@@ -29,6 +30,7 @@ def _parse_file_worker(full_path: str, base_path: str, ext: str):
         return result
     except Exception as e:
         return {"error": str(e), "rel_path": rel_path}
+
 
 class AnalyzerService:
     def __init__(self):
@@ -129,7 +131,7 @@ class AnalyzerService:
         # 85%: JSON Gráf kigenerálása
         self._report(85, "Gráf JSON előállítása átadáshoz...")
         try:
-            return self._graph_builder.build_graph()
+            return self._graph_builder.build_graph_stream(batch_size=2000)
         except Exception as e:
             raise RuntimeError(
                 f"Nem sikerült a gráf cytoscape formátumba való konvertálása : {str(e)}"
@@ -160,20 +162,22 @@ class AnalyzerService:
             # Az as_completed biztosítja, hogy amint egy fájl kész, azonnal feldolgozzuk
             for future in as_completed(future_to_file):
                 processed += 1
-                
+
                 # Progress update kiszámítása és küldése
-                if processed % max(1, total_files // 20) == 0 or processed == total_files:
+                if (
+                    processed % max(1, total_files // 20) == 0
+                    or processed == total_files
+                ):
                     current_pct = 5 + int((processed / total_files) * 45)
                     self._report(
-                        current_pct,
-                        f"Fájlok parse-olása ({processed}/{total_files})"
+                        current_pct, f"Fájlok parse-olása ({processed}/{total_files})"
                     )
 
                 try:
                     result = future.result()
                     if not result:
                         continue
-                        
+
                     if "error" in result:
                         raise RuntimeError(
                             f"Nem sikerült a '{result['rel_path']}' fájl beolvasása: {result['error']}"

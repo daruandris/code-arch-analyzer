@@ -284,9 +284,23 @@ class App {
                             err.details = data.details || "";
                             throw err;
                         } 
-                        else if (data.type === "result") {
-                            this.allElements = data.data.elements || data.data;
+                        else if (data.type === "result_chunk") {
+                            // 1. CHUNKOK GYŰJTÉSE
+                            const chunkElements = data.data.elements || data.data;
                             
+                            // Spread operátorral gyorsan a memóriába fűzzük (a backend 2000-es batch mérete itt biztonságos)
+                            this.allElements.push(...chunkElements);
+                            
+                            // Opcionális: Szép UI visszajelzés streamelés közben
+                            this._updateProgress(85, `Gráf adatainak letöltése... (${this.allElements.length} elem eddig)`);
+                        }
+                        else if (data.type === "result_done" || data.type === "result") {
+                            // 2. FELDOLGOZÁS ÉS RENDERELÉS A VÉGÉN
+                            // (A "result" típust meghagytuk a visszamenőleges kompatibilitás miatt)
+                            if (data.type === "result") {
+                                this.allElements = data.data.elements || data.data;
+                            }
+
                             if (this.allElements.length === 0) {
                                 throw new Error("Az elemzés sikeres, de nem található kód a megadott mappában/szűrőkkel.");
                             }
@@ -297,6 +311,7 @@ class App {
                             this._applyPreset("ALL"); 
                             this.ui.viewModeSelect.value = "ALL";
 
+                            // Nagyon hasznos funkció, amit beépítettél! Automatikus egyszerűsítés nagy gráfoknál.
                             if (this.allElements.length > ELEMENT_TRESHOLD) {
                                 this.ui.tglNodeAttr.checked = false;
                                 this.ui.tglEdgeCall.checked = false;
@@ -306,12 +321,13 @@ class App {
                             
                             this._updateProgress(95, "Cytoscape layout kiszámítása (ez nagy gráfoknál időt vehet igénybe)...");
                             
+                            // Itt fut le a GraphFilter és a render
                             await this._updateGraph();
                             
                             this._updateProgress(100, "Kész!");
                             setTimeout(() => {
                                 this._setUIState('graph');
-                            }, 400); // Egy pici késleltetés, hogy lehessen látni a 100%-ot
+                            }, 400);
                         }
                     }
                 }

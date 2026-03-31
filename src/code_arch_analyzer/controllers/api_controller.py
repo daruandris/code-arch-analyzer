@@ -42,7 +42,14 @@ def analyze():
                 use_ai=use_ai,
                 progress_callback=progress_callback,
             )
-            q.put({"type": "result", "data": result})
+
+            if hasattr(result, "__iter__") and not isinstance(result, dict):
+                for chunk in result:
+                    q.put({"type": "result_chunk", "data": chunk})
+                q.put({"type": "result_done"})
+            else:
+                q.put({"type": "result", "data": result})
+
         except Exception as e:
             error_details = traceback.format_exc()
             q.put({"type": "error", "message": str(e), "details": error_details})
@@ -53,7 +60,7 @@ def analyze():
         while True:
             item = q.get()
             yield json.dumps(item) + "\n"
-            if item["type"] in ("result", "error"):
+            if item["type"] in ("result", "error", "result_done"):
                 break
 
     return Response(generate(), mimetype="application/x-ndjson")

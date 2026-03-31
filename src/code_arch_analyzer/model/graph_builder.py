@@ -148,7 +148,7 @@ class GraphBuilder:
                 )
 
         return {"elements": elements}
-    
+
     def iter_nodes(self):
         for v in self._graph.vs:
             yield v.attributes()
@@ -168,7 +168,7 @@ class GraphBuilder:
             if src in self._node_indices and trg in self._node_indices:
                 src_idx = self._node_indices[src]
                 trg_idx = self._node_indices[trg]
-                
+
                 out_edges = self._graph.incident(src_idx, mode="out")
                 for eid in out_edges:
                     edge = self._graph.es[eid]
@@ -191,3 +191,49 @@ class GraphBuilder:
         if unresolved:
             self._graph.delete_vertices(unresolved)
             self._rebuild_indices()
+
+    def build_graph_stream(self, batch_size: int = 2000):
+        import_node_indices = {v.index for v in self._graph.vs if v["type"] == "import"}
+        batch = []
+
+        # Csúcsok iterálása és chunkolása
+        for v in self._graph.vs:
+            if v.index not in import_node_indices and not v["id"].startswith(
+                "UNRESOLVED_"
+            ):
+                data = {k: val for k, val in v.attributes().items() if val is not None}
+                if "label" not in data:
+                    data["label"] = data.get("name", str(data.get("id")))
+
+                batch.append({"data": data})
+
+                # Ha elértük a batch méretet, kiküldjük, majd ürítjük a listát
+                if len(batch) >= batch_size:
+                    yield {"elements": batch}
+                    batch = []
+
+        # Élek iterálása és chunkolása
+        for i, e in enumerate(self._graph.es):
+            if (
+                e.source not in import_node_indices
+                and e.target not in import_node_indices
+            ):
+                batch.append(
+                    {
+                        "data": {
+                            "id": f"e{i}",
+                            "source": self._graph.vs[e.source]["id"],
+                            "target": self._graph.vs[e.target]["id"],
+                            "label": e["label"],
+                            "weight": e["weight"],
+                        }
+                    }
+                )
+
+                if len(batch) >= batch_size:
+                    yield {"elements": batch}
+                    batch = []
+
+        # Maradék kiküldése
+        if batch:
+            yield {"elements": batch}
