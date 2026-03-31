@@ -2,17 +2,18 @@ from code_arch_analyzer.model.analyzer_service import AnalyzerService
 
 
 def test_analyze_java_single_file(java_parser, read_test_file):
-    code = read_test_file("java", "com", "example", "MainApp.java")
-    result = java_parser.analyze_file("com/example/MainApp.java", code)
+    code = read_test_file("java", "com", "cc", "MainApp.java")
+    result = java_parser.analyze_file("com/cc/MainApp.java", code)
 
     assert result is not None, "A Java parser elhasalt a MainApp.java fájlon!"
     nodes, edges = result["nodes"], result["edges"]
 
     # 1. Modul ellenőrzése
-    module = next((n for n in nodes if n["type"] == "module"), None)
+    target_module_id = "module_com.cc"
+    module = next((n for n in nodes if n["id"] == target_module_id), None)
     assert module is not None
     assert (
-        module["id"] == "module_com.example"
+        module["id"] == "module_com.cc"
     ), "A package alapján kellett volna modulnevet generálni!"
 
     # 2. Osztályok, Enumok, Recordok
@@ -150,7 +151,7 @@ def test_analyze_java_project_integration(get_test_data_dir):
         (
             e
             for e in edges
-            if e.get("source") == "module_com.example"
+            if e.get("source") == "module_com.cc"
             and e.get("target") == ext_class_list["id"]
             and e.get("label") == "imports"
         ),

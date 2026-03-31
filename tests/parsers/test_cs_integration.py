@@ -9,7 +9,8 @@ def test_analyze_cs_models_file(cs_parser, read_test_file):
     nodes = result["nodes"]
 
     # 1. File-scoped névtér modul
-    module = next((n for n in nodes if n["type"] == "module"), None)
+    target_module_id = "module_MyCompany.Models"
+    module = next((n for n in nodes if n["id"] == target_module_id), None)
     assert module is not None
     assert (
         module["id"] == "module_MyCompany.Models"

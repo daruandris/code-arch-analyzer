@@ -57,15 +57,8 @@ class CPPParser(BaseParser):
         matches = query_cursor.matches(tree.root_node)
         processed_ids = set()
 
-        self._collected_nodes.append(
-            {
-                "id": self._module_name,
-                "name": self._module_name,
-                "type": "module",
-                "is_exported": False,
-                "ts_node": tree.root_node,
-            }
-        )
+        parts = self._module_name.split("/")
+        self._module_name = self._build_module_hierarchy(parts, separator="/")
 
         for pattern_index, match_dict in matches:
             for tag, nodes in match_dict.items():
@@ -228,8 +221,9 @@ class CPPParser(BaseParser):
 
         for node in self._collected_nodes:
             if node["type"] == "module":
-                if node["id"] == self._module_name and file_module_needed:
-                    self._graph_nodes.append(node)
+                if node["id"] == self._module_name and not file_module_needed:
+                    continue
+                self._graph_nodes.append(node)
                 continue
 
             if node["type"] == "import":
@@ -245,26 +239,13 @@ class CPPParser(BaseParser):
             for scope in scopes:
                 current_path.append(scope["name"])
                 if scope["type"] == "namespace":
-                    ns_name = "::".join(current_path)
-                    ns_id = f"module_{ns_name}"
+                    ns_id = self._build_module_hierarchy(current_path, separator="::", prefix="module_")
 
                     if ns_id not in namespaces_created:
-                        ns_node = {
-                            "id": ns_id,
-                            "name": ns_name,
-                            "label": scope["name"],
-                            "type": "module",
-                            "is_exported": True,
-                        }
-                        self._graph_nodes.append(ns_node)
-                        namespaces_created[ns_id] = ns_node
+                        namespaces_created[ns_id] = True
 
-                        if parent_id:
-                            self._graph_edges.append((parent_id, ns_id, "contains"))
-                        elif file_module_needed:
-                            self._graph_edges.append(
-                                (self._module_name, ns_id, "contains")
-                            )
+                        if len(current_path) == 1 and file_module_needed:
+                            self._graph_edges.append((self._module_name, ns_id, "contains"))
 
                     parent_id = ns_id
 

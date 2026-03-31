@@ -205,3 +205,39 @@ class BaseParser(ABC):
         edge = (caller_id, target_id, "references")
         if edge not in self._graph_edges:
             self._graph_edges.append(edge)
+
+    def _build_module_hierarchy(self, parts: list, separator: str, prefix: str = "", start_parent_id: str = None) -> str:
+        if not parts:
+            return start_parent_id
+
+        parent_id = start_parent_id
+        current_path = ""
+
+        for part in parts:
+            if current_path:
+                current_path += separator + part
+            else:
+                current_path = part
+
+            node_id = f"{prefix}{current_path}"
+            node_name = current_path
+
+            exists = any(n["id"] == node_id for n in self._collected_nodes)
+            if not exists:
+                self._collected_nodes.append({
+                    "id": node_id,
+                    "name": node_name,
+                    "label": part,
+                    "type": "module",
+                    "is_exported": True,
+                    "ts_node": None
+                })
+
+            if parent_id:
+                edge = (parent_id, node_id, "contains")
+                if edge not in self._graph_edges:
+                    self._graph_edges.append(edge)
+
+            parent_id = node_id
+
+        return parent_id

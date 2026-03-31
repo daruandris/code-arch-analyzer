@@ -28,6 +28,9 @@ class PYParser(BaseParser):
         matches = query_cursor.matches(tree.root_node)
         processed_ids = set()
 
+        parts = self._module_name.split("/")
+        self._module_name = self._build_module_hierarchy(parts, separator="/")
+
         self._collected_nodes.append(
             {
                 "id": self._module_name,
@@ -336,7 +339,7 @@ class PYParser(BaseParser):
             for child in parent.children:
                 if child.type in ("function_definition", "class_definition"):
                     for candidate in self._collected_nodes:
-                        if candidate["ts_node"].id == child.id:
+                        if candidate.get("ts_node") and candidate["ts_node"].id == child.id:
                             return candidate["id"]
         return None
 

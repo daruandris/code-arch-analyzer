@@ -27,29 +27,44 @@ class CSParser(BaseParser):
             ),
             None,
         )
+        dir_name = self._file_system.dirname(self._module_name)
+        base_dir_parts = []
+        
+        # 1. Alap mappa (névtér feletti rész) meghatározása
+        if dir_name and dir_name != ".":
+            if ns_node:
+                name_node = ns_node.child_by_field_name("name")
+                ns_text = name_node.text.decode("utf8") if name_node else "unknown"
+                ns_path = ns_text.replace(".", "/")
+                # Ha a fizikai mappa leképezi a névteret
+                if dir_name.replace("\\", "/").endswith(ns_path):
+                    base_dir = dir_name[:-len(ns_path)].rstrip("/")
+                    if base_dir:
+                        base_dir_parts = base_dir.split("/")
+                else:
+                    base_dir_parts = dir_name.split("/")
+            else:
+                base_dir_parts = dir_name.split("/")
+
+        # 2. Mappa modulok felépítése
+        parent_mod = None
+        if base_dir_parts:
+            parent_mod = self._build_module_hierarchy(base_dir_parts, separator="/")
+
+        # 3. Névtér modulok felépítése (A mappa alá fűzve!)
         if ns_node:
             name_node = ns_node.child_by_field_name("name")
             ns_text = name_node.text.decode("utf8") if name_node else "unknown"
-            self._module_name = f"module_{ns_text}"
+            parts = ns_text.split(".")
+            
+            prefix = f"{parent_mod}/module_" if parent_mod else "module_"
+            self._module_name = self._build_module_hierarchy(parts, separator=".", prefix=prefix, start_parent_id=parent_mod)
         else:
-            dir_name = self._file_system.dirname(self._module_name)
-            if dir_name and dir_name != ".":
-                self._module_name = f"module_{dir_name.replace('/', '.')}"
-            else:
+            if not base_dir_parts:
                 self._module_name = "module_root"
-
-        clean_mod_name = self._module_name.replace("module_", "")
-        self._collected_nodes.append(
-            {
-                "id": self._module_name,
-                "name": clean_mod_name,
-                "label": clean_mod_name,
-                "type": "module",
-                "is_exported": True,
-                "ts_node": tree.root_node,
-            }
-        )
-
+                self._build_module_hierarchy(["root"], separator="", prefix="module_")
+            else:
+                self._module_name = parent_mod
         query_cursor = QueryCursor(self._query)
         matches = query_cursor.matches(tree.root_node)
         processed_ids = set()
