@@ -127,10 +127,13 @@ def test_analyze_cs_processor_file(cs_parser, read_test_file):
 def test_analyze_cs_project_integration(get_test_data_dir):
     test_data_path = get_test_data_dir("cs")
     service = AnalyzerService()
-    result = service.analyze_project(test_data_path)
+    result_stream = service.analyze_project(test_data_path)
+    assert result_stream is not None
 
-    assert result is not None
-    elements = result["elements"]
+    elements = []
+    for chunk in result_stream:
+        elements.extend(chunk["elements"])
+    nodes = [el["data"] for el in elements if "source" not in el["data"]]
     edges = [el["data"] for el in elements if "source" in el["data"]]
 
     # Fájlokon átívelő függőségek

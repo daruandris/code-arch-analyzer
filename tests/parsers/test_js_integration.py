@@ -87,11 +87,12 @@ def test_analyze_project_integration(get_test_data_dir):
     test_data_path = get_test_data_dir("js")
 
     service = AnalyzerService()
-    result = service.analyze_project(test_data_path)
+    result_stream = service.analyze_project(test_data_path)
+    assert result_stream is not None
 
-    assert result is not None
-    assert "elements" in result, "A végső gráfból hiányzik az 'elements' kulcs!"
-    elements = result["elements"]
+    elements = []
+    for chunk in result_stream:
+        elements.extend(chunk["elements"])
 
     nodes = [el["data"] for el in elements if "source" not in el["data"]]
     edges = [el["data"] for el in elements if "source" in el["data"]]
