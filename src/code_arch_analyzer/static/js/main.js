@@ -22,6 +22,12 @@ class App {
             includeInput: document.querySelector("#include_input"),
             excludeInput: document.querySelector("#exclude_input"),
             defaultExcludesArea: document.querySelector("#default_excludes_area"),
+
+            useAiToggle: document.querySelector("#use_ai_toggle"),
+            aiSettingsContainer: document.querySelector("#aiSettingsContainer"),
+            aiProvider: document.querySelector("#ai_provider"),
+            aiModel: document.querySelector("#ai_model"),
+            aiApiKey: document.querySelector("#ai_api_key"),
             
             emptyState: document.querySelector("#emptyState"),
             loadingState: document.querySelector("#loadingState"),
@@ -161,6 +167,14 @@ class App {
                 this._updateGraph();
             });
         });
+
+        this.ui.useAiToggle.addEventListener('change', (e) => {
+            if (e.target.checked) {
+                this.ui.aiSettingsContainer.classList.remove('d-none');
+            } else {
+                this.ui.aiSettingsContainer.classList.add('d-none');
+            }
+        });
     }
 
     _applyPreset(presetKey) {
@@ -243,7 +257,15 @@ class App {
             const res = await fetch('/analyze', {
                 method: 'POST',
                 headers: {'Content-type': 'application/json'},
-                body: JSON.stringify({ type: sourceType, path: sourcePath, include: includes, exclude: excludes })
+                body: JSON.stringify({ 
+                    type: sourceType, 
+                    path: sourcePath, 
+                    include: includes, 
+                    exclude: excludes, 
+                    use_ai: this.ui.useAiToggle.checked,
+                    ai_provider: this.ui.aiProvider.value,
+                    ai_model: this.ui.aiModel.value,
+                    ai_api_key: this.ui.aiApiKey.value })
             });
 
             if (!res.ok) {

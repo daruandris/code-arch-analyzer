@@ -18,14 +18,14 @@ class BaseAIClient(ABC):
 
 
 class GeminiClient(BaseAIClient):
-    def __init__(self, file_system: FileSystem, model_name: str = "gemini-2.5-flash"):
+    def __init__(self, file_system: FileSystem, model_name: str = "gemini-2.5-flash", api_key: str = ""):
         super().__init__(file_system)
 
-        api_key = os.environ.get("GEMINI_API_KEY") or os.environ.get("GOOGLE_API_KEY")
-        if not api_key:
-            raise ValueError("A GEMINI_API_KEY környezeti változó nincs beállítva.")
+        resolved_api_key = api_key or os.environ.get("GEMINI_API_KEY") or os.environ.get("GOOGLE_API_KEY")
+        if not resolved_api_key:
+            raise ValueError("Az API kulcs nincs megadva, és a környezeti változókban sem található!")
 
-        self.client = genai.Client(api_key=api_key)
+        self.client = genai.Client(api_key=resolved_api_key)
         self.model_name = model_name
 
         self.max_tool_calls = 5

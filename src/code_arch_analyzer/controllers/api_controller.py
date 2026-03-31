@@ -21,7 +21,11 @@ def analyze():
     source_path = data.get("path")
     include_list = data.get("include", [])
     exclude_list = data.get("exclude", [])
+    
     use_ai = data.get("use_ai", False)
+    ai_provider = data.get("ai_provider", "gemini")
+    ai_model = data.get("ai_model", "gemini-2.5-flash")
+    ai_api_key = data.get("ai_api_key", "")
 
     if not source_path:
         return jsonify({"error": "Hiányzó elérési út vagy URL", "details": ""}), 400
@@ -40,6 +44,9 @@ def analyze():
                 exclude=exclude_list,
                 source_type=source_type,
                 use_ai=use_ai,
+                ai_provider=ai_provider,
+                ai_model=ai_model,
+                ai_api_key=ai_api_key,
                 progress_callback=progress_callback,
             )
 

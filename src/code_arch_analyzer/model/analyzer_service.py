@@ -62,6 +62,9 @@ class AnalyzerService:
         include: list = None,
         exclude: list = None,
         use_ai: bool = False,
+        ai_provider: str = "gemini",
+        ai_model: str = "gemini-2.5-flash",
+        ai_api_key: str = "",
         source_type: str = "local",
         progress_callback=None,
     ) -> dict:
@@ -73,7 +76,7 @@ class AnalyzerService:
             try:
                 with downloader.download_repo(path) as repo_path:
                     self._report(5, "GitHub repó letöltve. Elemzés előkészítése...")
-                    return self._run_analysis(repo_path, include, exclude, use_ai)
+                    return self._run_analysis(repo_path, include, exclude, use_ai, ai_provider, ai_model, ai_api_key)
             except Exception as e:
                 raise RuntimeError(
                     f"GitHub repó letöltése vagy kicsomagolása nem sikerült: {e!s}"
@@ -84,10 +87,10 @@ class AnalyzerService:
                     f"A megadott helyi mappa nem létezik vagy nem elérhető: {path}"
                 )
             self._report(5, "Helyi fájlok felmérése...")
-            return self._run_analysis(path, include, exclude, use_ai)
+            return self._run_analysis(path, include, exclude, use_ai, ai_provider, ai_model, ai_api_key)
 
     def _run_analysis(
-        self, path: str, include: list, exclude: list, use_ai: bool
+        self, path: str, include: list, exclude: list, use_ai: bool, ai_provider: str, ai_model: str, ai_api_key: str
     ) -> dict:
         # 5-50%: Fájlok beolvasása
         self._report(5, "Statikus kódelemzés indítása...")
@@ -111,7 +114,15 @@ class AnalyzerService:
         if use_ai:
             self._report(55, "AI szemantikai elemzés indítása...")
             try:
-                self._ai_client = GeminiClient(self._file_system)
+                if ai_provider == "gemini":
+                    self._ai_client = GeminiClient(
+                        file_system=self._file_system, 
+                        model_name=ai_model, 
+                        api_key=ai_api_key
+                    )
+                else:
+                    raise ValueError(f"Nem támogatott AI szolgáltató: {ai_provider}")
+
                 self._ai_manager = AIManager(self._ai_client, self._file_system)
                 self._ai_manager.enhance_graph_with_semantic_edges(
                     self._graph_builder, path, include, exclude
