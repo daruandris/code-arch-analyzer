@@ -33,50 +33,52 @@ class EdgeResolver:
         self._resolve_dynamic_edges(graph_builder)
 
     def _resolve_dynamic_edges(self, graph_builder):
-        ctx = GraphLookupContext(graph_builder.get_nodes(), graph_builder.get_edges())
+        ctx = GraphLookupContext(graph_builder.iter_nodes(), graph_builder.iter_edges())
         import_node_ids = {
-            n["id"] for n in graph_builder.get_nodes() if n.get("type") == "import"
+            n["id"] for n in graph_builder.iter_nodes() if n.get("type") == "import"
         }
 
+        edges_to_delete = []
+        edges_to_add = []
+
         # 1. KÖR: Öröklések (inherits, implements) feloldása és a Context frissítése
-        for src, trg, label, weight in graph_builder.get_edges():
+        for src, trg, label, weight in graph_builder.iter_edges():
             if label in ("implements", "inherits") and trg in import_node_ids:
                 new_targets = self._find_real_heritage_sources(trg, src, ctx, label)
                 if new_targets:
+                    edges_to_delete.append((src, trg, label))
                     for new_trg in new_targets:
                         ctx.implements_map.setdefault(src, []).append(new_trg)
 
-        resolved_edges = []
-
-        # 2. KÖR: Az összes él végleges feloldása és rögzítése
-        for src, trg, label, weight in graph_builder.get_edges():
+        # 2. KÖR: Az összes él végleges feloldása
+        for src, trg, label, weight in graph_builder.iter_edges():
             # A) Öröklés/Implements feloldása
             if label in ("implements", "inherits") and trg in import_node_ids:
                 new_targets = self._find_real_heritage_sources(trg, src, ctx, label)
                 if new_targets:
                     for new_trg in new_targets:
                         edge = (src, new_trg, label, weight)
-                        if edge not in resolved_edges:
-                            resolved_edges.append(edge)
-                    continue
+                        if edge not in edges_to_add:
+                            edges_to_add.append(edge)
+                continue
 
             # B) Hívások feloldása
             elif label == "calls" and trg.startswith("UNRESOLVED_"):
+                edges_to_delete.append((src, trg, label))
                 resolved_target = self._resolve_call(trg, ctx, src)
                 target = resolved_target if resolved_target else trg
-                resolved_edges.append((src, target, "calls", weight))
+                edges_to_add.append((src, target, "calls", weight))
 
             # C) Hivatkozások feloldása
             elif label == "references" and trg.startswith("UNRESOLVED_ATTR"):
+                edges_to_delete.append((src, trg, label))
                 resolved_target = self._resolve_attr(trg, ctx)
                 target = resolved_target if resolved_target else trg
-                resolved_edges.append((src, target, "references", weight))
+                edges_to_add.append((src, target, "references", weight))
 
-            # D) Normál élek
-            else:
-                resolved_edges.append((src, trg, label, weight))
+            # D) Normál élek: NEM CSINÁLUNK SEMMIT! 
 
-        graph_builder.set_edges(resolved_edges)
+        graph_builder.apply_edge_changes(edges_to_delete, edges_to_add)
 
     def _resolve_call(self, unresolved_target, ctx: GraphLookupContext, caller_id=None):
         parts = unresolved_target.split(":")

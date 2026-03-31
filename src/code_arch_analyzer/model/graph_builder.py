@@ -148,3 +148,46 @@ class GraphBuilder:
                 )
 
         return {"elements": elements}
+    
+    def iter_nodes(self):
+        for v in self._graph.vs:
+            yield v.attributes()
+
+    def iter_edges(self):
+        for e in self._graph.es:
+            yield (
+                self._graph.vs[e.source]["id"],
+                self._graph.vs[e.target]["id"],
+                e["label"],
+                e["weight"],
+            )
+
+    def apply_edge_changes(self, edges_to_delete: list, edges_to_add: list) -> None:
+        eids_to_delete = []
+        for src, trg, label in edges_to_delete:
+            if src in self._node_indices and trg in self._node_indices:
+                src_idx = self._node_indices[src]
+                trg_idx = self._node_indices[trg]
+                
+                out_edges = self._graph.incident(src_idx, mode="out")
+                for eid in out_edges:
+                    edge = self._graph.es[eid]
+                    if edge.target == trg_idx and edge["label"] == label:
+                        eids_to_delete.append(eid)
+                        break
+
+        if eids_to_delete:
+            self._graph.delete_edges(eids_to_delete)
+
+        for src, trg, label, weight in edges_to_add:
+            self.add_edge(src, trg, label, weight)
+
+        unresolved = [
+            v.index
+            for v in self._graph.vs
+            if v["id"].startswith("UNRESOLVED_")
+            or (v["type"] == "unknown" and self._graph.degree(v.index) == 0)
+        ]
+        if unresolved:
+            self._graph.delete_vertices(unresolved)
+            self._rebuild_indices()
