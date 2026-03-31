@@ -45,8 +45,9 @@ def test_analyze_java_single_file(java_parser, read_test_file):
         "attribute_instanceCount" in e[1] for e in ref_edges
     ), "A statikus attribútum hivatkozás hiányzik!"
 
+    
     unresolved_call_target = (
-        "UNRESOLVED_THIS:process:class_MainApp@method_process_0args:1"
+        "UNRESOLVED_THIS:process:class_com.cc.MainApp@method_process_0args:1"
     )
     assert any(
         e[1] == unresolved_call_target for e in call_edges
@@ -99,8 +100,8 @@ def test_analyze_java_project_integration(get_test_data_dir):
         implements_edge is not None
     ), "Az AbstractMachine -> Base implements él hiányzik!"
 
-    process_0args_id = "class_MainApp@method_process_0args"
-    process_1args_id = "class_MainApp@method_process_1args"
+    process_0args_id = "class_com.cc.MainApp@method_process_0args"
+    process_1args_id = "class_com.cc.MainApp@method_process_1args"
 
     call_edge = next(
         (

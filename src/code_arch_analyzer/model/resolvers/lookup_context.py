@@ -23,7 +23,7 @@ class GraphLookupContext:
                 self.node_lookup[n_id] = n
 
             if n_name:
-                self.name_to_id[n_name] = n_id
+                self.name_to_id.setdefault(n_name, []).append(n_id)
                 if n_type == "method":
                     self.method_lookup.setdefault(n_name, []).append(n_id)
                 elif n_type == "function":

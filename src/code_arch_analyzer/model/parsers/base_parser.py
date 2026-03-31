@@ -1,4 +1,5 @@
 from abc import ABC, abstractmethod
+from code_arch_analyzer.model.constants import LANGUAGE_EXTENSIONS
 
 
 class BaseParser(ABC):
@@ -30,11 +31,19 @@ class BaseParser(ABC):
         tree = self._parser.parse(source_bytes)
         self._extract_data(tree)
 
+        ext = "." + path.split(".")[-1].lower() if "." in path else "unknown"
+        node_language = "unknown"
+        for lang, exts in LANGUAGE_EXTENSIONS.items():
+            if ext in exts:
+                node_language = lang
+                break
+
         final_nodes = []
         for n in self._graph_nodes:
             node_copy = n.copy()
             if "ts_node" in node_copy:
                 del node_copy["ts_node"]
+            node_copy["language"] = node_language
             final_nodes.append(node_copy)
 
         return {"nodes": final_nodes, "edges": self._graph_edges}
@@ -150,7 +159,6 @@ class BaseParser(ABC):
         return None
 
     def _is_known_attribute(self, class_id: str, attr_name: str) -> bool:
-        """Ellenőrzi, hogy az adott attribútum be van-e regisztrálva az osztályhoz."""
         expected_id = f"{class_id}@attribute_{attr_name}"
         for n in self._collected_nodes:
             if n.get("id") == expected_id:

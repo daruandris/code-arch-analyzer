@@ -72,7 +72,7 @@ class EdgeResolver:
             # C) Hivatkozások feloldása
             elif label == "references" and trg.startswith("UNRESOLVED_ATTR"):
                 edges_to_delete.append((src, trg, label))
-                resolved_target = self._resolve_attr(trg, ctx)
+                resolved_target = self._resolve_attr(trg, ctx, caller_id=src)
                 target = resolved_target if resolved_target else trg
                 edges_to_add.append((src, target, "references", weight))
 
@@ -123,8 +123,11 @@ class EdgeResolver:
         ctx: GraphLookupContext,
         caller_id=None,
     ):
-        receiver_id = ctx.name_to_id.get(receiver_name)
-        if receiver_id:
+        receiver_ids = ctx.name_to_id.get(receiver_name, [])
+        for receiver_id in receiver_ids:
+            if not self._is_same_language(caller_id, receiver_id, ctx):
+                continue
+                
             r_type = ctx.node_lookup.get(receiver_id, {}).get("type")
             if r_type in ("class", "abstractclass", "interface", "extclass"):
                 resolved = self._find_method_in_class(
@@ -152,7 +155,7 @@ class EdgeResolver:
 
         candidates = ctx.method_lookup.get(target_name, [])
         if candidates:
-            valid_candidates = candidates
+            valid_candidates = [c for c in candidates if self._is_same_language(caller_id, c, ctx)]
             if arg_count is not None:
                 valid_candidates = [
                     c
@@ -161,7 +164,7 @@ class EdgeResolver:
                 ]
 
             if not valid_candidates:
-                return candidates[0]
+                return None
 
             if caller_id:
                 for c_id in valid_candidates:
@@ -193,33 +196,39 @@ class EdgeResolver:
         for lookup in (ctx.func_lookup, ctx.method_lookup):
             candidates = lookup.get(target_name, [])
             if candidates:
+                valid_candidates = [c for c in candidates if self._is_same_language(caller_id, c, ctx)]
                 if arg_count is not None:
-                    for c_id in candidates:
+                    for c_id in valid_candidates:
                         if (
                             ctx.node_lookup.get(c_id, {}).get("param_count")
                             == arg_count
                         ):
                             return c_id
-                return candidates[0]
+                if valid_candidates:
+                    return valid_candidates[0]
         return None
 
-    def _resolve_attr(self, unresolved_target, ctx: GraphLookupContext):
+    def _resolve_attr(self, unresolved_target, ctx: GraphLookupContext, caller_id=None):
         parts = unresolved_target.split(":")
         target_name = parts[1]
         class_id = parts[2] if len(parts) > 2 and parts[2] != "None" else None
 
         if class_id:
-            resolved = ctx.class_attrs.get(class_id, {}).get(target_name)
-            if resolved:
-                return resolved
-
-            for parent_class_id in ctx.implements_map.get(class_id, []):
-                resolved = ctx.class_attrs.get(parent_class_id, {}).get(target_name)
+            if self._is_same_language(caller_id, class_id, ctx):
+                resolved = ctx.class_attrs.get(class_id, {}).get(target_name)
                 if resolved:
                     return resolved
 
+                for parent_class_id in ctx.implements_map.get(class_id, []):
+                    resolved = ctx.class_attrs.get(parent_class_id, {}).get(target_name)
+                    if resolved:
+                        return resolved
+
         if target_name in ctx.attr_lookup:
-            return ctx.attr_lookup[target_name][0]
+            valid_candidates = [c for c in ctx.attr_lookup[target_name] if self._is_same_language(caller_id, c, ctx)]
+            if valid_candidates:
+                return valid_candidates[0]
+                
         return None
 
     def _find_method_in_class(
@@ -299,3 +308,21 @@ class EdgeResolver:
         graph_builder.add_edge(parent_mod_id, item_id, "contains")
         self._external_items[key] = item_id
         return item_id
+
+    def _is_same_language(self, caller_id: str, target_id: str, ctx: GraphLookupContext) -> bool:
+        if not caller_id or not target_id:
+            return True
+            
+        caller_node = ctx.node_lookup.get(caller_id)
+        target_node = ctx.node_lookup.get(target_id)
+        
+        if not caller_node or not target_node:
+            return True
+            
+        caller_lang = caller_node.get("language")
+        target_lang = target_node.get("language")
+        
+        if not caller_lang or not target_lang or caller_lang == "unknown" or target_lang == "unknown":
+            return True
+            
+        return caller_lang == target_lang

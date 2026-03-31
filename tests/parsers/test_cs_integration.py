@@ -118,7 +118,7 @@ def test_analyze_cs_processor_file(cs_parser, read_test_file):
     ), "Hiányzik az Id property hivatkozás (references) él!"
 
     unresolved_call_target = (
-        "UNRESOLVED_THIS:Process:class_DataProcessor@method_Process_0args:1"
+        "UNRESOLVED_THIS:Process:class_MyCompany.Services.DataProcessor@method_Process_0args:1"
     )
     assert any(
         e[1] == unresolved_call_target for e in call_edges
@@ -178,9 +178,9 @@ def test_analyze_cs_project_integration(get_test_data_dir):
         using_edge is not None
     ), "Hiányzik a fájlokon átívelő imports él a névterek között (using MyCompany.Models)!"
 
-    process_0args_id = "class_DataProcessor@method_Process_0args"
-    process_1args_id = "class_DataProcessor@method_Process_1args"
-    attr_id = "class_DataProcessor@attribute_Id"
+    process_0args_id = "class_MyCompany.Services.DataProcessor@method_Process_0args"
+    process_1args_id = "class_MyCompany.Services.DataProcessor@method_Process_1args"
+    attr_id = "class_MyCompany.Services.DataProcessor@attribute_Id"
 
     call_edge = next(
         (

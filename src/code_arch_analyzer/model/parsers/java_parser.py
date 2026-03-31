@@ -87,7 +87,13 @@ class JAVAParser(BaseParser):
                         )
 
                         if details["type"] in ("class", "abstractclass", "interface"):
-                            details["id"] = f"class_{details['name']}"
+                            if parent_class_id:
+                                fqn = f"{parent_class_id}.{details['name']}"
+                            else:
+                                mod_prefix = self._module_name.replace("module_", "")
+                                fqn = f"{mod_prefix}.{details['name']}" if mod_prefix != "root" else details["name"]
+                                
+                            details["id"] = f"class_{fqn}"
                             details["heritage"] = self._extract_heritage(node)
                         elif details["type"] == "import":
                             details["id"] = (
