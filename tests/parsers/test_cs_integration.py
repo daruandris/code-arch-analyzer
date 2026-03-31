@@ -133,7 +133,6 @@ def test_analyze_cs_project_integration(get_test_data_dir):
     elements = []
     for chunk in result_stream:
         elements.extend(chunk["elements"])
-    nodes = [el["data"] for el in elements if "source" not in el["data"]]
     edges = [el["data"] for el in elements if "source" in el["data"]]
 
     # Fájlokon átívelő függőségek
