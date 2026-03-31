@@ -36,16 +36,16 @@ def test_analyze_main_app_single_file(py_parser, read_test_file):
         ),
         None,
     )
-    assert (
-        power_status is not None
-    ), "Nem találta meg a 'power_status' példányváltozót (attribútumot)!"
+    assert power_status is not None, (
+        "Nem találta meg a 'power_status' példányváltozót (attribútumot)!"
+    )
 
     ref_edge = next(
         (e for e in edges if e[2] == "references" and "power_status" in e[1]), None
     )
-    assert (
-        ref_edge is not None
-    ), "A 'references' él hiányzik a self.power_status módosításánál!"
+    assert ref_edge is not None, (
+        "A 'references' él hiányzik a self.power_status módosításánál!"
+    )
 
     contains_power_status = next(
         (
@@ -57,9 +57,9 @@ def test_analyze_main_app_single_file(py_parser, read_test_file):
         ),
         None,
     )
-    assert (
-        contains_power_status is not None
-    ), "Hiba a struktúrában: a 'power_status' attribútum nem a SmartEngine osztály contains éle alá került!"
+    assert contains_power_status is not None, (
+        "Hiba a struktúrában: a 'power_status' attribútum nem a SmartEngine osztály contains éle alá került!"
+    )
 
 
 def test_analyze_py_project_integration(get_test_data_dir):
@@ -129,17 +129,17 @@ def test_analyze_py_project_integration(get_test_data_dir):
         None,
     )
 
-    assert (
-        i_processor is not None
-    ), "Nem ismeri fel a Protocol alapú interfészt (IProcessor)!"
-    assert (
-        base_device is not None
-    ), "Nem ismeri fel az ABC alapú absztrakt osztályt (BaseDevice)!"
+    assert i_processor is not None, (
+        "Nem ismeri fel a Protocol alapú interfészt (IProcessor)!"
+    )
+    assert base_device is not None, (
+        "Nem ismeri fel az ABC alapú absztrakt osztályt (BaseDevice)!"
+    )
     assert smart_engine is not None, "Nem ismeri fel a SmartEngine osztályt!"
     assert track_exec is not None, "Nem találta meg a dekorátor függvényt!"
-    assert (
-        process_method is not None
-    ), "Nem találta meg a 'process' metódust a SmartEngine-ben!"
+    assert process_method is not None, (
+        "Nem találta meg a 'process' metódust a SmartEngine-ben!"
+    )
 
     inherits_edge = next(
         (
@@ -151,9 +151,9 @@ def test_analyze_py_project_integration(get_test_data_dir):
         ),
         None,
     )
-    assert (
-        inherits_edge is not None
-    ), "Hiányzik az öröklődési él a SmartEngine és a BaseDevice között!"
+    assert inherits_edge is not None, (
+        "Hiányzik az öröklődési él a SmartEngine és a BaseDevice között!"
+    )
 
     implements_edge = next(
         (
@@ -165,9 +165,9 @@ def test_analyze_py_project_integration(get_test_data_dir):
         ),
         None,
     )
-    assert (
-        implements_edge is not None
-    ), "Hiányzik a megvalósítási él a SmartEngine és az IProcessor között!"
+    assert implements_edge is not None, (
+        "Hiányzik a megvalósítási él a SmartEngine és az IProcessor között!"
+    )
 
     dec_call_edge = next(
         (
@@ -179,9 +179,9 @@ def test_analyze_py_project_integration(get_test_data_dir):
         ),
         None,
     )
-    assert (
-        dec_call_edge is not None
-    ), "Hiányzik a 'calls' él a process metódus és a @track_execution dekorátor között!"
+    assert dec_call_edge is not None, (
+        "Hiányzik a 'calls' él a process metódus és a @track_execution dekorátor között!"
+    )
 
     global_call_edge = next(
         (
@@ -193,9 +193,9 @@ def test_analyze_py_project_integration(get_test_data_dir):
         ),
         None,
     )
-    assert (
-        global_call_edge is not None
-    ), "Hiányzik a 'calls' él a process() és a global_init() között!"
+    assert global_call_edge is not None, (
+        "Hiányzik a 'calls' él a process() és a global_init() között!"
+    )
 
     diagnostic_method = next(
         (
@@ -205,9 +205,9 @@ def test_analyze_py_project_integration(get_test_data_dir):
         ),
         None,
     )
-    assert (
-        diagnostic_method is not None
-    ), "Nem találta meg a 'diagnostic' metódust az ősosztályban!"
+    assert diagnostic_method is not None, (
+        "Nem találta meg a 'diagnostic' metódust az ősosztályban!"
+    )
 
     diagnostic_call_edge = next(
         (
@@ -219,6 +219,6 @@ def test_analyze_py_project_integration(get_test_data_dir):
         ),
         None,
     )
-    assert (
-        diagnostic_call_edge is not None
-    ), "Hiba az EdgeResolver-ben: A self.diagnostic() hívás nem lett feloldva az ősosztály metódusára!"
+    assert diagnostic_call_edge is not None, (
+        "Hiba az EdgeResolver-ben: A self.diagnostic() hívás nem lett feloldva az ősosztály metódusára!"
+    )

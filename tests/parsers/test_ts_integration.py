@@ -6,9 +6,9 @@ def test_analyze_main_ts_single_file(ts_parser, read_test_file):
     rel_path = "main.ts"
 
     result = ts_parser.analyze_file(rel_path, code)
-    assert (
-        result is not None
-    ), "A parser None-t adott vissza! Biztosan mentetted a fájltartalmat?"
+    assert result is not None, (
+        "A parser None-t adott vissza! Biztosan mentetted a fájltartalmat?"
+    )
 
     nodes = result["nodes"]
     edges = result["edges"]
@@ -42,9 +42,9 @@ def test_analyze_main_ts_single_file(ts_parser, read_test_file):
         (n for n in nodes if n.get("name") == "name" and n.get("type") == "attribute"),
         None,
     )
-    assert (
-        name_attr is not None
-    ), "Nem találta meg a konstruktorban definiált 'name' attribútumot!"
+    assert name_attr is not None, (
+        "Nem találta meg a konstruktorban definiált 'name' attribútumot!"
+    )
 
     make_sound_method = next(
         (
@@ -65,9 +65,9 @@ def test_analyze_main_ts_single_file(ts_parser, read_test_file):
         (e for e in edges if e[2] == "references" and "UNRESOLVED_ATTR:status" in e[1]),
         None,
     )
-    assert (
-        ref_edge is not None
-    ), "Hiányzik a 'references' él a this.status hivatkozásnál!"
+    assert ref_edge is not None, (
+        "Hiányzik a 'references' él a this.status hivatkozásnál!"
+    )
 
     call_edge = next(
         (e for e in edges if e[2] == "calls" and e[1] == breathe_method["id"]), None
@@ -173,9 +173,9 @@ def test_analyze_ts_project_integration(get_test_data_dir):
         ),
         None,
     )
-    assert (
-        resolved_func_call is not None
-    ), "A 'calculateDogYears' függvény hívása nem lett feloldva a gráfban!"
+    assert resolved_func_call is not None, (
+        "A 'calculateDogYears' függvény hívása nem lett feloldva a gráfban!"
+    )
 
     # 1. new Dog() példányosítás ellenőrzése
     dog_constructor = next(
@@ -198,9 +198,9 @@ def test_analyze_ts_project_integration(get_test_data_dir):
         ),
         None,
     )
-    assert (
-        new_dog_call is not None
-    ), "Hiányzik a 'new Dog()' példányosítás (calls) éle a főmodulból!"
+    assert new_dog_call is not None, (
+        "Hiányzik a 'new Dog()' példányosítás (calls) éle a főmodulból!"
+    )
 
     # 2. IAnimal interfész metódusainak ellenőrzése
     ianimal_contains_edges = [
@@ -208,9 +208,9 @@ def test_analyze_ts_project_integration(get_test_data_dir):
         for e in edges
         if e.get("source") == ianimal_interface["id"] and e.get("label") == "contains"
     ]
-    assert (
-        len(ianimal_contains_edges) >= 2
-    ), "Az IAnimal interfésznek tartalmaznia kell a makeSound és move metódusokat!"
+    assert len(ianimal_contains_edges) >= 2, (
+        "Az IAnimal interfésznek tartalmaznia kell a makeSound és move metódusokat!"
+    )
 
     # 3. AbstractCreature absztrakt metódusának ellenőrzése
     abs_contains_edges = [
@@ -218,9 +218,9 @@ def test_analyze_ts_project_integration(get_test_data_dir):
         for e in edges
         if e.get("source") == abs_creature["id"] and e.get("label") == "contains"
     ]
-    assert (
-        len(abs_contains_edges) >= 2
-    ), "Az AbstractCreature-nek tartalmaznia kell a breathe és sleep metódusokat!"
+    assert len(abs_contains_edges) >= 2, (
+        "Az AbstractCreature-nek tartalmaznia kell a breathe és sleep metódusokat!"
+    )
 
     # 4. Box interfész contents attribútumának ellenőrzése
     box_interface = next(
@@ -233,6 +233,6 @@ def test_analyze_ts_project_integration(get_test_data_dir):
         for e in edges
         if e.get("source") == box_interface["id"] and e.get("label") == "contains"
     ]
-    assert (
-        len(box_contains_edges) >= 1
-    ), "A Box interfésznek tartalmaznia kell a 'contents' attribútumot!"
+    assert len(box_contains_edges) >= 1, (
+        "A Box interfésznek tartalmaznia kell a 'contents' attribútumot!"
+    )

@@ -10,9 +10,9 @@ def test_analyze_c_header_structs(c_parser, read_test_file):
     point_struct = next(
         (n for n in nodes if n["name"] == "Point" and n["type"] == "class"), None
     )
-    assert (
-        point_struct is not None
-    ), "A Point struktúrának szerepelnie kell a math_utils.h-ban."
+    assert point_struct is not None, (
+        "A Point struktúrának szerepelnie kell a math_utils.h-ban."
+    )
 
 
 def test_analyze_c_main_calls(c_parser, read_test_file):
@@ -29,9 +29,9 @@ def test_analyze_c_main_calls(c_parser, read_test_file):
     )
 
     assert main_func is not None, "A main függvény nem található a csomópontok között."
-    assert (
-        log_func is not None
-    ), "A log_operation függvény nem található a csomópontok között."
+    assert log_func is not None, (
+        "A log_operation függvény nem található a csomópontok között."
+    )
     assert (
         main_func["id"],
         log_func["id"],
@@ -41,9 +41,9 @@ def test_analyze_c_main_calls(c_parser, read_test_file):
     point_in_main = next(
         (n for n in nodes if n["name"] == "Point" and n["type"] == "class"), None
     )
-    assert (
-        point_in_main is None
-    ), "Az app_main.c nem deklarálhatja a Point osztályt, csak példányosítja!"
+    assert point_in_main is None, (
+        "Az app_main.c nem deklarálhatja a Point osztályt, csak példányosítja!"
+    )
 
 
 def test_c_post_process_no_unknown_nodes(c_parser, read_test_file):
@@ -64,6 +64,6 @@ def test_c_post_process_no_unknown_nodes(c_parser, read_test_file):
     final_nodes = gb.get_nodes()
     unknown_nodes = [n for n in final_nodes if n["type"] == "unknown"]
 
-    assert (
-        len(unknown_nodes) == 0
-    ), f"Nem maradhatnak 'unknown' csúcsok a post_process után! Találtak: {unknown_nodes}"
+    assert len(unknown_nodes) == 0, (
+        f"Nem maradhatnak 'unknown' csúcsok a post_process után! Találtak: {unknown_nodes}"
+    )

@@ -89,6 +89,6 @@ def test_analyze_full_project_cross_language_and_folders(get_test_data_dir):
                 }
             )
 
-    assert (
-        len(cross_language_edges) == 0
-    ), f"Nyelveken átívelő illegális éleket találtam: {cross_language_edges}"
+    assert len(cross_language_edges) == 0, (
+        f"Nyelveken átívelő illegális éleket találtam: {cross_language_edges}"
+    )

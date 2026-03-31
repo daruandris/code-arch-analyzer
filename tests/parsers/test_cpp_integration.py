@@ -11,9 +11,9 @@ def test_analyze_standard_cpp_foo_module(cpp_parser, read_test_file):
     i_proc = next(n for n in nodes if n["name"] == "Tech::IProcessor")
     core_eng = next(n for n in nodes if n["name"] == "CoreEngine")
 
-    assert (
-        base_dev["type"] == "abstractclass"
-    ), "A BaseDevice-nek abstractclass-nak kell lennie!"
+    assert base_dev["type"] == "abstractclass", (
+        "A BaseDevice-nek abstractclass-nak kell lennie!"
+    )
     assert i_proc["type"] == "interface", "Az IProcessor-nak interface-nek kell lennie!"
     assert core_eng["type"] == "class"
     assert any(
@@ -34,9 +34,9 @@ def test_analyze_standard_cpp_foo_module(cpp_parser, read_test_file):
         (e for e in c_edges if e[0] == process_id and e[2] == "references"), None
     )
     assert ref_edge is not None
-    assert (
-        ref_edge[1] == history_attr_id
-    ), "A history referenciának megoldatlan CoreEngine attribútumra kell mutatnia a nyers elemzés során!"
+    assert ref_edge[1] == history_attr_id, (
+        "A history referenciának megoldatlan CoreEngine attribútumra kell mutatnia a nyers elemzés során!"
+    )
 
 
 def test_analyze_advanced_cpp_features(cpp_parser, read_test_file):
@@ -61,9 +61,9 @@ def test_analyze_advanced_cpp_features(cpp_parser, read_test_file):
     cache_node = next(
         (n for n in nodes if n["name"] == "Architecture::SmartCache::CacheNode"), None
     )
-    assert (
-        cache_node is not None
-    ), "A beágyazott CacheNode osztály FQN neve hibás, vagy hiányzik!"
+    assert cache_node is not None, (
+        "A beágyazott CacheNode osztály FQN neve hibás, vagy hiányzik!"
+    )
 
     cpp_code = read_test_file("cpp", "advanced_features.cpp")
     res_cpp = cpp_parser.analyze_file("advanced_features.cpp", cpp_code)
@@ -76,9 +76,9 @@ def test_analyze_advanced_cpp_features(cpp_parser, read_test_file):
     ]
 
     assert len(save_methods) == 2, "Nem találta meg mindkét túlterhelt save metódust!"
-    assert (
-        save_methods[0]["id"] != save_methods[1]["id"]
-    ), "A túlterhelt metódusok ID-ja nem lehet azonos!"
+    assert save_methods[0]["id"] != save_methods[1]["id"], (
+        "A túlterhelt metódusok ID-ja nem lehet azonos!"
+    )
 
 
 def test_cpp_post_process_no_unknown_nodes(cpp_parser, read_test_file):
@@ -117,6 +117,6 @@ def test_cpp_post_process_no_unknown_nodes(cpp_parser, read_test_file):
     final_nodes = gb.get_nodes()
     unknown_nodes = [n for n in final_nodes if n["type"] == "unknown"]
 
-    assert (
-        len(unknown_nodes) == 0
-    ), f"Nem maradhatnak 'unknown' csúcsok a post_process után! Találtak: {[n['id'] for n in unknown_nodes]}"
+    assert len(unknown_nodes) == 0, (
+        f"Nem maradhatnak 'unknown' csúcsok a post_process után! Találtak: {[n['id'] for n in unknown_nodes]}"
+    )

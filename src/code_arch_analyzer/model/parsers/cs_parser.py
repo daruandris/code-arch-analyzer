@@ -485,7 +485,9 @@ class CSParser(BaseParser):
             target_id = f"UNRESOLVED_METHOD:{target_name}:{receiver_name}:{arg_str}"
         else:
             class_id = (
-                caller_id.split("@", maxsplit=1)[0] if caller_id and "@" in caller_id else None
+                caller_id.split("@", maxsplit=1)[0]
+                if caller_id and "@" in caller_id
+                else None
             )
             if class_id and class_id.startswith("class_"):
                 target_id = f"UNRESOLVED_THIS:{target_name}:{caller_id}:{arg_str}"

@@ -47,9 +47,9 @@ def test_analyze_foo_js_integration(js_parser, read_test_file):
         ),
         None,
     )
-    assert (
-        require_import is not None
-    ), "Nem találta meg a require('old-school-lib') importot!"
+    assert require_import is not None, (
+        "Nem találta meg a require('old-school-lib') importot!"
+    )
 
     # --- ÉLEK (Edges) ELLENŐRZÉSE ---
     assert len(edges) > 0, "A parser nem talált éleket!"
@@ -63,24 +63,24 @@ def test_analyze_foo_js_integration(js_parser, read_test_file):
         ),
         None,
     )
-    assert (
-        contains_edge is not None
-    ), "A 'contains' él hiányzik a Foo és a doSomething között!"
+    assert contains_edge is not None, (
+        "A 'contains' él hiányzik a Foo és a doSomething között!"
+    )
 
     calls_edge = next(
         (e for e in edges if e[2] == "calls" and e[1] == do_something["id"]), None
     )
-    assert (
-        calls_edge is not None
-    ), "A 'calls' él hiányzik a doAnotherThing és a doSomething között!"
+    assert calls_edge is not None, (
+        "A 'calls' él hiányzik a doAnotherThing és a doSomething között!"
+    )
 
     ref_edge = next(
         (e for e in edges if e[2] == "references" and "UNRESOLVED_ATTR:status" in e[1]),
         None,
     )
-    assert (
-        ref_edge is not None
-    ), "A 'references' él hiányzik a this.status attribútum hivatkozásnál!"
+    assert ref_edge is not None, (
+        "A 'references' él hiányzik a this.status attribútum hivatkozásnál!"
+    )
 
 
 def test_analyze_project_integration(get_test_data_dir):
@@ -123,9 +123,9 @@ def test_analyze_project_integration(get_test_data_dir):
         ),
         None,
     )
-    assert (
-        inherits_edge is not None
-    ), "Hiányzik az öröklődési (inherits) él a 'Foo' és az 'A' között!"
+    assert inherits_edge is not None, (
+        "Hiányzik az öröklődési (inherits) él a 'Foo' és az 'A' között!"
+    )
 
     import_edge = next(
         (
@@ -137,9 +137,9 @@ def test_analyze_project_integration(get_test_data_dir):
         ),
         None,
     )
-    assert (
-        import_edge is not None
-    ), f"Hiányzik az imports él a '{main_module_id}' és a Foo osztály között!"
+    assert import_edge is not None, (
+        f"Hiányzik az imports él a '{main_module_id}' és a Foo osztály között!"
+    )
 
     hello_world_method = next(
         (
@@ -161,9 +161,9 @@ def test_analyze_project_integration(get_test_data_dir):
         ),
         None,
     )
-    assert (
-        contains_hw_edge is not None
-    ), "Az 'A' osztály nem tartalmazza a 'helloWorld' metódust (hiányzó contains él)!"
+    assert contains_hw_edge is not None, (
+        "Az 'A' osztály nem tartalmazza a 'helloWorld' metódust (hiányzó contains él)!"
+    )
 
     foo_do_something = next(
         (
@@ -173,9 +173,9 @@ def test_analyze_project_integration(get_test_data_dir):
         ),
         None,
     )
-    assert (
-        foo_do_something is not None
-    ), "Nem találta meg a 'doSomething' metódust a 'Foo' osztályban!"
+    assert foo_do_something is not None, (
+        "Nem találta meg a 'doSomething' metódust a 'Foo' osztályban!"
+    )
 
     contains_ds_edge = next(
         (
@@ -187,9 +187,9 @@ def test_analyze_project_integration(get_test_data_dir):
         ),
         None,
     )
-    assert (
-        contains_ds_edge is not None
-    ), "A 'Foo' osztály nem tartalmazza a 'doSomething' metódust (hiányzó contains él)!"
+    assert contains_ds_edge is not None, (
+        "A 'Foo' osztály nem tartalmazza a 'doSomething' metódust (hiányzó contains él)!"
+    )
 
     super_call_edge = next(
         (
@@ -201,18 +201,18 @@ def test_analyze_project_integration(get_test_data_dir):
         ),
         None,
     )
-    assert (
-        super_call_edge is not None
-    ), "Hiba az EdgeResolver-ben: A super.doSomething() hívás nem lett feloldva a Foo.doSomething() metódusra!"
+    assert super_call_edge is not None, (
+        "Hiba az EdgeResolver-ben: A super.doSomething() hívás nem lett feloldva a Foo.doSomething() metódusra!"
+    )
 
     # --- TEST.JS SPECIFIKUS ELLENŐRZÉSEK ---
     vehicle_class = next(
         (n for n in nodes if n.get("label") == "Vehicle" and n.get("type") == "class"),
         None,
     )
-    assert (
-        vehicle_class is not None
-    ), "Nem találta meg a 'Vehicle' osztályt a test.js-ből!"
+    assert vehicle_class is not None, (
+        "Nem találta meg a 'Vehicle' osztályt a test.js-ből!"
+    )
 
     vehicle_inherits_edge = next(
         (
@@ -224,9 +224,9 @@ def test_analyze_project_integration(get_test_data_dir):
         ),
         None,
     )
-    assert (
-        vehicle_inherits_edge is not None
-    ), "Hiányzik az öröklődési (inherits) él a 'Foo' és a 'Vehicle' között!"
+    assert vehicle_inherits_edge is not None, (
+        "Hiányzik az öröklődési (inherits) él a 'Foo' és a 'Vehicle' között!"
+    )
 
     arrow_func = next(
         (
@@ -246,9 +246,9 @@ def test_analyze_project_integration(get_test_data_dir):
     )
 
     assert arrow_func is not None, "Nem találta meg az 'arrowFunc' nyílfüggvényt!"
-    assert (
-        expr_func is not None
-    ), "Nem találta meg az 'expressionFunc' függvénykifejezést!"
+    assert expr_func is not None, (
+        "Nem találta meg az 'expressionFunc' függvénykifejezést!"
+    )
 
     ext_module = next(
         (
@@ -258,9 +258,9 @@ def test_analyze_project_integration(get_test_data_dir):
         ),
         None,
     )
-    assert (
-        ext_module is not None
-    ), "A 'some-external-lib' nem jött létre külső modulként (extmodule)!"
+    assert ext_module is not None, (
+        "A 'some-external-lib' nem jött létre külső modulként (extmodule)!"
+    )
 
     req_module = next(
         (
@@ -270,9 +270,9 @@ def test_analyze_project_integration(get_test_data_dir):
         ),
         None,
     )
-    assert (
-        req_module is not None
-    ), "A 'runtime-loaded-lib' nem jött létre külső modulként (extmodule)!"
+    assert req_module is not None, (
+        "A 'runtime-loaded-lib' nem jött létre külső modulként (extmodule)!"
+    )
 
     test_module_id = vehicle_class["id"].split("@")[0]
 
@@ -286,6 +286,6 @@ def test_analyze_project_integration(get_test_data_dir):
         ),
         None,
     )
-    assert (
-        call_arrow is not None
-    ), "Hiányzik a globális 'calls' él a test.js és az arrowFunc között!"
+    assert call_arrow is not None, (
+        "Hiányzik a globális 'calls' él a test.js és az arrowFunc között!"
+    )

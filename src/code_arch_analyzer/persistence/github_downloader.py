@@ -68,9 +68,7 @@ class GithubDownloader:
                     "A letöltött adat megsérült, vagy  nem érvényes ZIP fájl."
                 )
             except Exception as e:
-                raise RuntimeError(
-                    f"Váratlan hiba a fájlok kicsomagolása során: {e!s}"
-                )
+                raise RuntimeError(f"Váratlan hiba a fájlok kicsomagolása során: {e!s}")
 
             try:
                 extracted_items = os.listdir(extract_dir)

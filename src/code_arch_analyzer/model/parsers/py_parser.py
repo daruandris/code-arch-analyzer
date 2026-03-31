@@ -56,7 +56,6 @@ class PYParser(BaseParser):
 
                     details = self._create_node_details(tag, node, match_dict)
                     if details:
-
                         if details["type"] == "attribute":
                             class_id = self._find_enclosing_class(node)
                             node_id = (

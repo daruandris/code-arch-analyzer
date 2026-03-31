@@ -63,9 +63,9 @@ def test_determine_class_type_interface_protocol(py_parser, raw_py_parser):
 
     heritage = [("inherits", "Protocol")]
     class_type = py_parser._determine_class_type(class_node, heritage)
-    assert (
-        class_type == "interface"
-    ), "A Protocol-ból öröklő osztálynak interface-nek kell lennie!"
+    assert class_type == "interface", (
+        "A Protocol-ból öröklő osztálynak interface-nek kell lennie!"
+    )
 
 
 def test_determine_class_type_abstract_abc(py_parser, raw_py_parser):
@@ -75,9 +75,9 @@ def test_determine_class_type_abstract_abc(py_parser, raw_py_parser):
 
     heritage = [("inherits", "ABC")]
     class_type = py_parser._determine_class_type(class_node, heritage)
-    assert (
-        class_type == "abstractclass"
-    ), "Az ABC-ből öröklő (nem teljesen üres) osztály absztrakt!"
+    assert class_type == "abstractclass", (
+        "Az ABC-ből öröklő (nem teljesen üres) osztály absztrakt!"
+    )
 
 
 def test_determine_class_type_interface_all_empty(py_parser, raw_py_parser):
@@ -87,9 +87,9 @@ def test_determine_class_type_interface_all_empty(py_parser, raw_py_parser):
 
     heritage = []
     class_type = py_parser._determine_class_type(class_node, heritage)
-    assert (
-        class_type == "interface"
-    ), "Ha minden metódus üres/NotImplemented, akkor az interface!"
+    assert class_type == "interface", (
+        "Ha minden metódus üres/NotImplemented, akkor az interface!"
+    )
 
 
 def test_determine_class_type_normal_class(py_parser, raw_py_parser):
@@ -124,9 +124,9 @@ def test_build_edges_attribute_parent(py_parser, raw_py_parser):
     )
 
     assert class_node is not None, "A parser nem találta az osztályt!"
-    assert (
-        attr_node is not None
-    ), "A parser nem találta a példányváltozót (attribútumot)!"
+    assert attr_node is not None, (
+        "A parser nem találta a példányváltozót (attribútumot)!"
+    )
 
     contains_edge = next(
         (
@@ -138,6 +138,6 @@ def test_build_edges_attribute_parent(py_parser, raw_py_parser):
         ),
         None,
     )
-    assert (
-        contains_edge is not None
-    ), "Az attribútum nem az osztályhoz lett bekötve (hiányzó contains él)!"
+    assert contains_edge is not None, (
+        "Az attribútum nem az osztályhoz lett bekötve (hiányzó contains él)!"
+    )

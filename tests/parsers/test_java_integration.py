@@ -12,9 +12,9 @@ def test_analyze_java_single_file(java_parser, read_test_file):
     target_module_id = "module_com.cc"
     module = next((n for n in nodes if n["id"] == target_module_id), None)
     assert module is not None
-    assert (
-        module["id"] == "module_com.cc"
-    ), "A package alapján kellett volna modulnevet generálni!"
+    assert module["id"] == "module_com.cc", (
+        "A package alapján kellett volna modulnevet generálni!"
+    )
 
     # 2. Osztályok, Enumok, Recordok
     main_class = next(
@@ -33,24 +33,24 @@ def test_analyze_java_single_file(java_parser, read_test_file):
     assert main_class is not None, "Nem találta meg a MainApp osztályt!"
     assert record_node is not None, "A Java 14+ record-ot nem osztályként dolgozta fel!"
 
-    assert (
-        enum_node is None
-    ), "Az enum-nak nem szabad osztályként szerepelnie a gráfban!"
+    assert enum_node is None, (
+        "Az enum-nak nem szabad osztályként szerepelnie a gráfban!"
+    )
 
     # 3. Élek: Hivatkozás attribútumra és túlterhelt metódus hívása
     call_edges = [e for e in edges if e[2] == "calls"]
     ref_edges = [e for e in edges if e[2] == "references"]
 
-    assert any(
-        "attribute_instanceCount" in e[1] for e in ref_edges
-    ), "A statikus attribútum hivatkozás hiányzik!"
+    assert any("attribute_instanceCount" in e[1] for e in ref_edges), (
+        "A statikus attribútum hivatkozás hiányzik!"
+    )
 
     unresolved_call_target = (
         "UNRESOLVED_THIS:process:class_com.cc.MainApp@method_process_0args:1"
     )
-    assert any(
-        e[1] == unresolved_call_target for e in call_edges
-    ), f"Hiányzik vagy hibás a belső this.process(1) nyers hívási él! Elvárt cél: {unresolved_call_target}"
+    assert any(e[1] == unresolved_call_target for e in call_edges), (
+        f"Hiányzik vagy hibás a belső this.process(1) nyers hívási él! Elvárt cél: {unresolved_call_target}"
+    )
 
 
 def test_analyze_java_project_integration(get_test_data_dir):
@@ -92,12 +92,12 @@ def test_analyze_java_project_integration(get_test_data_dir):
         None,
     )
 
-    assert (
-        inherits_edge is not None
-    ), "A MainApp -> AbstractMachine inherits él hiányzik!"
-    assert (
-        implements_edge is not None
-    ), "Az AbstractMachine -> Base implements él hiányzik!"
+    assert inherits_edge is not None, (
+        "A MainApp -> AbstractMachine inherits él hiányzik!"
+    )
+    assert implements_edge is not None, (
+        "Az AbstractMachine -> Base implements él hiányzik!"
+    )
 
     process_0args_id = "class_com.cc.MainApp@method_process_0args"
     process_1args_id = "class_com.cc.MainApp@method_process_1args"
@@ -110,12 +110,12 @@ def test_analyze_java_project_integration(get_test_data_dir):
         ),
         None,
     )
-    assert (
-        call_edge is not None
-    ), "A calls él hiányzik a process() metódusból a teljes elemzés után!"
-    assert (
-        call_edge.get("target") == process_1args_id
-    ), f"A process(1) hívás rossz célpontra mutat: {call_edge.get('target')}. Elvárt: {process_1args_id}"
+    assert call_edge is not None, (
+        "A calls él hiányzik a process() metódusból a teljes elemzés után!"
+    )
+    assert call_edge.get("target") == process_1args_id, (
+        f"A process(1) hívás rossz célpontra mutat: {call_edge.get('target')}. Elvárt: {process_1args_id}"
+    )
 
     # Extmodule és Extclass ellenőrzése
     ext_mod_util = next(
@@ -140,12 +140,12 @@ def test_analyze_java_project_integration(get_test_data_dir):
     )
 
     assert ext_mod_util is not None, "A java.util (implicit) extmodule hiányzik!"
-    assert (
-        ext_mod_concurrent is not None
-    ), "A java.util.concurrent (wildcard) extmodule hiányzik!"
-    assert (
-        ext_class_list is not None
-    ), "A java.util.List explicit import extclass hiányzik!"
+    assert ext_mod_concurrent is not None, (
+        "A java.util.concurrent (wildcard) extmodule hiányzik!"
+    )
+    assert ext_class_list is not None, (
+        "A java.util.List explicit import extclass hiányzik!"
+    )
 
     import_edge = next(
         (
@@ -175,9 +175,9 @@ def test_analyze_java_project_integration(get_test_data_dir):
         ),
         None,
     )
-    assert (
-        anon_process_method is not None
-    ), "Nem találta meg az anonim osztály process() metódusát!"
+    assert anon_process_method is not None, (
+        "Nem találta meg az anonim osztály process() metódusát!"
+    )
 
     anon_call_edge = next(
         (
@@ -189,6 +189,6 @@ def test_analyze_java_project_integration(get_test_data_dir):
         ),
         None,
     )
-    assert (
-        anon_call_edge is not None
-    ), "Hiba az EdgeResolver-ben: Az anon.process() hívás nem a lokális anonim osztályra lett feloldva!"
+    assert anon_call_edge is not None, (
+        "Hiba az EdgeResolver-ben: Az anon.process() hívás nem a lokális anonim osztályra lett feloldva!"
+    )

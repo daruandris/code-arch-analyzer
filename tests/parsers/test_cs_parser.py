@@ -60,9 +60,9 @@ def test_create_node_details_for_method_with_param_count(cs_parser, raw_cs_parse
     assert details is not None
     assert details["name"] == "Calculate", "A név nem a bázisnév lett!"
     assert details["type"] == "method", "A típus nem 'method'!"
-    assert (
-        details["param_count"] == 2
-    ), "A paraméterek számát (2) nem jól határozta meg!"
+    assert details["param_count"] == 2, (
+        "A paraméterek számát (2) nem jól határozta meg!"
+    )
 
 
 def test_create_node_details_for_property(cs_parser, raw_cs_parser):
@@ -73,9 +73,9 @@ def test_create_node_details_for_property(cs_parser, raw_cs_parser):
     details = cs_parser._create_node_details("decl.attribute", property_node)
     assert details is not None
     assert details["name"] == "Age", "Nem találta meg a property nevét!"
-    assert (
-        details["type"] == "attribute"
-    ), "A property-t nem 'attribute'-ként azonosította!"
+    assert details["type"] == "attribute", (
+        "A property-t nem 'attribute'-ként azonosította!"
+    )
 
 
 def test_create_node_details_for_abstract_class(cs_parser, raw_cs_parser):
@@ -86,6 +86,6 @@ def test_create_node_details_for_abstract_class(cs_parser, raw_cs_parser):
     details = cs_parser._create_node_details("decl.class", class_node)
     assert details is not None
     assert details["name"] == "BaseHandler"
-    assert (
-        details["type"] == "abstractclass"
-    ), "Nem ismerte fel az absztrakt osztályt az 'abstract' kulcsszó alapján!"
+    assert details["type"] == "abstractclass", (
+        "Nem ismerte fel az absztrakt osztályt az 'abstract' kulcsszó alapján!"
+    )
