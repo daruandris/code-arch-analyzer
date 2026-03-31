@@ -479,9 +479,8 @@ class CPPParser(BaseParser):
                     text = child.text.decode("utf8").replace(" ", "")
                     if "=0;" in text:
                         has_pure_virtual = True
-                    else:
-                        if "~" not in text:
-                            has_regular_method = True
+                    elif "~" not in text:
+                        has_regular_method = True
                 else:
                     has_attribute = True
             elif child.type == "function_definition":

@@ -76,7 +76,7 @@ class AnalyzerService:
                     return self._run_analysis(repo_path, include, exclude, use_ai)
             except Exception as e:
                 raise RuntimeError(
-                    f"GitHub repó letöltése vagy kicsomagolása nem sikerült: {str(e)}"
+                    f"GitHub repó letöltése vagy kicsomagolása nem sikerült: {e!s}"
                 )
         else:
             if not self._file_system.is_dir(path):
@@ -104,7 +104,7 @@ class AnalyzerService:
             self._report(55, "Statikus gráf élei összekötve.")
         except Exception as e:
             raise RuntimeError(
-                f"A referenciák vagy parserek utófeldolgozása nem sikerült: {str(e)}"
+                f"A referenciák vagy parserek utófeldolgozása nem sikerült: {e!s}"
             )
 
         # 55-70%: AI elemzés
@@ -118,7 +118,7 @@ class AnalyzerService:
                 )
                 self._report(70, "AI elemzés sikeresen befejeződött.")
             except Exception as e:
-                raise RuntimeError(f"AI alapú élkeresés nem sikerült: {str(e)}")
+                raise RuntimeError(f"AI alapú élkeresés nem sikerült: {e!s}")
         else:
             self._report(70, "AI elemzés kikapcsolva. Lépés átugrása.")
 
@@ -134,7 +134,7 @@ class AnalyzerService:
             return self._graph_builder.build_graph_stream(batch_size=2000)
         except Exception as e:
             raise RuntimeError(
-                f"Nem sikerült a gráf cytoscape formátumba való konvertálása : {str(e)}"
+                f"Nem sikerült a gráf cytoscape formátumba való konvertálása : {e!s}"
             )
 
     def _scan_and_parse(self, path: str, include: list, exclude: list):
@@ -143,7 +143,7 @@ class AnalyzerService:
                 self._file_system.scan_directory(path, include, exclude)
             )
         except Exception as e:
-            raise RuntimeError(f"Nem sikerült beolvasni a könyvtárat: {str(e)}")
+            raise RuntimeError(f"Nem sikerült beolvasni a könyvtárat: {e!s}")
 
         total_files = len(files_to_scan)
         if total_files == 0:
@@ -211,7 +211,7 @@ class AnalyzerService:
 
                 except Exception as e:
                     raise RuntimeError(
-                        f"Kritikus hiba a fájlok gráf elemeinek regisztrálásakor: {str(e)}"
+                        f"Kritikus hiba a fájlok gráf elemeinek regisztrálásakor: {e!s}"
                     )
 
     def _analyze_graph_placeholder(self):

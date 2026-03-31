@@ -100,6 +100,6 @@ class AIManager:
                     print(f"  + [{edge_type}] {src} -> {trg} (Indok: {reason})")
 
         except json.JSONDecodeError as e:
-            print(f"[HIBA] Az AI válasza nem volt valid JSON. Részletek: {str(e)}")
+            print(f"[HIBA] Az AI válasza nem volt valid JSON. Részletek: {e!s}")
             print(f"Nyers válasz:\n{raw_json}")
-            raise ValueError(f"Az AI válasza nem volt valid JSON. Részletek: {str(e)}")
+            raise ValueError(f"Az AI válasza nem volt valid JSON. Részletek: {e!s}")

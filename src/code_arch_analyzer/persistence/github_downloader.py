@@ -69,7 +69,7 @@ class GithubDownloader:
                 )
             except Exception as e:
                 raise RuntimeError(
-                    f"Váratlan hiba a fájlok kicsomagolása során: {str(e)}"
+                    f"Váratlan hiba a fájlok kicsomagolása során: {e!s}"
                 )
 
             try:
@@ -92,7 +92,7 @@ class GithubDownloader:
                     final_source_path = target_path
             except Exception as e:
                 raise RuntimeError(
-                    f"Nem sikerült beolvasni az ideiglenes fájlokat: {str(e)}"
+                    f"Nem sikerült beolvasni az ideiglenes fájlokat: {e!s}"
                 )
 
             yield final_source_path

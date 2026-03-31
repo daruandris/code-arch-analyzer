@@ -31,7 +31,7 @@ class BaseParser(ABC):
         tree = self._parser.parse(source_bytes)
         self._extract_data(tree)
 
-        ext = "." + path.split(".")[-1].lower() if "." in path else "unknown"
+        ext = "." + path.rsplit(".", maxsplit=1)[-1].lower() if "." in path else "unknown"
         node_language = "unknown"
         for lang, exts in LANGUAGE_EXTENSIONS.items():
             if ext in exts:

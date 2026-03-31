@@ -61,12 +61,11 @@ class CSParser(BaseParser):
             self._module_name = self._build_module_hierarchy(
                 parts, separator=".", prefix=prefix, start_parent_id=parent_mod
             )
+        elif not base_dir_parts:
+            self._module_name = "module_root"
+            self._build_module_hierarchy(["root"], separator="", prefix="module_")
         else:
-            if not base_dir_parts:
-                self._module_name = "module_root"
-                self._build_module_hierarchy(["root"], separator="", prefix="module_")
-            else:
-                self._module_name = parent_mod
+            self._module_name = parent_mod
         query_cursor = QueryCursor(self._query)
         matches = query_cursor.matches(tree.root_node)
         processed_ids = set()
@@ -486,7 +485,7 @@ class CSParser(BaseParser):
             target_id = f"UNRESOLVED_METHOD:{target_name}:{receiver_name}:{arg_str}"
         else:
             class_id = (
-                caller_id.split("@")[0] if caller_id and "@" in caller_id else None
+                caller_id.split("@", maxsplit=1)[0] if caller_id and "@" in caller_id else None
             )
             if class_id and class_id.startswith("class_"):
                 target_id = f"UNRESOLVED_THIS:{target_name}:{caller_id}:{arg_str}"

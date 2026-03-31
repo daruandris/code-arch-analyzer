@@ -39,3 +39,21 @@ exclude = '''
 '''
 [tool.ruff]
 exclude = ["tests/test_data"]
+
+[tool.ruff.lint]
+select = [
+    "E",   # pycodestyle errors (alapértelmezett)
+    "F",   # pyflakes (alapértelmezett - nem használt importok, változók)
+    "W",   # pycodestyle warnings
+    "B",   # flake8-bugbear (nem használt ciklusváltozók, gyakori hibák)
+    "N",   # pep8-naming (névadási konvenciók kikényszerítése)
+    "ARG", # flake8-unused-arguments (nem használt függvényparaméterek)
+    "C90", # mccabe (komplexitás ellenőrzés)
+    "PL",  # Pylint (általános kódminőség, refaktorálási javaslatok)
+    "RUF", # Ruff saját szabályai
+    "SIM", # flake8-simplify (bonyolult kódok egyszerűsítése, pl. if-else összevonások)
+]
+
+ignore = [
+    # Például: "PLR0913", # Ha nem akarod, hogy a Pylint szóljon a túl sok függvény argumentum miatt
+]

@@ -369,7 +369,7 @@ class PYParser(BaseParser):
                     )
 
     def _find_class_by_name(self, name: str):
-        base_name = name.split(".")[-1]
+        base_name = name.rsplit(".", maxsplit=1)[-1]
         for node in self._collected_nodes:
             if node.get("name") == base_name and node.get("type") in (
                 "class",
