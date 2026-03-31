@@ -239,13 +239,17 @@ class CPPParser(BaseParser):
             for scope in scopes:
                 current_path.append(scope["name"])
                 if scope["type"] == "namespace":
-                    ns_id = self._build_module_hierarchy(current_path, separator="::", prefix="module_")
+                    ns_id = self._build_module_hierarchy(
+                        current_path, separator="::", prefix="module_"
+                    )
 
                     if ns_id not in namespaces_created:
                         namespaces_created[ns_id] = True
 
                         if len(current_path) == 1 and file_module_needed:
-                            self._graph_edges.append((self._module_name, ns_id, "contains"))
+                            self._graph_edges.append(
+                                (self._module_name, ns_id, "contains")
+                            )
 
                     parent_id = ns_id
 

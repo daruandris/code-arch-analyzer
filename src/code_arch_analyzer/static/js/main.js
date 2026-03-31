@@ -1,15 +1,6 @@
 import { GraphManager } from './graph.js';
 import { GraphFilter } from './graphFilter.js';
-import { ELEMENT_TRESHOLD, TYPES } from './config.js';
-
-// NÉZETEK DEFINÍCIÓJA (1 = bekapcsolva, 0 = kikapcsolva)
-const PRESETS = {
-    ALL:         { m:1, c:1, f:1, a:1, x:1, eCon:1, eImp:1, eInh:1, eCal:1 },
-    STRUCTURAL:  { m:1, c:1, f:1, a:1, x:0, eCon:1, eImp:0, eInh:0, eCal:0 }, 
-    MODULAR:     { m:1, c:0, f:0, a:0, x:1, eCon:0, eImp:1, eInh:0, eCal:0 }, 
-    INHERITANCE: { m:1, c:1, f:0, a:0, x:1, eCon:1, eImp:0, eInh:1, eCal:0 }, 
-    CALL:        { m:0, c:0, f:1, a:0, x:0, eCon:0, eImp:0, eInh:0, eCal:1 }  
-};
+import { ELEMENT_TRESHOLD, TYPES, PRESETS } from './config.js';
 
 class App {
     constructor() {

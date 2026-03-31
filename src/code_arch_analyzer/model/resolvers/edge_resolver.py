@@ -127,7 +127,7 @@ class EdgeResolver:
         for receiver_id in receiver_ids:
             if not self._is_same_language(caller_id, receiver_id, ctx):
                 continue
-                
+
             r_type = ctx.node_lookup.get(receiver_id, {}).get("type")
             if r_type in ("class", "abstractclass", "interface", "extclass"):
                 resolved = self._find_method_in_class(
@@ -155,7 +155,9 @@ class EdgeResolver:
 
         candidates = ctx.method_lookup.get(target_name, [])
         if candidates:
-            valid_candidates = [c for c in candidates if self._is_same_language(caller_id, c, ctx)]
+            valid_candidates = [
+                c for c in candidates if self._is_same_language(caller_id, c, ctx)
+            ]
             if arg_count is not None:
                 valid_candidates = [
                     c
@@ -196,7 +198,9 @@ class EdgeResolver:
         for lookup in (ctx.func_lookup, ctx.method_lookup):
             candidates = lookup.get(target_name, [])
             if candidates:
-                valid_candidates = [c for c in candidates if self._is_same_language(caller_id, c, ctx)]
+                valid_candidates = [
+                    c for c in candidates if self._is_same_language(caller_id, c, ctx)
+                ]
                 if arg_count is not None:
                     for c_id in valid_candidates:
                         if (
@@ -225,10 +229,14 @@ class EdgeResolver:
                         return resolved
 
         if target_name in ctx.attr_lookup:
-            valid_candidates = [c for c in ctx.attr_lookup[target_name] if self._is_same_language(caller_id, c, ctx)]
+            valid_candidates = [
+                c
+                for c in ctx.attr_lookup[target_name]
+                if self._is_same_language(caller_id, c, ctx)
+            ]
             if valid_candidates:
                 return valid_candidates[0]
-                
+
         return None
 
     def _find_method_in_class(
@@ -309,20 +317,27 @@ class EdgeResolver:
         self._external_items[key] = item_id
         return item_id
 
-    def _is_same_language(self, caller_id: str, target_id: str, ctx: GraphLookupContext) -> bool:
+    def _is_same_language(
+        self, caller_id: str, target_id: str, ctx: GraphLookupContext
+    ) -> bool:
         if not caller_id or not target_id:
             return True
-            
+
         caller_node = ctx.node_lookup.get(caller_id)
         target_node = ctx.node_lookup.get(target_id)
-        
+
         if not caller_node or not target_node:
             return True
-            
+
         caller_lang = caller_node.get("language")
         target_lang = target_node.get("language")
-        
-        if not caller_lang or not target_lang or caller_lang == "unknown" or target_lang == "unknown":
+
+        if (
+            not caller_lang
+            or not target_lang
+            or caller_lang == "unknown"
+            or target_lang == "unknown"
+        ):
             return True
-            
+
         return caller_lang == target_lang

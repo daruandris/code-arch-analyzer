@@ -29,7 +29,7 @@ class CSParser(BaseParser):
         )
         dir_name = self._file_system.dirname(self._module_name)
         base_dir_parts = []
-        
+
         # 1. Alap mappa (névtér feletti rész) meghatározása
         if dir_name and dir_name != ".":
             if ns_node:
@@ -38,7 +38,7 @@ class CSParser(BaseParser):
                 ns_path = ns_text.replace(".", "/")
                 # Ha a fizikai mappa leképezi a névteret
                 if dir_name.replace("\\", "/").endswith(ns_path):
-                    base_dir = dir_name[:-len(ns_path)].rstrip("/")
+                    base_dir = dir_name[: -len(ns_path)].rstrip("/")
                     if base_dir:
                         base_dir_parts = base_dir.split("/")
                 else:
@@ -56,9 +56,11 @@ class CSParser(BaseParser):
             name_node = ns_node.child_by_field_name("name")
             ns_text = name_node.text.decode("utf8") if name_node else "unknown"
             parts = ns_text.split(".")
-            
+
             prefix = f"{parent_mod}/module_" if parent_mod else "module_"
-            self._module_name = self._build_module_hierarchy(parts, separator=".", prefix=prefix, start_parent_id=parent_mod)
+            self._module_name = self._build_module_hierarchy(
+                parts, separator=".", prefix=prefix, start_parent_id=parent_mod
+            )
         else:
             if not base_dir_parts:
                 self._module_name = "module_root"
@@ -98,8 +100,12 @@ class CSParser(BaseParser):
                                 fqn = f"{parent_class_id}.{details['name']}"
                             else:
                                 mod_prefix = self._module_name.replace("module_", "")
-                                fqn = f"{mod_prefix}.{details['name']}" if mod_prefix != "root" else details["name"]
-                                
+                                fqn = (
+                                    f"{mod_prefix}.{details['name']}"
+                                    if mod_prefix != "root"
+                                    else details["name"]
+                                )
+
                             details["id"] = f"class_{fqn}"
                             details["heritage"] = self._extract_heritage(node)
                         elif details["type"] == "import":

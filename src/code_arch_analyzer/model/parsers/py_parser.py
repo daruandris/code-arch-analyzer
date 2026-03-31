@@ -339,7 +339,10 @@ class PYParser(BaseParser):
             for child in parent.children:
                 if child.type in ("function_definition", "class_definition"):
                     for candidate in self._collected_nodes:
-                        if candidate.get("ts_node") and candidate["ts_node"].id == child.id:
+                        if (
+                            candidate.get("ts_node")
+                            and candidate["ts_node"].id == child.id
+                        ):
                             return candidate["id"]
         return None
 

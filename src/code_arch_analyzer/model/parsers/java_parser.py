@@ -20,18 +20,23 @@ class JAVAParser(BaseParser):
             (c for c in tree.root_node.children if c.type == "package_declaration"),
             None,
         )
-        
+
         dir_name = self._file_system.dirname(self._module_name)
         base_dir_parts = []
-        
+
         # 1. Alap mappa (package feletti rész) meghatározása
         if dir_name and dir_name != ".":
             if pkg_node:
-                pkg_text = pkg_node.text.decode("utf8").replace("package", "").replace(";", "").strip()
+                pkg_text = (
+                    pkg_node.text.decode("utf8")
+                    .replace("package", "")
+                    .replace(";", "")
+                    .strip()
+                )
                 pkg_path = pkg_text.replace(".", "/")
                 # Ha a fizikai mappa pontosan leképezi a package-et (pl. src/com/cc -> com/cc)
                 if dir_name.replace("\\", "/").endswith(pkg_path):
-                    base_dir = dir_name[:-len(pkg_path)].rstrip("/")
+                    base_dir = dir_name[: -len(pkg_path)].rstrip("/")
                     if base_dir:
                         base_dir_parts = base_dir.split("/")
                 else:
@@ -46,11 +51,18 @@ class JAVAParser(BaseParser):
 
         # 3. Package modulok felépítése (A mappa alá fűzve!)
         if pkg_node:
-            pkg_text = pkg_node.text.decode("utf8").replace("package", "").replace(";", "").strip()
+            pkg_text = (
+                pkg_node.text.decode("utf8")
+                .replace("package", "")
+                .replace(";", "")
+                .strip()
+            )
             parts = pkg_text.split(".")
-            
+
             prefix = f"{parent_mod}/module_" if parent_mod else "module_"
-            self._module_name = self._build_module_hierarchy(parts, separator=".", prefix=prefix, start_parent_id=parent_mod)
+            self._module_name = self._build_module_hierarchy(
+                parts, separator=".", prefix=prefix, start_parent_id=parent_mod
+            )
         else:
             if not base_dir_parts:
                 self._module_name = "module_root"
@@ -91,8 +103,12 @@ class JAVAParser(BaseParser):
                                 fqn = f"{parent_class_id}.{details['name']}"
                             else:
                                 mod_prefix = self._module_name.replace("module_", "")
-                                fqn = f"{mod_prefix}.{details['name']}" if mod_prefix != "root" else details["name"]
-                                
+                                fqn = (
+                                    f"{mod_prefix}.{details['name']}"
+                                    if mod_prefix != "root"
+                                    else details["name"]
+                                )
+
                             details["id"] = f"class_{fqn}"
                             details["heritage"] = self._extract_heritage(node)
                         elif details["type"] == "import":

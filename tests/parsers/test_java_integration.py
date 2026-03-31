@@ -45,7 +45,6 @@ def test_analyze_java_single_file(java_parser, read_test_file):
         "attribute_instanceCount" in e[1] for e in ref_edges
     ), "A statikus attribútum hivatkozás hiányzik!"
 
-    
     unresolved_call_target = (
         "UNRESOLVED_THIS:process:class_com.cc.MainApp@method_process_0args:1"
     )

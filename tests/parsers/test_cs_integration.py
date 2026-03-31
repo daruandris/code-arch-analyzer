@@ -117,9 +117,7 @@ def test_analyze_cs_processor_file(cs_parser, read_test_file):
         e[1] == id_prop["id"] for e in ref_edges
     ), "Hiányzik az Id property hivatkozás (references) él!"
 
-    unresolved_call_target = (
-        "UNRESOLVED_THIS:Process:class_MyCompany.Services.DataProcessor@method_Process_0args:1"
-    )
+    unresolved_call_target = "UNRESOLVED_THIS:Process:class_MyCompany.Services.DataProcessor@method_Process_0args:1"
     assert any(
         e[1] == unresolved_call_target for e in call_edges
     ), f"Hiányzik vagy hibás a belső this.Process(1) nyers hívási él! Elvárt cél: {unresolved_call_target}"
