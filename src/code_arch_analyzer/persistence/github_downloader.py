@@ -1,5 +1,5 @@
 import urllib.request
-import urllib.error  # <-- Ez kell a hálózati hibák bontásához
+import urllib.error
 import zipfile
 import tempfile
 import os
@@ -10,14 +10,20 @@ from contextlib import contextmanager
 class GithubDownloader:
     @contextmanager
     def download_repo(self, url: str):
-        match = re.search(r"github\.com/([^/]+)/([^/.]+)", url)
+        match = re.search(r"github\.com/([^/]+)/([^/]+)(?:/tree/([^/]+)/(.*))?", url)
         if not match:
             raise ValueError(
                 "Érvénytelen GitHub URL formátum. Példa: https://github.com/user/repo"
             )
 
-        owner, repo = match.groups()
-        api_url = f"https://api.github.com/repos/{owner}/{repo}/zipball"
+        owner = match.group(1)
+        repo = match.group(2)
+        branch = match.group(3)
+        subfolder_path = match.group(4)
+        if branch:
+            api_url = f"https://api.github.com/repos/{owner}/{repo}/zipball/{branch}"
+        else:
+            api_url = f"https://api.github.com/repos/{owner}/{repo}/zipball"
 
         with tempfile.TemporaryDirectory() as temp_dir:
             zip_path = os.path.join(temp_dir, "repo.zip")
@@ -74,6 +80,16 @@ class GithubDownloader:
                     final_source_path = os.path.join(extract_dir, extracted_items[0])
                 else:
                     final_source_path = extract_dir
+
+                if subfolder_path:
+                    target_path = os.path.join(
+                        final_source_path, os.path.normpath(subfolder_path)
+                    )
+                    if not os.path.exists(target_path):
+                        raise ValueError(
+                            f"A kért almappa '{subfolder_path}' nem található a repóban."
+                        )
+                    final_source_path = target_path
             except Exception as e:
                 raise RuntimeError(
                     f"Nem sikerült beolvasni az ideiglenes fájlokat: {str(e)}"

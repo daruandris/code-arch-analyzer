@@ -7,6 +7,7 @@ from code_arch_analyzer.model.analyzer_service import AnalyzerService
 
 api_bp = Blueprint("api", __name__)
 
+
 @api_bp.route("/default-excludes", methods=["GET"])
 def get_default_excludes():
     excludes = AnalyzerService.get_default_excludes()
@@ -39,7 +40,7 @@ def analyze():
                 exclude=exclude_list,
                 source_type=source_type,
                 use_ai=use_ai,
-                progress_callback=progress_callback
+                progress_callback=progress_callback,
             )
             q.put({"type": "result", "data": result})
         except Exception as e:
@@ -54,4 +55,5 @@ def analyze():
             yield json.dumps(item) + "\n"
             if item["type"] in ("result", "error"):
                 break
-    return Response(generate(), mimetype='application/x-ndjson')
+
+    return Response(generate(), mimetype="application/x-ndjson")
