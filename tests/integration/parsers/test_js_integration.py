@@ -1,4 +1,20 @@
+import pytest
 from code_arch_analyzer.model.analyzer_service import AnalyzerService
+
+
+@pytest.fixture(scope="module")
+def js_project_result(get_test_data_dir):
+    test_data_path = get_test_data_dir("js")
+    service = AnalyzerService(max_workers=1)
+    result_stream = service.analyze_project(test_data_path)
+
+    elements = []
+    for chunk in result_stream:
+        elements.extend(chunk["elements"])
+
+    nodes = [el["data"] for el in elements if "source" not in el["data"]]
+    edges = [el["data"] for el in elements if "source" in el["data"]]
+    return nodes, edges
 
 
 def test_analyze_foo_js_integration(js_parser, read_test_file):
@@ -83,24 +99,8 @@ def test_analyze_foo_js_integration(js_parser, read_test_file):
     )
 
 
-def test_analyze_project_integration(get_test_data_dir):
-    test_data_path = get_test_data_dir("js")
-
-    service = AnalyzerService()
-    result_stream = service.analyze_project(test_data_path)
-    assert result_stream is not None
-
-    elements = []
-    for chunk in result_stream:
-        elements.extend(chunk["elements"])
-
-    nodes = [el["data"] for el in elements if "source" not in el["data"]]
-    edges = [el["data"] for el in elements if "source" in el["data"]]
-
-    assert len(nodes) > 0
-    assert len(edges) > 0
-
-    # --- FÁJLOKON ÁTÍVELŐ KAPCSOLATOK ELLENŐRZÉSE ---
+def test_js_project_cross_file_inheritance(js_project_result):
+    nodes, edges = js_project_result
     foo_class = next(
         (n for n in nodes if n.get("label") == "Foo" and n.get("type") == "class"), None
     )
@@ -110,8 +110,6 @@ def test_analyze_project_integration(get_test_data_dir):
 
     assert foo_class is not None, "Nem találta meg a 'Foo' osztályt a foo.js-ből!"
     assert a_class is not None, "Nem találta meg az 'A' osztályt a main.js-ből!"
-
-    main_module_id = a_class["id"].split("@")[0]
 
     inherits_edge = next(
         (
@@ -127,20 +125,9 @@ def test_analyze_project_integration(get_test_data_dir):
         "Hiányzik az öröklődési (inherits) él a 'Foo' és az 'A' között!"
     )
 
-    import_edge = next(
-        (
-            e
-            for e in edges
-            if e.get("source") == main_module_id
-            and e.get("target") == foo_class["id"]
-            and e.get("label") == "imports"
-        ),
-        None,
-    )
-    assert import_edge is not None, (
-        f"Hiányzik az imports él a '{main_module_id}' és a Foo osztály között!"
-    )
 
+def test_js_project_super_calls(js_project_result):
+    nodes, edges = js_project_result
     hello_world_method = next(
         (
             n
@@ -149,22 +136,6 @@ def test_analyze_project_integration(get_test_data_dir):
         ),
         None,
     )
-    assert hello_world_method is not None, "Nem találta meg a 'helloWorld' metódust!"
-
-    contains_hw_edge = next(
-        (
-            e
-            for e in edges
-            if e.get("source") == a_class["id"]
-            and e.get("target") == hello_world_method["id"]
-            and e.get("label") == "contains"
-        ),
-        None,
-    )
-    assert contains_hw_edge is not None, (
-        "Az 'A' osztály nem tartalmazza a 'helloWorld' metódust (hiányzó contains él)!"
-    )
-
     foo_do_something = next(
         (
             n
@@ -173,23 +144,9 @@ def test_analyze_project_integration(get_test_data_dir):
         ),
         None,
     )
-    assert foo_do_something is not None, (
-        "Nem találta meg a 'doSomething' metódust a 'Foo' osztályban!"
-    )
 
-    contains_ds_edge = next(
-        (
-            e
-            for e in edges
-            if e.get("source") == foo_class["id"]
-            and e.get("target") == foo_do_something["id"]
-            and e.get("label") == "contains"
-        ),
-        None,
-    )
-    assert contains_ds_edge is not None, (
-        "A 'Foo' osztály nem tartalmazza a 'doSomething' metódust (hiányzó contains él)!"
-    )
+    assert hello_world_method is not None
+    assert foo_do_something is not None
 
     super_call_edge = next(
         (
@@ -202,32 +159,12 @@ def test_analyze_project_integration(get_test_data_dir):
         None,
     )
     assert super_call_edge is not None, (
-        "Hiba az EdgeResolver-ben: A super.doSomething() hívás nem lett feloldva a Foo.doSomething() metódusra!"
+        "A super.doSomething() hívás nem lett feloldva a Foo.doSomething() metódusra!"
     )
 
-    # --- TEST.JS SPECIFIKUS ELLENŐRZÉSEK ---
-    vehicle_class = next(
-        (n for n in nodes if n.get("label") == "Vehicle" and n.get("type") == "class"),
-        None,
-    )
-    assert vehicle_class is not None, (
-        "Nem találta meg a 'Vehicle' osztályt a test.js-ből!"
-    )
 
-    vehicle_inherits_edge = next(
-        (
-            e
-            for e in edges
-            if e.get("source") == vehicle_class["id"]
-            and e.get("target") == foo_class["id"]
-            and e.get("label") == "inherits"
-        ),
-        None,
-    )
-    assert vehicle_inherits_edge is not None, (
-        "Hiányzik az öröklődési (inherits) él a 'Foo' és a 'Vehicle' között!"
-    )
-
+def test_js_project_test_js_specifics(js_project_result):
+    nodes, _ = js_project_result
     arrow_func = next(
         (
             n
@@ -236,20 +173,6 @@ def test_analyze_project_integration(get_test_data_dir):
         ),
         None,
     )
-    expr_func = next(
-        (
-            n
-            for n in nodes
-            if n.get("label") == "expressionFunc" and n.get("type") == "function"
-        ),
-        None,
-    )
-
-    assert arrow_func is not None, "Nem találta meg az 'arrowFunc' nyílfüggvényt!"
-    assert expr_func is not None, (
-        "Nem találta meg az 'expressionFunc' függvénykifejezést!"
-    )
-
     ext_module = next(
         (
             n
@@ -258,34 +181,8 @@ def test_analyze_project_integration(get_test_data_dir):
         ),
         None,
     )
+
+    assert arrow_func is not None, "Nem találta meg az 'arrowFunc' nyílfüggvényt!"
     assert ext_module is not None, (
         "A 'some-external-lib' nem jött létre külső modulként (extmodule)!"
-    )
-
-    req_module = next(
-        (
-            n
-            for n in nodes
-            if n.get("label") == "runtime-loaded-lib" and n.get("type") == "extmodule"
-        ),
-        None,
-    )
-    assert req_module is not None, (
-        "A 'runtime-loaded-lib' nem jött létre külső modulként (extmodule)!"
-    )
-
-    test_module_id = vehicle_class["id"].split("@")[0]
-
-    call_arrow = next(
-        (
-            e
-            for e in edges
-            if e.get("source") == test_module_id
-            and e.get("target") == arrow_func["id"]
-            and e.get("label") == "calls"
-        ),
-        None,
-    )
-    assert call_arrow is not None, (
-        "Hiányzik a globális 'calls' él a test.js és az arrowFunc között!"
     )

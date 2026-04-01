@@ -10,30 +10,9 @@ from code_arch_analyzer.model.constants import DEFAULT_EXCLUDES
 from code_arch_analyzer.persistence.github_downloader import GithubDownloader
 
 
-def _parse_file_worker(full_path: str, base_path: str, ext: str):
-    fs = FileSystem()
-    factory = ParserFactory(fs)
-    parser = factory.get_parser(ext)
-
-    if not parser:
-        return None
-
-    rel_path = fs.relpath(full_path, base_path).replace("\\", "/")
-    dir_path = fs.dirname(full_path)
-
-    try:
-        code = fs.read_file(full_path)
-        result = parser.analyze_file(rel_path, code)
-        if result:
-            result["rel_path"] = rel_path
-            result["dir_path"] = dir_path
-        return result
-    except Exception as e:
-        return {"error": str(e), "rel_path": rel_path}
-
-
 class AnalyzerService:
-    def __init__(self):
+    def __init__(self, max_workers: int | None = None):
+        self.max_workers = max_workers
         self._file_system = FileSystem()
         self._graph_builder = GraphBuilder()
         self._edge_resolver = EdgeResolver(self._file_system)
@@ -165,6 +144,32 @@ class AnalyzerService:
                 f"Nem sikerült a gráf cytoscape formátumba való konvertálása : {e!s}"
             ) from e
 
+    def _register_result(self, result: dict):
+        rel_path = result["rel_path"]
+        dir_path = result["dir_path"]
+
+        for node in result.get("nodes", []):
+            self._graph_builder.add_node(node["id"], node["type"], **node)
+
+            if node.get("is_exported"):
+                if rel_path not in self.export_registry:
+                    self.export_registry[rel_path] = {}
+                self.export_registry[rel_path][node["name"]] = node["id"]
+
+            if node["type"] == "import":
+                self.pending_imports.append(
+                    {
+                        "node_id": node["id"],
+                        "source_module_id": node.get("module_id", rel_path),
+                        "dir_path": dir_path,
+                        "source": node.get("import_source"),
+                        "names": node.get("imported_names", []),
+                    }
+                )
+
+        for source, target, label in result.get("edges", []):
+            self._graph_builder.add_edge(source, target, label)
+
     def _scan_and_parse(self, path: str, include: list, exclude: list):
         try:
             files_to_scan = list(
@@ -177,21 +182,49 @@ class AnalyzerService:
         if total_files == 0:
             return
 
-        # Indítjuk a processzor magok számának megfelelő Workert
-        with ProcessPoolExecutor() as executor:
+        # teszt
+        if self.max_workers == 1:
+            processed = 0
+            for full_path in files_to_scan:
+                ext = self._file_system.get_extension(full_path)
+                result = _parse_file_worker(full_path, path, ext)
+                processed += 1
+
+                if (
+                    processed % max(1, total_files // 20) == 0
+                    or processed == total_files
+                ):
+                    current_pct = 5 + int((processed / total_files) * 45)
+                    self._report(
+                        current_pct, f"Fájlok parse-olása ({processed}/{total_files})"
+                    )
+
+                if not result:
+                    continue
+                if "error" in result:
+                    raise RuntimeError(
+                        f"Nem sikerült a '{result['rel_path']}' beolvasása: {result['error']}"
+                    )
+
+                try:
+                    self._register_result(result)
+                except Exception as e:
+                    raise RuntimeError(
+                        f"Hiba a fájlok gráf elemeinek regisztrálásakor: {e!s}"
+                    ) from e
+            return
+
+        # Éles mód: Többszálúsítás (ProcessPoolExecutor)
+        with ProcessPoolExecutor(max_workers=self.max_workers) as executor:
             future_to_file = {}
             for full_path in files_to_scan:
                 ext = self._file_system.get_extension(full_path)
-                # A feladatok kiküldése a workereknek
                 future = executor.submit(_parse_file_worker, full_path, path, ext)
                 future_to_file[future] = full_path
 
             processed = 0
-            # Az as_completed biztosítja, hogy amint egy fájl kész, azonnal feldolgozzuk
             for future in as_completed(future_to_file):
                 processed += 1
-
-                # Progress update kiszámítása és küldése
                 if (
                     processed % max(1, total_files // 20) == 0
                     or processed == total_files
@@ -205,41 +238,14 @@ class AnalyzerService:
                     result = future.result()
                     if not result:
                         continue
-
                     if "error" in result:
                         raise RuntimeError(
-                            f"Nem sikerült a '{result['rel_path']}' fájl beolvasása: {result['error']}"
+                            f"Nem sikerült a '{result['rel_path']}' beolvasása: {result['error']}"
                         )
-
-                    rel_path = result["rel_path"]
-                    dir_path = result["dir_path"]
-
-                    # Szinkronizált betöltés: itt már a fő szálban vagyunk, biztonságos írni a gráfot
-                    for node in result.get("nodes", []):
-                        self._graph_builder.add_node(node["id"], node["type"], **node)
-
-                        if node.get("is_exported"):
-                            if rel_path not in self.export_registry:
-                                self.export_registry[rel_path] = {}
-                            self.export_registry[rel_path][node["name"]] = node["id"]
-
-                        if node["type"] == "import":
-                            self.pending_imports.append(
-                                {
-                                    "node_id": node["id"],
-                                    "source_module_id": node.get("module_id", rel_path),
-                                    "dir_path": dir_path,
-                                    "source": node.get("import_source"),
-                                    "names": node.get("imported_names", []),
-                                }
-                            )
-
-                    for source, target, label in result.get("edges", []):
-                        self._graph_builder.add_edge(source, target, label)
-
+                    self._register_result(result)
                 except Exception as e:
                     raise RuntimeError(
-                        f"Kritikus hiba a fájlok gráf elemeinek regisztrálásakor: {e!s}"
+                        f"Hiba a fájlok gráf elemeinek regisztrálásakor: {e!s}"
                     ) from e
 
     def _analyze_graph_placeholder(self):
@@ -251,3 +257,25 @@ class AnalyzerService:
         self._report(80, "Metrikák és szabályok pontozása (Helyőrző)...")
         time.sleep(0.5)  # TODO: Ezt majd kiveszed, ha meglesz a logika
         self._report(85, "Pontozás és validálás kész.")
+
+
+def _parse_file_worker(full_path: str, base_path: str, ext: str):
+    fs = FileSystem()
+    factory = ParserFactory(fs)
+    parser = factory.get_parser(ext)
+
+    if not parser:
+        return None
+
+    rel_path = fs.relpath(full_path, base_path).replace("\\", "/")
+    dir_path = fs.dirname(full_path)
+
+    try:
+        code = fs.read_file(full_path)
+        result = parser.analyze_file(rel_path, code)
+        if result:
+            result["rel_path"] = rel_path
+            result["dir_path"] = dir_path
+        return result
+    except Exception as e:
+        return {"error": str(e), "rel_path": rel_path}

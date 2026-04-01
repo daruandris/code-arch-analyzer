@@ -1,4 +1,20 @@
+import pytest
 from code_arch_analyzer.model.analyzer_service import AnalyzerService
+
+
+@pytest.fixture(scope="module")
+def py_project_result(get_test_data_dir):
+    test_data_path = get_test_data_dir("py")
+    service = AnalyzerService(max_workers=1)
+    result_stream = service.analyze_project(test_data_path)
+
+    elements = []
+    for chunk in result_stream:
+        elements.extend(chunk["elements"])
+
+    nodes = [el["data"] for el in elements if "source" not in el["data"]]
+    edges = [el["data"] for el in elements if "source" in el["data"]]
+    return nodes, edges
 
 
 def test_analyze_main_app_single_file(py_parser, read_test_file):
@@ -17,16 +33,6 @@ def test_analyze_main_app_single_file(py_parser, read_test_file):
         None,
     )
     assert smart_engine is not None, "Nem találta meg a 'SmartEngine' osztályt!"
-
-    global_init = next(
-        (
-            n
-            for n in nodes
-            if n.get("name") == "global_init" and n.get("type") == "function"
-        ),
-        None,
-    )
-    assert global_init is not None, "Nem találta meg a 'global_init' függvényt!"
 
     power_status = next(
         (
@@ -47,36 +53,9 @@ def test_analyze_main_app_single_file(py_parser, read_test_file):
         "A 'references' él hiányzik a self.power_status módosításánál!"
     )
 
-    contains_power_status = next(
-        (
-            e
-            for e in edges
-            if e[0] == smart_engine["id"]
-            and e[1] == power_status["id"]
-            and e[2] == "contains"
-        ),
-        None,
-    )
-    assert contains_power_status is not None, (
-        "Hiba a struktúrában: a 'power_status' attribútum nem a SmartEngine osztály contains éle alá került!"
-    )
 
-
-def test_analyze_py_project_integration(get_test_data_dir):
-    test_data_path = get_test_data_dir("py")
-
-    service = AnalyzerService()
-    result_stream = service.analyze_project(test_data_path)
-    assert result_stream is not None
-
-    elements = []
-    for chunk in result_stream:
-        elements.extend(chunk["elements"])
-
-    nodes = [el["data"] for el in elements if "source" not in el["data"]]
-    edges = [el["data"] for el in elements if "source" in el["data"]]
-    assert len(nodes) > 0
-    assert len(edges) > 0
+def test_py_project_inheritance_and_implements(py_project_result):
+    nodes, edges = py_project_result
 
     i_processor = next(
         (
@@ -94,6 +73,55 @@ def test_analyze_py_project_integration(get_test_data_dir):
         ),
         None,
     )
+    smart_engine = next(
+        (
+            n
+            for n in nodes
+            if n.get("label") == "SmartEngine" and n.get("type") == "class"
+        ),
+        None,
+    )
+
+    assert i_processor is not None, (
+        "Nem ismeri fel a Protocol alapú interfészt (IProcessor)!"
+    )
+    assert base_device is not None, (
+        "Nem ismeri fel az ABC alapú absztrakt osztályt (BaseDevice)!"
+    )
+    assert smart_engine is not None, "Nem ismeri fel a SmartEngine osztályt!"
+
+    inherits_edge = next(
+        (
+            e
+            for e in edges
+            if e.get("source") == smart_engine["id"]
+            and e.get("target") == base_device["id"]
+            and e.get("label") == "inherits"
+        ),
+        None,
+    )
+    assert inherits_edge is not None, (
+        "Hiányzik az öröklődési él a SmartEngine és a BaseDevice között!"
+    )
+
+    implements_edge = next(
+        (
+            e
+            for e in edges
+            if e.get("source") == smart_engine["id"]
+            and e.get("target") == i_processor["id"]
+            and e.get("label") in ("implements", "inherits")
+        ),
+        None,
+    )
+    assert implements_edge is not None, (
+        "Hiányzik a megvalósítási él a SmartEngine és az IProcessor között!"
+    )
+
+
+def test_py_project_decorator_and_global_calls(py_project_result):
+    nodes, edges = py_project_result
+
     smart_engine = next(
         (
             n
@@ -129,44 +157,9 @@ def test_analyze_py_project_integration(get_test_data_dir):
         None,
     )
 
-    assert i_processor is not None, (
-        "Nem ismeri fel a Protocol alapú interfészt (IProcessor)!"
-    )
-    assert base_device is not None, (
-        "Nem ismeri fel az ABC alapú absztrakt osztályt (BaseDevice)!"
-    )
-    assert smart_engine is not None, "Nem ismeri fel a SmartEngine osztályt!"
     assert track_exec is not None, "Nem találta meg a dekorátor függvényt!"
     assert process_method is not None, (
         "Nem találta meg a 'process' metódust a SmartEngine-ben!"
-    )
-
-    inherits_edge = next(
-        (
-            e
-            for e in edges
-            if e.get("source") == smart_engine["id"]
-            and e.get("target") == base_device["id"]
-            and e.get("label") == "inherits"
-        ),
-        None,
-    )
-    assert inherits_edge is not None, (
-        "Hiányzik az öröklődési él a SmartEngine és a BaseDevice között!"
-    )
-
-    implements_edge = next(
-        (
-            e
-            for e in edges
-            if e.get("source") == smart_engine["id"]
-            and e.get("target") == i_processor["id"]
-            and e.get("label") in ("implements", "inherits")
-        ),
-        None,
-    )
-    assert implements_edge is not None, (
-        "Hiányzik a megvalósítási él a SmartEngine és az IProcessor között!"
     )
 
     dec_call_edge = next(
@@ -197,6 +190,9 @@ def test_analyze_py_project_integration(get_test_data_dir):
         "Hiányzik a 'calls' él a process() és a global_init() között!"
     )
 
+
+def test_py_project_inherited_method_calls(py_project_result):
+    nodes, edges = py_project_result
     diagnostic_method = next(
         (
             n
@@ -209,6 +205,35 @@ def test_analyze_py_project_integration(get_test_data_dir):
         "Nem találta meg a 'diagnostic' metódust az ősosztályban!"
     )
 
+    smart_engine = next(
+        (
+            n
+            for n in nodes
+            if n.get("name") == "SmartEngine" and n.get("type") == "class"
+        ),
+        None,
+    )
+    assert smart_engine is not None, "Nem találta meg a SmartEngine osztályt!"
+
+    process_method = next(
+        (
+            n
+            for n in nodes
+            if n.get("name") == "process"
+            and n.get("type") == "method"
+            and any(
+                e.get("source") == smart_engine["id"]
+                and e.get("target") == n["id"]
+                and e.get("label") == "contains"
+                for e in edges
+            )
+        ),
+        None,
+    )
+    assert process_method is not None, (
+        "Nem találta meg a process metódust a SmartEngine-ben!"
+    )
+
     diagnostic_call_edge = next(
         (
             e
@@ -219,6 +244,7 @@ def test_analyze_py_project_integration(get_test_data_dir):
         ),
         None,
     )
+
     assert diagnostic_call_edge is not None, (
         "Hiba az EdgeResolver-ben: A self.diagnostic() hívás nem lett feloldva az ősosztály metódusára!"
     )

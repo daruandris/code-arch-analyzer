@@ -59,7 +59,7 @@ def raw_ts_parser():
     return parser
 
 
-@pytest.fixture
+@pytest.fixture(scope="session")
 def read_test_file():
     def _read(lang_dir: str, *paths: str) -> str:
         base_dir = os.path.dirname(__file__)
@@ -70,7 +70,7 @@ def read_test_file():
     return _read
 
 
-@pytest.fixture
+@pytest.fixture(scope="session")
 def get_test_data_dir():
     def _get_dir(lang_dir: str) -> str:
         base_dir = os.path.dirname(__file__)

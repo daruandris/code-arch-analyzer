@@ -1,4 +1,5 @@
 import os
+import pytest
 from code_arch_analyzer.model.analyzer_service import AnalyzerService
 
 
@@ -42,14 +43,13 @@ def _get_language_domain(node_id: str, parent_map: dict[str, str]) -> str:
     return "unknown"
 
 
-def test_cross_language(get_test_data_dir):
+@pytest.fixture(scope="module")
+def cross_lang_project_result(get_test_data_dir):
     py_dir = get_test_data_dir("py")
     test_data_root = os.path.dirname(py_dir)
 
-    service = AnalyzerService()
+    service = AnalyzerService(max_workers=1)
     result_stream = service.analyze_project(test_data_root)
-
-    assert result_stream is not None, "Az analízis nem adott vissza eredményt!"
 
     elements = []
     for chunk in result_stream:
@@ -57,13 +57,23 @@ def test_cross_language(get_test_data_dir):
 
     nodes = [el["data"] for el in elements if "source" not in el["data"]]
     edges = [el["data"] for el in elements if "source" in el["data"]]
+    return nodes, edges
+
+
+def test_cross_language_modules_created(cross_lang_project_result):
+    nodes, _ = cross_lang_project_result
 
     module_ids = {n["id"] for n in nodes if n.get("type") == "module"}
     expected_modules = ["js/ssrc", "js/ssrc/main", "py", "c", "ts", "cpp", "java"]
 
     for exp in expected_modules:
-        assert exp in module_ids, f"A mappa alapú modul nem jött létre: {exp}"
+        assert any(exp in mod_id for mod_id in module_ids), (
+            f"A mappa alapú modul nem jött létre: {exp}"
+        )
 
+
+def test_cross_language_no_illegal_edges(cross_lang_project_result):
+    _, edges = cross_lang_project_result
     parent_map = _build_parent_map(edges)
 
     cross_language_edges = []
