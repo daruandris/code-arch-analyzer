@@ -1,6 +1,7 @@
 import igraph as ig
 from code_arch_analyzer.model.evaluation.metrics.function_metrics import *
 from code_arch_analyzer.model.evaluation.metrics.class_metrics import *
+from code_arch_analyzer.model.evaluation.metrics.module_metrics import *
 from code_arch_analyzer.model.evaluation.score_calculator import ScoreCalculator
 
 class Evaluator:
@@ -16,7 +17,15 @@ class Evaluator:
             "CBO": CBOMetric(self.graph),
             "RFC": RFCMetric(self.graph),
             "LCOM4": LCOM4Metric(self.graph),
-            "TCC": TCCMetric(self.graph)
+            "TCC": TCCMetric(self.graph),
+            "Ca": CaMetric(self.graph),
+            "Ce": CeMetric(self.graph),
+            "A": AbstractnessMetric(self.graph),
+            # I és D szigorúan Ca, Ce és A után!
+            "I": InstabilityMetric(self.graph),
+            "D": DistanceMetric(self.graph),
+            "Mr": MrMetric(self.graph),
+            "BC": BCMetric(self.graph)
         }
 
     def evaluate(self):
@@ -56,5 +65,10 @@ class Evaluator:
         # Osztályszintű (Kohézió)
         print(f"P_LCOM4 (Tökéletesen kohézív oszt.)    : {sc.calculate_p_lcom4():.2f}%")
         print(f"P_TCC   (Átlagos attribútum megosztás) : {sc.calculate_p_tcc():.2f}%")
+
+        # Modulszintű
+        print(f"P_D     (Fő szekvenciától való táv.)   : {sc.calculate_p_d():.2f}%")
+        print(f"P_Mr    (Moduláris arány)              : {sc.calculate_p_mr():.2f}%")
+        print(f"P_BC    (Köztes centralitás hiánya)    : {sc.calculate_p_bc():.2f}%")
         
         print("----------------------------------------\n")

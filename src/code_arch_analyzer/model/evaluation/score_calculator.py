@@ -55,3 +55,50 @@ class ScoreCalculator:
         if not classes: return 100.0
         total_tcc = sum(v.attributes().get("TCC", 0.0) for v in classes)
         return (total_tcc / len(classes)) * 100.0
+    
+    def _get_module_vertices(self) -> list:
+        return [v for v in self.graph.vs if v["type"] in ["module", "extmodule"]]
+
+    def calculate_p_d(self) -> float:
+        modules = self._get_module_vertices()
+        if not modules: return 100.0
+        
+        avg_d = sum(v.attributes().get("D", 0.0) for v in modules) / len(modules)
+        return (1.0 - avg_d) * 100.0
+
+    def calculate_p_mr(self) -> float:
+        modules = self._get_module_vertices()
+        if not modules: return 100.0
+        
+        total_mr_norm = 0.0
+        for v in modules:
+            mr = v.attributes().get("Mr", 0.0)
+            if mr == float('inf'):
+                total_mr_norm += 100.0
+            else:
+                total_mr_norm += (mr / (mr + 1.0)) * 100.0
+                
+        return total_mr_norm / len(modules)
+
+    def calculate_p_bc(self) -> float:
+        modules = self._get_module_vertices()
+        n = len(modules)
+        if n < 3: 
+            return 100.0 # Ha kevesebb mint 3 modul van, nincs értelmezhető 'köztes' csúcs
+            
+        # Normalizálás: maximális BC érték egy irányított gráfban (N-1)(N-2)
+        max_bc = (n - 1) * (n - 2)
+        
+        total_norm_bc = 0.0
+        for v in modules:
+            bc_raw = v.attributes().get("BC", 0.0)
+            norm_bc = bc_raw / max_bc if max_bc > 0 else 0.0
+            total_norm_bc += norm_bc
+            
+        avg_bc = total_norm_bc / n
+        return (1.0 - avg_bc) * 100.0
+
+    def get_avg_module_metric(self, metric_name: str) -> float:
+        modules = self._get_module_vertices()
+        if not modules: return 0.0
+        return sum(v.attributes().get(metric_name, 0.0) for v in modules) / len(modules)
