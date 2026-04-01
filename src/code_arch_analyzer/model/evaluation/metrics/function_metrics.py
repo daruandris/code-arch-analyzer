@@ -2,7 +2,7 @@
 import igraph as ig
 from code_arch_analyzer.model.evaluation.metrics.base_metric import NodeMetric
 
-class FanOutMetric(NodeMetric):
+class FOMetric(NodeMetric):
     def calculate(self, vertex_id: int) -> float:
         v = self.graph.vs[vertex_id]
         
@@ -22,7 +22,7 @@ class FanOutMetric(NodeMetric):
         return float(fo_count)
 
 
-class ClusteringCoefficientMetric(NodeMetric):
+class CCMetric(NodeMetric):
     def calculate(self, vertex_id: int) -> float:
         v = self.graph.vs[vertex_id]
         

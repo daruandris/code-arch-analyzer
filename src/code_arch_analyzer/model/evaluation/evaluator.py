@@ -1,5 +1,6 @@
 import igraph as ig
 from code_arch_analyzer.model.evaluation.metrics.function_metrics import *
+from code_arch_analyzer.model.evaluation.metrics.class_metrics import *
 from code_arch_analyzer.model.evaluation.score_calculator import ScoreCalculator
 
 class Evaluator:
@@ -7,8 +8,15 @@ class Evaluator:
         self.graph = graph
         self.score_calculator = ScoreCalculator(self.graph)
         self.node_metrics = {
-            "FO": FanOutMetric(self.graph),
-            "CC": ClusteringCoefficientMetric(self.graph)
+            "FO": FOMetric(self.graph),
+            "CC": CCMetric(self.graph),
+            "NOM": NOMMetric(self.graph),
+            "NOC": NOCMetric(self.graph),
+            "DIT": DITMetric(self.graph),
+            "CBO": CBOMetric(self.graph),
+            "RFC": RFCMetric(self.graph),
+            "LCOM4": LCOM4Metric(self.graph),
+            "TCC": TCCMetric(self.graph)
         }
 
     def evaluate(self):
@@ -33,7 +41,20 @@ class Evaluator:
     def _print_test_results(self):
         print("\n--- [ ÉRTÉKELÉS EREDMÉNYEI (TESZT) ] ---")
         
-        # Kiszámoljuk a P_CC-t az elmélet alapján
-        p_cc = self.score_calculator.calculate_p_cc()
-        print(f"P_CC (Átlagos Clustering Coefficient): {p_cc:.2f}%")    
+        sc = self.score_calculator
+        
+        # Függvényszintű
+        print(f"P_CC    (Függvények átlagos kohéziója) : {sc.calculate_p_cc():.2f}%")
+        
+        # Osztályszintű (Határérték alapú)
+        print(f"P_NOM   (Megfelelő metódusszám aránya) : {sc.calculate_p_nom():.2f}%")
+        print(f"P_DIT   (Megfelelő öröklési mélység)   : {sc.calculate_p_dit():.2f}%")
+        print(f"P_NOC   (Megfelelő gyerekszám aránya)  : {sc.calculate_p_noc():.2f}%")
+        print(f"P_CBO   (Laza csatolású osztályok)     : {sc.calculate_p_cbo():.2f}%")
+        print(f"P_RFC   (Megfelelő válaszhalmaz)       : {sc.calculate_p_rfc():.2f}%")
+        
+        # Osztályszintű (Kohézió)
+        print(f"P_LCOM4 (Tökéletesen kohézív oszt.)    : {sc.calculate_p_lcom4():.2f}%")
+        print(f"P_TCC   (Átlagos attribútum megosztás) : {sc.calculate_p_tcc():.2f}%")
+        
         print("----------------------------------------\n")
