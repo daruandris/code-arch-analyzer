@@ -1,5 +1,5 @@
 import igraph as ig
-from code_arch_analyzer.model.evaluation.config import THRESHOLDS
+from code_arch_analyzer.model.evaluation.config import THRESHOLDS, PARAMS
 
 class ScoreCalculator:    
     def __init__(self, graph: ig.Graph):
@@ -102,3 +102,32 @@ class ScoreCalculator:
         modules = self._get_module_vertices()
         if not modules: return 0.0
         return sum(v.attributes().get(metric_name, 0.0) for v in modules) / len(modules)
+    
+    def calculate_p_den(self) -> float:
+        den = self.graph["Den"] if "Den" in self.graph.attributes() else 0.0
+        return (1.0 - den) * 100.0
+
+    def calculate_p_pc(self) -> float:
+        pc = self.graph["PC"] if "PC" in self.graph.attributes() else 0.0
+        return (1.0 - pc) * 100.0
+
+    def calculate_p_clc(self) -> float:
+        clc = self.graph["ClC"] if "ClC" in self.graph.attributes() else 0.0
+        
+        v_func = sum(1 for v in self.graph.vs if v["type"] in ["function", "method"])
+        e_call = sum(1 for e in self.graph.es if e["label"] == "calls")
+        lam = PARAMS.get("lambda_cost", 2)
+        
+        denominator = e_call * (v_func ** lam)
+        
+        if denominator > 0:
+            return (1.0 - (clc / denominator)) * 100.0
+        return 100.0
+
+    def calculate_p_mq(self) -> float:
+        mq = self.graph["MQ"] if "MQ" in self.graph.attributes() else 0.0
+        modules = self._get_module_vertices()
+        
+        if not modules:
+            return 0.0
+        return (mq / len(modules)) * 100.0
