@@ -7,6 +7,7 @@ class App {
         this.allElements = [];
         this.graphManager = null;
         this.isSyncing = false;
+        this.isAnalyzing = false;
 
         this.ui = {
             cyContainer: document.querySelector("#cy"),
@@ -138,6 +139,7 @@ class App {
 
         this.ui.uploadForm.addEventListener("submit", async (e) => {
             e.preventDefault();
+            if (this.isAnalyzing) return; 
             const type = this.ui.typeLocal.checked ? 'local' : 'github';
             const pathOrUrl = type === 'local' ? this.ui.pathInput.value : this.ui.githubInput.value;
             await this._analyzeProject(type, pathOrUrl);
@@ -239,6 +241,14 @@ class App {
     }
 
     async _analyzeProject(sourceType, sourcePath) {
+        if (this.isAnalyzing) return;
+        this.isAnalyzing = true;
+        this.allElements = []; 
+        const submitBtn = this.ui.uploadForm.querySelector('button[type="submit"]');
+        if (submitBtn) {
+            submitBtn.disabled = true;
+            submitBtn.innerText = "Elemzés folyamatban...";
+        }
         try {
             this._setUIState('loading');
             this._updateProgress(0, "Kapcsolódás a szerverhez...");
@@ -352,6 +362,13 @@ class App {
             this._setUIState('error', error.message, error.details);
             this.ui.downloadBtn.disabled = true;
         }
+        finally {
+            this.isAnalyzing = false;
+            if (submitBtn) {
+                submitBtn.disabled = false;
+                submitBtn.innerText = "Elemzés indítása";
+            }
+        }
     }
 
     async _updateGraph() {
@@ -410,7 +427,7 @@ class App {
         if (titleText) {
             if (percent < 5) titleText.innerText = "Letöltés és előkészítés...";
             else if (percent < 50) titleText.innerText = "Kód beolvasása és elemzése...";
-            else if (percent < 70) titleText.innerText = "Összefüggések (AI) keresése...";
+            else if (percent < 70) titleText.innerText = "Összefüggések keresése...";
             else if (percent < 85) titleText.innerText = "Metrikák és minőségvizsgálat...";
             else titleText.innerText = "Gráf elrendezése és kirajzolása...";
         }
