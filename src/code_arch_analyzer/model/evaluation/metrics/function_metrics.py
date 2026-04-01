@@ -9,7 +9,14 @@ def is_regular_method(v: ig.Vertex) -> bool:
     short_name = name.split(":")[-1].split(".")[-1]
     if short_name.startswith("get") or short_name.startswith("set"):
         return False
-    return short_name not in ["__init__", "<init>", "new", "constructor", "clinit", "<clinit>"]
+    return short_name not in [
+        "__init__",
+        "<init>",
+        "new",
+        "constructor",
+        "clinit",
+        "<clinit>",
+    ]
 
 
 class FOMetric(NodeMetric):
