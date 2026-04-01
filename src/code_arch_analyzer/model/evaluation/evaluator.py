@@ -3,6 +3,7 @@ from code_arch_analyzer.model.evaluation.metrics.function_metrics import *
 from code_arch_analyzer.model.evaluation.metrics.class_metrics import *
 from code_arch_analyzer.model.evaluation.metrics.module_metrics import *
 from code_arch_analyzer.model.evaluation.metrics.global_metrics import *
+from code_arch_analyzer.model.evaluation.rules.rules import *
 from code_arch_analyzer.model.evaluation.score_calculator import ScoreCalculator
 
 
@@ -36,20 +37,36 @@ class Evaluator:
             "MQ": MQMetric(self.graph),
         }
 
+        self.rules = {
+            "Rule_ADP": ADPRule(self.graph),
+            "Rule_SDP": SDPRule(self.graph),
+            "Rule_DIP": DIPRule(self.graph),
+            "Rule_ISP": ISPRule(self.graph),
+            "Rule_LoD": LoDRule(self.graph),
+        }
+
     def evaluate(self):
         self._calculate_node_metrics()
         self._calculate_global_metrics()
+        self._evaluate_rules()
         self._print_test_results()
 
+    def _evaluate_rules(self):
+        for rule_name, rule_instance in self.rules.items():
+            violations = rule_instance.get_violations()
+
+            self.graph[f"{rule_name}_passed"] = len(violations) == 0
+
+            for v_index in violations:
+                v = self.graph.vs[v_index]
+                if "violations" not in v.attributes() or v["violations"] is None:
+                    v["violations"] = []
+                v["violations"].append(rule_name)
+
     def _calculate_node_metrics(self):
-        # Végigiterálunk a gráf összes csúcsán
         for v in self.graph.vs:
-            # Minden beregisztrált metrikát lefuttatunk
             for metric_name, metric_calculator in self.node_metrics.items():
                 val = metric_calculator.calculate(v.index)
-
-                # Ha a metrika értelmezhető volt a csúcsra (pl. > 0 vagy specifikus típus)
-                # Eltároljuk a gráfban, így a JSON exportba is belekerül!
                 v[metric_name] = val
 
     def _calculate_global_metrics(self):
@@ -87,4 +104,11 @@ class Evaluator:
         print(f"P_ClC   (Függőségek költséghatékonysága): {sc.calculate_p_clc():.2f}%")
         print(f"P_MQ    (Modulok minősége)             : {sc.calculate_p_mq():.2f}%")
 
+        print("----------------------------------------\n")
+
+        print("\n--- [ SZABÁLYOK ] ---")
+        for rule_name in self.rules.keys():
+            passed = self.graph[f"{rule_name}_passed"]
+            status = "MEGFELELT" if passed else "MEGSÉRTVE"
+            print(f"{rule_name.ljust(25)} : {status}")
         print("----------------------------------------\n")
