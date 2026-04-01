@@ -5,6 +5,7 @@ from code_arch_analyzer.model.evaluation.metrics.module_metrics import *
 from code_arch_analyzer.model.evaluation.metrics.global_metrics import *
 from code_arch_analyzer.model.evaluation.score_calculator import ScoreCalculator
 
+
 class Evaluator:
     def __init__(self, graph: ig.Graph):
         self.graph = graph
@@ -26,13 +27,13 @@ class Evaluator:
             "I": InstabilityMetric(self.graph),
             "D": DistanceMetric(self.graph),
             "Mr": MrMetric(self.graph),
-            "BC": BCMetric(self.graph)
+            "BC": BCMetric(self.graph),
         }
         self.global_metrics = {
             "Den": DensityMetric(self.graph),
             "PC": PCMetric(self.graph),
             "ClC": ClCMetric(self.graph),
-            "MQ": MQMetric(self.graph)
+            "MQ": MQMetric(self.graph),
         }
 
     def evaluate(self):
@@ -46,7 +47,7 @@ class Evaluator:
             # Minden beregisztrált metrikát lefuttatunk
             for metric_name, metric_calculator in self.node_metrics.items():
                 val = metric_calculator.calculate(v.index)
-                
+
                 # Ha a metrika értelmezhető volt a csúcsra (pl. > 0 vagy specifikus típus)
                 # Eltároljuk a gráfban, így a JSON exportba is belekerül!
                 v[metric_name] = val
@@ -58,19 +59,19 @@ class Evaluator:
 
     def _print_test_results(self):
         print("\n--- [ ÉRTÉKELÉS EREDMÉNYEI (TESZT) ] ---")
-        
+
         sc = self.score_calculator
-        
+
         # Függvényszintű
         print(f"P_CC    (Függvények átlagos kohéziója) : {sc.calculate_p_cc():.2f}%")
-        
+
         # Osztályszintű (Határérték alapú)
         print(f"P_NOM   (Megfelelő metódusszám aránya) : {sc.calculate_p_nom():.2f}%")
         print(f"P_DIT   (Megfelelő öröklési mélység)   : {sc.calculate_p_dit():.2f}%")
         print(f"P_NOC   (Megfelelő gyerekszám aránya)  : {sc.calculate_p_noc():.2f}%")
         print(f"P_CBO   (Laza csatolású osztályok)     : {sc.calculate_p_cbo():.2f}%")
         print(f"P_RFC   (Megfelelő válaszhalmaz)       : {sc.calculate_p_rfc():.2f}%")
-        
+
         # Osztályszintű (Kohézió)
         print(f"P_LCOM4 (Tökéletesen kohézív oszt.)    : {sc.calculate_p_lcom4():.2f}%")
         print(f"P_TCC   (Átlagos attribútum megosztás) : {sc.calculate_p_tcc():.2f}%")
@@ -80,10 +81,10 @@ class Evaluator:
         print(f"P_Mr    (Moduláris arány)              : {sc.calculate_p_mr():.2f}%")
         print(f"P_BC    (Köztes centralitás hiánya)    : {sc.calculate_p_bc():.2f}%")
 
-        #globális
+        # globális
         print(f"P_Den   (Laza moduláris sűrűség)       : {sc.calculate_p_den():.2f}%")
         print(f"P_PC    (Propagációs védettség)        : {sc.calculate_p_pc():.2f}%")
         print(f"P_ClC   (Függőségek költséghatékonysága): {sc.calculate_p_clc():.2f}%")
         print(f"P_MQ    (Modulok minősége)             : {sc.calculate_p_mq():.2f}%")
-        
+
         print("----------------------------------------\n")

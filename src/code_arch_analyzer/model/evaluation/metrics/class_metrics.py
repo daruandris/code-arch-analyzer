@@ -2,12 +2,13 @@
 import igraph as ig
 from code_arch_analyzer.model.evaluation.metrics.base_metric import NodeMetric
 
+
 class NOMMetric(NodeMetric):
     def calculate(self, vertex_id: int) -> float:
         v = self.graph.vs[vertex_id]
         if v["type"] not in ["class", "abstractclass", "interface"]:
             return 0.0
-            
+
         method_count = 0
         # Kifok vizsgálata a contains élek mentén
         for edge_id in self.graph.incident(vertex_id, mode="out"):
@@ -16,7 +17,7 @@ class NOMMetric(NodeMetric):
                 target_v = self.graph.vs[e.target]
                 if target_v["type"] == "method":
                     method_count += 1
-                    
+
         return float(method_count)
 
 
@@ -25,14 +26,14 @@ class NOCMetric(NodeMetric):
         v = self.graph.vs[vertex_id]
         if v["type"] not in ["class", "abstractclass", "extclass", "interface"]:
             return 0.0
-            
+
         child_count = 0
         # Befok vizsgálata (akik erre az osztályra mutatnak) az implements/inherits éleken
         for edge_id in self.graph.incident(vertex_id, mode="in"):
             e = self.graph.es[edge_id]
             if e["label"] in ["inherits", "implements"]:
                 child_count += 1
-                
+
         return float(child_count)
 
 
@@ -58,9 +59,10 @@ class DITMetric(NodeMetric):
                     if parent_id not in visited:
                         visited.add(parent_id)
                         queue.append((parent_id, depth + 1))
-                        
+
         return float(max_depth)
-    
+
+
 class CBOMetric(NodeMetric):
     def calculate(self, vertex_id: int) -> float:
         v = self.graph.vs[vertex_id]
@@ -75,17 +77,17 @@ class CBOMetric(NodeMetric):
                 sigma_c.add(e.target)
 
         coupled_classes = set()
-        
+
         for node_id in sigma_c:
             for edge_id in self.graph.incident(node_id, mode="all"):
                 e = self.graph.es[edge_id]
                 # A 'contains' élek a belső szerkezetet adják, ezek nem kifelé mutató csatolások
-                if e["label"] == "contains": 
+                if e["label"] == "contains":
                     continue
 
                 other_id = e.target if e.source == node_id else e.source
                 other_class_id = self._get_class_of(other_id)
-                
+
                 # Ha a kapcsolat egy másik osztályra (vagy annak elemére) mutat
                 if other_class_id is not None and other_class_id != vertex_id:
                     coupled_classes.add(other_class_id)
@@ -96,7 +98,7 @@ class CBOMetric(NodeMetric):
         node = self.graph.vs[node_id]
         if node["type"] in ["class", "abstractclass", "extclass", "interface"]:
             return node_id
-            
+
         # Visszafelé haladunk a contains éleken
         for edge_id in self.graph.incident(node_id, mode="in"):
             e = self.graph.es[edge_id]
@@ -137,7 +139,7 @@ class LCOM4Metric(NodeMetric):
 
         methods = []
         attributes = set()
-        
+
         # M(c) és A(c) kinyerése
         for edge_id in self.graph.incident(vertex_id, mode="out"):
             e = self.graph.es[edge_id]
@@ -167,9 +169,17 @@ class LCOM4Metric(NodeMetric):
                     connected = True
                 else:
                     # 2. Közös attribútumot használnak-e?
-                    m1_refs = {e.target for e in self.graph.es[self.graph.incident(m1, mode="out")] if e["label"] == "references"}
-                    m2_refs = {e.target for e in self.graph.es[self.graph.incident(m2, mode="out")] if e["label"] == "references"}
-                    
+                    m1_refs = {
+                        e.target
+                        for e in self.graph.es[self.graph.incident(m1, mode="out")]
+                        if e["label"] == "references"
+                    }
+                    m2_refs = {
+                        e.target
+                        for e in self.graph.es[self.graph.incident(m2, mode="out")]
+                        if e["label"] == "references"
+                    }
+
                     shared = m1_refs.intersection(m2_refs).intersection(attributes)
                     if shared:
                         connected = True
@@ -189,7 +199,7 @@ class TCCMetric(NodeMetric):
 
         methods = []
         attributes = set()
-        
+
         for edge_id in self.graph.incident(vertex_id, mode="out"):
             e = self.graph.es[edge_id]
             if e["label"] == "contains":
@@ -201,7 +211,7 @@ class TCCMetric(NodeMetric):
 
         n_m = len(methods)
         np = (n_m * (n_m - 1)) / 2.0  # Összes lehetséges metóduspár száma
-        
+
         # Ha NP(c) <= 0 (pl. 0 vagy 1 metódus van), TCC=1 az elmélet alapján
         if np <= 0:
             return 1.0
@@ -211,9 +221,17 @@ class TCCMetric(NodeMetric):
             for j in range(i + 1, len(methods)):
                 m1, m2 = methods[i], methods[j]
 
-                m1_refs = {e.target for e in self.graph.es[self.graph.incident(m1, mode="out")] if e["label"] == "references"}
-                m2_refs = {e.target for e in self.graph.es[self.graph.incident(m2, mode="out")] if e["label"] == "references"}
-                
+                m1_refs = {
+                    e.target
+                    for e in self.graph.es[self.graph.incident(m1, mode="out")]
+                    if e["label"] == "references"
+                }
+                m2_refs = {
+                    e.target
+                    for e in self.graph.es[self.graph.incident(m2, mode="out")]
+                    if e["label"] == "references"
+                }
+
                 shared = m1_refs.intersection(m2_refs).intersection(attributes)
                 if shared:
                     e_share += 1
