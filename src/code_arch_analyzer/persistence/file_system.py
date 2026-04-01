@@ -3,7 +3,9 @@ import fnmatch
 
 
 class FileSystem:
-    def scan_directory(self, path: str, include: list | None = None, exclude: list | None = None):
+    def scan_directory(
+        self, path: str, include: list | None = None, exclude: list | None = None
+    ):
         include = [i.strip() for i in (include or []) if i.strip()]
         exclude = [e.strip() for e in (exclude or []) if e.strip()]
 

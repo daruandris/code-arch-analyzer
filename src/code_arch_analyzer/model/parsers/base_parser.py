@@ -217,7 +217,11 @@ class BaseParser(ABC):
             self._graph_edges.append(edge)
 
     def _build_module_hierarchy(
-        self, parts: list, separator: str, prefix: str = "", start_parent_id: str | None = None
+        self,
+        parts: list,
+        separator: str,
+        prefix: str = "",
+        start_parent_id: str | None = None,
     ) -> str:
         if not parts:
             return start_parent_id

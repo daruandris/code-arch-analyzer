@@ -382,7 +382,7 @@ class JAVAParser(BaseParser):
         caller_id: str,
         target_name: str,
         receiver_name: str,
-        arg_count: int| None = None,
+        arg_count: int | None = None,
         is_new: bool = False,
     ):
         self_keywords = ("this", "super")

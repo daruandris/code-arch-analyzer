@@ -54,7 +54,10 @@ class AIManager:
         self._process_and_apply_ai_edges(raw_json_response, graph_builder)
 
     def _build_directory_tree_string(
-        self, project_path: str, include: list | None = None, exclude: list | None = None
+        self,
+        project_path: str,
+        include: list | None = None,
+        exclude: list | None = None,
     ) -> str:
         files = list(self._file_system.scan_directory(project_path, include, exclude))
         relative_files = [
