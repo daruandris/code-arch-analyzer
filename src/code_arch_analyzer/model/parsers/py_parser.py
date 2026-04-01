@@ -281,7 +281,7 @@ class PYParser(BaseParser):
         for _, match_dict in matches:
             if "call.expr" in match_dict:
                 for node in match_dict["call.expr"]:
-                    self._handle_call(node, match_dict)
+                    self._handle_call(node)
 
             if "call.decorator" in match_dict:
                 for node in match_dict["call.decorator"]:

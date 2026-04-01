@@ -64,17 +64,15 @@ class BaseParser(ABC):
 
     def _extract_data(self, tree):
         self._process_nodes(tree)
-        self._custom_pre_edges(tree)
+        self._custom_pre_edges()
         self._build_edges()
         self._custom_post_edges(tree)
         self._process_calls(tree)
         self._process_references(tree)
 
-    @abstractmethod
-    def _custom_pre_edges(self, tree):
+    def _custom_pre_edges(self):
         pass
 
-    @abstractmethod
     def _custom_post_edges(self, tree):
         pass
 
@@ -94,7 +92,6 @@ class BaseParser(ABC):
     def _process_references(self, tree):
         pass
 
-    @abstractmethod
     def post_process(self, graph_builder):
         pass
 
