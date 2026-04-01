@@ -3,6 +3,7 @@ import json
 from code_arch_analyzer.persistence.file_system import FileSystem
 from code_arch_analyzer.persistence.ai_client import BaseAIClient
 from code_arch_analyzer.model.graph_builder import GraphBuilder
+from code_arch_analyzer.model.constants import STRUCTURAL_NODE_TYPES
 
 
 class AIManager:
@@ -11,19 +12,25 @@ class AIManager:
         self._file_system = file_system
 
     def enhance_graph_with_semantic_edges(
-        self, graph_builder: GraphBuilder, project_path: str
+        self,
+        graph_builder: GraphBuilder,
+        project_path: str,
+        include: list | None = None,
+        exclude: list | None = None,
     ) -> None:
         print("[AI MANAGER] Szemantikai kontextus építése az LLM számára...")
 
         # 1. Fájlstruktúra begyűjtése
-        tree_structure = self._build_directory_tree_string(project_path)
+        tree_structure = self._build_directory_tree_string(
+            project_path, include, exclude
+        )
 
         # 2. Releváns csomópontok begyűjtése (modulok és osztályok kellenek csak)
         nodes = graph_builder.get_nodes()
         relevant_nodes = [
             {"id": n["id"], "name": n["name"], "type": n["type"]}
             for n in nodes
-            if n["type"] in ("module", "class", "abstractclass", "interface")
+            if n["type"] in STRUCTURAL_NODE_TYPES
         ]
 
         # 3. Promptok összeállítása
@@ -46,8 +53,13 @@ class AIManager:
         # 5. Eredmény feldolgozása és a gráf bővítése
         self._process_and_apply_ai_edges(raw_json_response, graph_builder)
 
-    def _build_directory_tree_string(self, project_path: str) -> str:
-        files = list(self._file_system.scan_directory(project_path))
+    def _build_directory_tree_string(
+        self,
+        project_path: str,
+        include: list | None = None,
+        exclude: list | None = None,
+    ) -> str:
+        files = list(self._file_system.scan_directory(project_path, include, exclude))
         relative_files = [
             self._file_system.relpath(f, project_path).replace("\\", "/") for f in files
         ]
@@ -62,7 +74,7 @@ class AIManager:
         content = self._file_system.read_file(prompt_path)
         if not content:
             print(f"[FIGYELMEZTETÉS] Nem található vagy üres a prompt fájl: {filename}")
-            return ""
+            raise ValueError(f"Nem található vagy üres a prompt fájl: {filename}")
         return content
 
     def _process_and_apply_ai_edges(
@@ -91,5 +103,8 @@ class AIManager:
                     print(f"  + [{edge_type}] {src} -> {trg} (Indok: {reason})")
 
         except json.JSONDecodeError as e:
-            print(f"[HIBA] Az AI válasza nem volt valid JSON. Részletek: {e}")
+            print(f"[HIBA] Az AI válasza nem volt valid JSON. Részletek: {e!s}")
             print(f"Nyers válasz:\n{raw_json}")
+            raise ValueError(
+                f"Az AI válasza nem volt valid JSON. Részletek: {e!s}"
+            ) from e

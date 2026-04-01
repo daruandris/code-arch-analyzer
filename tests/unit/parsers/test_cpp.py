@@ -26,9 +26,9 @@ def test_get_class_scope_with_namespaces(cpp_parser, raw_cpp_parser):
     func_node = find_node_by_type(tree.root_node, "function_definition")
 
     scope = cpp_parser._get_class_scope(func_node)
-    assert (
-        scope == "Tech::Backend::Server"
-    ), "A scope-nak tartalmaznia kell a névtereket is!"
+    assert scope == "Tech::Backend::Server", (
+        "A scope-nak tartalmaznia kell a névtereket is!"
+    )
 
 
 def test_get_class_scope_inline(cpp_parser, raw_cpp_parser):

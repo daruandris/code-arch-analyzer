@@ -1,35 +1,13 @@
 import igraph as ig
 from typing import Dict, List, Tuple, Any
+from code_arch_analyzer.model.constants import (
+    VALID_EDGE_TYPES,
+    VALID_NODE_TYPES,
+    WEIGHTED_EDGE_TYPES,
+)
 
 
 class GraphBuilder:
-    VALID_NODE_TYPES = {
-        "module",
-        "extmodule",
-        "class",
-        "abstractclass",
-        "extclass",
-        "interface",
-        "function",
-        "method",
-        "attribute",
-        "import",
-        "unknown",
-    }
-
-    VALID_EDGE_TYPES = {
-        "contains",
-        "imports",
-        "implements",
-        "inherits",
-        "calls",
-        "references",
-        "internal_api_call",
-        "interop_call",
-        "process_spawn",
-        "message_exchange",
-    }
-
     def __init__(self):
         self._graph = ig.Graph(directed=True)
         self._node_indices: Dict[str, int] = {}
@@ -43,7 +21,7 @@ class GraphBuilder:
             self._node_indices[v["id"]] = v.index
 
     def add_node(self, node_id: str, node_type: str, **kwargs) -> None:
-        if node_type not in self.VALID_NODE_TYPES:
+        if node_type not in VALID_NODE_TYPES:
             print(
                 f"[FIGYELMEZTETÉS] Érvénytelen csúcstípus: {node_type} (Node ID: {node_id})"
             )
@@ -66,8 +44,9 @@ class GraphBuilder:
                 self._graph.vs[v_idx][k] = v
 
     def add_edge(self, src: str, trg: str, label: str, weight: int = 1) -> None:
-        if label not in self.VALID_EDGE_TYPES:
+        if label not in VALID_EDGE_TYPES:
             print(f"[FIGYELMEZTETÉS] Érvénytelen éltípus: {label} ({src} -> {trg})")
+            raise ValueError(f"Érvénytelen éltípus: {label} ({src} -> {trg})")
 
         if src not in self._node_indices:
             self.add_node(src, "unknown", name=src, is_exported=False)
@@ -86,13 +65,7 @@ class GraphBuilder:
                 break
 
         if existing_eid is not None:
-            if label in (
-                "calls",
-                "references",
-                "internal_api_call",
-                "interop_call",
-                "message_exchange",
-            ):
+            if label in WEIGHTED_EDGE_TYPES:
                 self._graph.es[existing_eid]["weight"] += weight
         else:
             self._graph.add_edges([(src_idx, trg_idx)])
@@ -175,3 +148,92 @@ class GraphBuilder:
                 )
 
         return {"elements": elements}
+
+    def iter_nodes(self):
+        for v in self._graph.vs:
+            yield v.attributes()
+
+    def iter_edges(self):
+        for e in self._graph.es:
+            yield (
+                self._graph.vs[e.source]["id"],
+                self._graph.vs[e.target]["id"],
+                e["label"],
+                e["weight"],
+            )
+
+    def apply_edge_changes(self, edges_to_delete: list, edges_to_add: list) -> None:
+        eids_to_delete = []
+        for src, trg, label in edges_to_delete:
+            if src in self._node_indices and trg in self._node_indices:
+                src_idx = self._node_indices[src]
+                trg_idx = self._node_indices[trg]
+
+                out_edges = self._graph.incident(src_idx, mode="out")
+                for eid in out_edges:
+                    edge = self._graph.es[eid]
+                    if edge.target == trg_idx and edge["label"] == label:
+                        eids_to_delete.append(eid)
+                        break
+
+        if eids_to_delete:
+            self._graph.delete_edges(eids_to_delete)
+
+        for src, trg, label, weight in edges_to_add:
+            self.add_edge(src, trg, label, weight)
+
+        unresolved = [
+            v.index
+            for v in self._graph.vs
+            if v["id"].startswith("UNRESOLVED_")
+            or (v["type"] == "unknown" and self._graph.degree(v.index) == 0)
+        ]
+        if unresolved:
+            self._graph.delete_vertices(unresolved)
+            self._rebuild_indices()
+
+    def build_graph_stream(self, batch_size: int = 2000):
+        import_node_indices = {v.index for v in self._graph.vs if v["type"] == "import"}
+        batch = []
+
+        # Csúcsok iterálása és chunkolása
+        for v in self._graph.vs:
+            if v.index not in import_node_indices and not v["id"].startswith(
+                "UNRESOLVED_"
+            ):
+                data = {k: val for k, val in v.attributes().items() if val is not None}
+                if "label" not in data:
+                    data["label"] = data.get("name", str(data.get("id")))
+
+                batch.append({"data": data})
+
+                # Ha elértük a batch méretet, kiküldjük, majd ürítjük a listát
+                if len(batch) >= batch_size:
+                    yield {"elements": batch}
+                    batch = []
+
+        # Élek iterálása és chunkolása
+        for i, e in enumerate(self._graph.es):
+            if (
+                e.source not in import_node_indices
+                and e.target not in import_node_indices
+            ):
+                batch.append(
+                    {
+                        "data": {
+                            "id": f"e{i}",
+                            "source": self._graph.vs[e.source]["id"],
+                            "target": self._graph.vs[e.target]["id"],
+                            "label": e["label"],
+                            "weight": e["weight"],
+                        }
+                    }
+                )
+
+                if len(batch) >= batch_size:
+                    yield {"elements": batch}
+                    batch = []
+
+        # Maradék kiküldése
+        if batch:
+            yield {"elements": batch}

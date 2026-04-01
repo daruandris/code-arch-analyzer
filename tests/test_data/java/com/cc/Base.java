@@ -1,4 +1,4 @@
-package com.example;
+package com.cc;
 
 public interface Base {
     void process();

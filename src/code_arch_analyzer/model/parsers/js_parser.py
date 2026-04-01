@@ -20,6 +20,8 @@ class JSParser(BaseParser):
         query_cursor = QueryCursor(self._query)
         matches = query_cursor.matches(tree.root_node)
         processed_ids = set()
+        parts = self._module_name.split("/")
+        self._module_name = self._build_module_hierarchy(parts, separator="/")
 
         self._collected_nodes.append(
             {
@@ -31,7 +33,7 @@ class JSParser(BaseParser):
             }
         )
 
-        for pattern_index, match_dict in matches:
+        for _, match_dict in matches:
             for tag, nodes in match_dict.items():
                 if tag.startswith("call.") or tag.startswith("ref."):
                     continue
@@ -88,7 +90,7 @@ class JSParser(BaseParser):
                     if not target_id:
                         target_id = self._find_import_by_name(heritage_name)
                     if not target_id:
-                        target_id = self.ensure_external_node(
+                        target_id = self._ensure_external_node(
                             heritage_name, extra_nodes
                         )
                     self._graph_edges.append((node["id"], target_id, rel_type))
@@ -105,7 +107,7 @@ class JSParser(BaseParser):
         query_cursor = QueryCursor(self._query)
         matches = query_cursor.matches(tree.root_node)
 
-        for pattern_index, match_dict in matches:
+        for _, match_dict in matches:
             expr_nodes = match_dict.get("call.expr") or match_dict.get("call.new")
             target_nodes = match_dict.get("call.target")
             receiver_nodes = match_dict.get("call.receiver")
@@ -137,7 +139,7 @@ class JSParser(BaseParser):
         query_cursor = QueryCursor(self._query)
         matches = query_cursor.matches(tree.root_node)
 
-        for pattern_index, match_dict in matches:
+        for _, match_dict in matches:
             ref_nodes = match_dict.get("ref.attribute")
             if not ref_nodes:
                 continue

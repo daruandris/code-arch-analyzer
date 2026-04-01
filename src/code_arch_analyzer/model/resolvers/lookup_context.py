@@ -1,6 +1,6 @@
 class GraphLookupContext:
-    def __init__(self, nodes, edges):
-        self.node_lookup = {n["id"]: n for n in nodes}
+    def __init__(self, node_iterator, edge_iterator):
+        self.node_lookup = {}
         self.name_to_id = {}
         self.method_lookup = {}
         self.func_lookup = {}
@@ -11,13 +11,19 @@ class GraphLookupContext:
         self.class_methods = {}
         self.class_attrs = {}
 
-        self._build(nodes, edges)
+        self._build(node_iterator, edge_iterator)
 
-    def _build(self, nodes, edges):
-        for n in nodes:
+    def _build(self, node_iterator, edge_iterator):
+        # 1. Csúcsok iterálása
+        for n in node_iterator:
             n_type, n_name, n_id = n.get("type"), n.get("name"), n["id"]
+
+            # Felesleges pl. az "unknown", vagy a nagyon alap node-okat cache-elni
+            if n_type not in ("unknown", "import", "export"):
+                self.node_lookup[n_id] = n
+
             if n_name:
-                self.name_to_id[n_name] = n_id
+                self.name_to_id.setdefault(n_name, []).append(n_id)
                 if n_type == "method":
                     self.method_lookup.setdefault(n_name, []).append(n_id)
                 elif n_type == "function":
@@ -25,7 +31,8 @@ class GraphLookupContext:
                 elif n_type == "attribute":
                     self.attr_lookup.setdefault(n_name, []).append(n_id)
 
-        for src, trg, label, weight in edges:
+        # 2. Élek iterálása
+        for src, trg, label, _ in edge_iterator:
             if label == "contains":
                 self.contains_map.setdefault(src, []).append(trg)
                 self.parent_map[trg] = src

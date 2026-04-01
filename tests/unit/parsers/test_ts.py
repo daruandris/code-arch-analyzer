@@ -45,9 +45,9 @@ def test_extract_public_field_attribute(ts_parser, raw_ts_parser):
         None,
     )
 
-    assert (
-        attr_node is not None
-    ), "A 'type' attribútumot nem találta meg a TypeScript public_field_definition alapján!"
+    assert attr_node is not None, (
+        "A 'type' attribútumot nem találta meg a TypeScript public_field_definition alapján!"
+    )
 
 
 def test_extract_interface_signatures(ts_parser, raw_ts_parser):
@@ -72,9 +72,9 @@ def test_extract_interface_signatures(ts_parser, raw_ts_parser):
         None,
     )
 
-    assert (
-        contents_attr is not None
-    ), "Nem találta meg az interfész property_signature-t!"
+    assert contents_attr is not None, (
+        "Nem találta meg az interfész property_signature-t!"
+    )
     assert copy_method is not None, "Nem találta meg az interfész method_signature-t!"
 
 
@@ -91,9 +91,9 @@ def test_extract_abstract_method(ts_parser, raw_ts_parser):
         (n for n in nodes if n.get("name") == "doWork" and n.get("type") == "method"),
         None,
     )
-    assert (
-        method_node is not None
-    ), "Nem találta meg az absztrakt metódus (abstract_method_signature) csúcsot!"
+    assert method_node is not None, (
+        "Nem találta meg az absztrakt metódus (abstract_method_signature) csúcsot!"
+    )
 
 
 def test_extract_constructor_parameter_property(ts_parser, raw_ts_parser):
@@ -114,9 +114,9 @@ def test_extract_constructor_parameter_property(ts_parser, raw_ts_parser):
         None,
     )
 
-    assert (
-        name_attr is not None
-    ), "A public konstruktor paramétert nem dolgozta fel attribútumként!"
-    assert (
-        age_attr is not None
-    ), "A private konstruktor paramétert nem dolgozta fel attribútumként!"
+    assert name_attr is not None, (
+        "A public konstruktor paramétert nem dolgozta fel attribútumként!"
+    )
+    assert age_attr is not None, (
+        "A private konstruktor paramétert nem dolgozta fel attribútumként!"
+    )

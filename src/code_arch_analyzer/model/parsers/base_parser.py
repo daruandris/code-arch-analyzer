@@ -1,4 +1,5 @@
 from abc import ABC, abstractmethod
+from code_arch_analyzer.model.constants import LANGUAGE_EXTENSIONS
 
 
 class BaseParser(ABC):
@@ -25,16 +26,26 @@ class BaseParser(ABC):
             source_bytes = code.encode("utf-8")
         except Exception as e:
             print(f"Hiba a kódolásakor ({path}): {e}")
-            return None
+            raise RuntimeError(f"Hiba a kódolásakor ({path}): {e}") from e
 
         tree = self._parser.parse(source_bytes)
         self._extract_data(tree)
+
+        ext = (
+            "." + path.rsplit(".", maxsplit=1)[-1].lower() if "." in path else "unknown"
+        )
+        node_language = "unknown"
+        for lang, exts in LANGUAGE_EXTENSIONS.items():
+            if ext in exts:
+                node_language = lang
+                break
 
         final_nodes = []
         for n in self._graph_nodes:
             node_copy = n.copy()
             if "ts_node" in node_copy:
                 del node_copy["ts_node"]
+            node_copy["language"] = node_language
             final_nodes.append(node_copy)
 
         return {"nodes": final_nodes, "edges": self._graph_edges}
@@ -48,17 +59,18 @@ class BaseParser(ABC):
         query_content = self._file_system.read_file(query_path)
         if not query_content:
             print(f"Figyelem: Nem található vagy üres a lekérdezés: {filename}")
+            raise ValueError(f"Nem található vagy üres a lekérdezés: {filename}")
         return query_content
 
     def _extract_data(self, tree):
         self._process_nodes(tree)
-        self._custom_pre_edges(tree)
+        self._custom_pre_edges()
         self._build_edges()
         self._custom_post_edges(tree)
         self._process_calls(tree)
         self._process_references(tree)
 
-    def _custom_pre_edges(self, tree):
+    def _custom_pre_edges(self):
         pass
 
     def _custom_post_edges(self, tree):
@@ -149,19 +161,15 @@ class BaseParser(ABC):
         return None
 
     def _is_known_attribute(self, class_id: str, attr_name: str) -> bool:
-        """Ellenőrzi, hogy az adott attribútum be van-e regisztrálva az osztályhoz."""
         expected_id = f"{class_id}@attribute_{attr_name}"
-        for n in self._collected_nodes:
-            if n.get("id") == expected_id:
-                return True
-        return False
+        return any(n.get("id") == expected_id for n in self._collected_nodes)
 
     def _add_unresolved_call(
         self,
         caller_id: str,
         target_name: str,
         receiver_name: str,
-        arg_count: int = None,
+        arg_count: int | None = None,
         is_new: bool = False,
     ):
         target_id = self._find_target_by_name(target_name)
@@ -204,3 +212,47 @@ class BaseParser(ABC):
         edge = (caller_id, target_id, "references")
         if edge not in self._graph_edges:
             self._graph_edges.append(edge)
+
+    def _build_module_hierarchy(
+        self,
+        parts: list,
+        separator: str,
+        prefix: str = "",
+        start_parent_id: str | None = None,
+    ) -> str:
+        if not parts:
+            return start_parent_id
+
+        parent_id = start_parent_id
+        current_path = ""
+
+        for part in parts:
+            if current_path:
+                current_path += separator + part
+            else:
+                current_path = part
+
+            node_id = f"{prefix}{current_path}"
+            node_name = current_path
+
+            exists = any(n["id"] == node_id for n in self._collected_nodes)
+            if not exists:
+                self._collected_nodes.append(
+                    {
+                        "id": node_id,
+                        "name": node_name,
+                        "label": part,
+                        "type": "module",
+                        "is_exported": True,
+                        "ts_node": None,
+                    }
+                )
+
+            if parent_id:
+                edge = (parent_id, node_id, "contains")
+                if edge not in self._graph_edges:
+                    self._graph_edges.append(edge)
+
+            parent_id = node_id
+
+        return parent_id

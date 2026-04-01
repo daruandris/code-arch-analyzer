@@ -28,6 +28,9 @@ class PYParser(BaseParser):
         matches = query_cursor.matches(tree.root_node)
         processed_ids = set()
 
+        parts = self._module_name.split("/")
+        self._module_name = self._build_module_hierarchy(parts, separator="/")
+
         self._collected_nodes.append(
             {
                 "id": self._module_name,
@@ -38,7 +41,7 @@ class PYParser(BaseParser):
             }
         )
 
-        for pattern_index, match_dict in matches:
+        for _, match_dict in matches:
             for tag, nodes in match_dict.items():
                 if (
                     tag.startswith("call.")
@@ -53,7 +56,6 @@ class PYParser(BaseParser):
 
                     details = self._create_node_details(tag, node, match_dict)
                     if details:
-
                         if details["type"] == "attribute":
                             class_id = self._find_enclosing_class(node)
                             node_id = (
@@ -276,16 +278,16 @@ class PYParser(BaseParser):
         query_cursor = QueryCursor(self._query)
         matches = query_cursor.matches(tree.root_node)
 
-        for pattern_index, match_dict in matches:
+        for _, match_dict in matches:
             if "call.expr" in match_dict:
                 for node in match_dict["call.expr"]:
-                    self._handle_call(node, match_dict)
+                    self._handle_call(node)
 
             if "call.decorator" in match_dict:
                 for node in match_dict["call.decorator"]:
                     self._handle_decorator(node)
 
-    def _handle_call(self, node: Node, match_dict: dict):
+    def _handle_call(self, node: Node):
         caller_id = self._find_enclosing_caller(node)
         func_node = node.child_by_field_name("function")
         if not func_node:
@@ -336,7 +338,10 @@ class PYParser(BaseParser):
             for child in parent.children:
                 if child.type in ("function_definition", "class_definition"):
                     for candidate in self._collected_nodes:
-                        if candidate["ts_node"].id == child.id:
+                        if (
+                            candidate.get("ts_node")
+                            and candidate["ts_node"].id == child.id
+                        ):
                             return candidate["id"]
         return None
 
@@ -346,7 +351,7 @@ class PYParser(BaseParser):
         query_cursor = QueryCursor(self._query)
         matches = query_cursor.matches(tree.root_node)
 
-        for pattern_index, match_dict in matches:
+        for _, match_dict in matches:
             if "ref.expr" in match_dict:
                 for node in match_dict["ref.expr"]:
                     target_name = node.child_by_field_name("attribute").text.decode(
@@ -363,7 +368,7 @@ class PYParser(BaseParser):
                     )
 
     def _find_class_by_name(self, name: str):
-        base_name = name.split(".")[-1]
+        base_name = name.rsplit(".", maxsplit=1)[-1]
         for node in self._collected_nodes:
             if node.get("name") == base_name and node.get("type") in (
                 "class",

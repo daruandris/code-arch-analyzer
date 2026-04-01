@@ -18,18 +18,25 @@ class BaseAIClient(ABC):
 
 
 class GeminiClient(BaseAIClient):
-    def __init__(self, file_system: FileSystem, model_name: str = "gemini-2.5-flash"):
+    def __init__(
+        self,
+        file_system: FileSystem,
+        model_name: str = "gemini-2.5-flash",
+        api_key: str = "",
+    ):
         super().__init__(file_system)
-        if not genai:
-            raise ImportError(
-                "A google-genai csomag nincs telepítve. Futtasd: pip install google-genai"
+
+        resolved_api_key = (
+            api_key
+            or os.environ.get("GEMINI_API_KEY")
+            or os.environ.get("GOOGLE_API_KEY")
+        )
+        if not resolved_api_key:
+            raise ValueError(
+                "Az API kulcs nincs megadva, és a környezeti változókban sem található!"
             )
 
-        api_key = os.environ.get("GEMINI_API_KEY") or os.environ.get("GOOGLE_API_KEY")
-        if not api_key:
-            raise ValueError("A GEMINI_API_KEY környezeti változó nincs beállítva.")
-
-        self.client = genai.Client(api_key=api_key)
+        self.client = genai.Client(api_key=resolved_api_key)
         self.model_name = model_name
 
         self.max_tool_calls = 5
@@ -40,7 +47,16 @@ class GeminiClient(BaseAIClient):
     ) -> str:
         self.current_calls = 0
 
+        initial_chars = len(system_prompt) + len(user_prompt)
+        initial_tokens = initial_chars // 4
+        total_chars_sent = initial_chars
+        total_tokens_sent = initial_tokens
+        print(
+            f"[AI AGENT] Kezdeti prompt mérete: {initial_chars} karakter (becsült: ~{initial_tokens} token)"
+        )
+
         def read_file(path: str) -> str:
+            nonlocal total_chars_sent, total_tokens_sent
             if self.current_calls >= self.max_tool_calls:
                 print(
                     f"[AI AGENT] Elérte a limitet ({self.max_tool_calls}). Fájl megtagadva: {path}"
@@ -58,6 +74,14 @@ class GeminiClient(BaseAIClient):
             # if len(content) > max_chars:
             # print("[FILE TRUNCATED DUE TO LENGTH LIMIT TO SAVE TOKENS]")
             # content = content[:max_chars] + "\n\n... [FILE TRUNCATED DUE TO LENGTH LIMIT TO SAVE TOKENS]"
+            file_chars = len(content)
+            file_tokens = file_chars // 4
+            total_chars_sent += file_chars
+            total_tokens_sent += file_tokens
+
+            print(
+                f"[AI AGENT - Gemini] 📈 Fájl kontextushoz adva: +{file_chars} karakter (~{file_tokens} token)"
+            )
             return content
 
         config = types.GenerateContentConfig(

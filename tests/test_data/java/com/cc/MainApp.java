@@ -1,4 +1,4 @@
-package com.example;
+package com.cc;
 
 import java.util.concurrent.*; // Wildcard import -> extmodule
 import java.util.List;         // Explicit import -> extmodule + extclass

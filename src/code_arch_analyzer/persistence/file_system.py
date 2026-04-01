@@ -1,101 +1,50 @@
 import os
-
-EXCLUDED_DIRECTORIES = {
-    # === Verziókezelők és OS mappák ===
-    ".git",
-    ".svn",
-    ".hg",
-    ".DS_Store",
-    "__MACOSX",
-    # === IDE-k és kódzerkesztők ===
-    ".idea",
-    ".vscode",
-    ".vs",
-    ".settings",
-    ".eclipse",
-    ".project",
-    ".classpath",
-    "DerivedData",
-    # === Python specifikus ===
-    "__pycache__",
-    "venv",
-    "env",
-    ".env",
-    ".venv",
-    "env.bak",
-    "build",
-    "dist",
-    "eggs",
-    ".eggs",
-    "wheels",
-    "site-packages",
-    ".pytest_cache",
-    ".mypy_cache",
-    ".ruff_cache",
-    ".tox",
-    # === JavaScript / Node.js specifikus ===
-    "node_modules",
-    "bower_components",
-    "coverage",
-    ".next",
-    ".nuxt",
-    ".vuepress",
-    ".cache",
-    "dist",
-    "build",
-    "out",
-    # === Java specifikus ===
-    "target",
-    "build",
-    "out",
-    "bin",
-    ".gradle",
-    ".mvn",
-    # === C# / .NET specifikus ===
-    "bin",
-    "obj",
-    "TestResults",
-    "packages",
-    ".nuget",
-    # === C / C++ specifikus ===
-    "build",
-    "out",
-    "bin",
-    "Release",
-    "Debug",
-    "CMakeFiles",
-    "cmake-build-debug",
-    "cmake-build-release",
-    # === Tesztek és Dokumentáció ===
-    "test",
-    "tests",
-    "testing",
-    "spec",
-    "specs",
-    "__tests__",
-    "__mocks__",
-    "e2e",
-    "cypress",
-    "docs",
-    "doc",
-    "javadoc",
-    "site",
-    # === Általános Temp és Log mappák ===
-    "tmp",
-    "temp",
-    "logs",
-    "log",
-    "cache",
-    ".cache",
-}
+import fnmatch
 
 
 class FileSystem:
-    def scan_directory(self, path: str):
+    def scan_directory(
+        self, path: str, include: list | None = None, exclude: list | None = None
+    ):
+        include = [i.strip() for i in (include or []) if i.strip()]
+        exclude = [e.strip() for e in (exclude or []) if e.strip()]
+
         for dir_path, dirs, file_names in os.walk(path):
-            dirs[:] = [d for d in dirs if d not in EXCLUDED_DIRECTORIES]
+            dirs[:] = [
+                d for d in dirs if not any(fnmatch.fnmatch(d, ex) for ex in exclude)
+            ]
+
             for filename in file_names:
-                yield os.path.join(dir_path, filename)
+                file_path = os.path.join(dir_path, filename)
+                rel_path = os.path.relpath(file_path, path)
+                path_parts = rel_path.split(os.sep)
+
+                is_excluded = any(
+                    fnmatch.fnmatch(filename, ex)
+                    or fnmatch.fnmatch(rel_path, ex)
+                    or any(fnmatch.fnmatch(part, ex) for part in path_parts[:-1])
+                    for ex in exclude
+                )
+                if is_excluded:
+                    continue
+
+                if include:
+                    is_included = False
+                    for inc in include:
+                        if (
+                            fnmatch.fnmatch(filename, inc)
+                            or fnmatch.fnmatch(rel_path, inc)
+                            or any(
+                                fnmatch.fnmatch(part, inc) for part in path_parts[:-1]
+                            )
+                        ):
+                            is_included = True
+                            break
+
+                    if not is_included:
+                        continue
+
+                yield file_path
 
     def read_file(self, path: str) -> str:
         try:
@@ -103,7 +52,7 @@ class FileSystem:
                 return f.read()
         except Exception as e:
             print(f"Hiba a fájl olvasásakor: {e}")
-            return ""
+            raise ValueError(f"Nem sikerült a {path} fájlt beolvasni: {e}") from e
 
     def is_file(self, path: str) -> bool:
         return os.path.isfile(path)
@@ -117,7 +66,7 @@ class FileSystem:
     def normpath(self, path: str) -> str:
         return os.path.normpath(path)
 
-    def relpath(self, path: str, start: str = None) -> str:
+    def relpath(self, path: str, start: str | None = None) -> str:
         return os.path.relpath(path, start)
 
     def dirname(self, path: str) -> str:
@@ -125,3 +74,6 @@ class FileSystem:
 
     def get_extension(self, path: str) -> str:
         return os.path.splitext(path)[1].lower()
+
+    def basename(self, path: str) -> str:
+        return os.path.basename(path)

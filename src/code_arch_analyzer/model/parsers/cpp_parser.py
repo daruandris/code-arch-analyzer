@@ -1,3 +1,4 @@
+import os
 import tree_sitter_cpp as tscpp
 from tree_sitter import Language, Parser, Query, QueryCursor
 from code_arch_analyzer.model.parsers.base_parser import BaseParser
@@ -13,7 +14,7 @@ class CPPParser(BaseParser):
         if query_str:
             self._query = Query(self._language, query_str)
 
-    def _custom_pre_edges(self, tree):
+    def _custom_pre_edges(self):
         self._resolve_overloads()
 
     def _get_parent_scopes(self, ts_node):
@@ -57,17 +58,10 @@ class CPPParser(BaseParser):
         matches = query_cursor.matches(tree.root_node)
         processed_ids = set()
 
-        self._collected_nodes.append(
-            {
-                "id": self._module_name,
-                "name": self._module_name,
-                "type": "module",
-                "is_exported": False,
-                "ts_node": tree.root_node,
-            }
-        )
+        parts = self._module_name.split("/")
+        self._module_name = self._build_module_hierarchy(parts, separator="/")
 
-        for pattern_index, match_dict in matches:
+        for _, match_dict in matches:
             for tag, nodes in match_dict.items():
                 if tag.startswith("call.") or tag.startswith("ref."):
                     continue
@@ -228,8 +222,9 @@ class CPPParser(BaseParser):
 
         for node in self._collected_nodes:
             if node["type"] == "module":
-                if node["id"] == self._module_name and file_module_needed:
-                    self._graph_nodes.append(node)
+                if node["id"] == self._module_name and not file_module_needed:
+                    continue
+                self._graph_nodes.append(node)
                 continue
 
             if node["type"] == "import":
@@ -245,23 +240,14 @@ class CPPParser(BaseParser):
             for scope in scopes:
                 current_path.append(scope["name"])
                 if scope["type"] == "namespace":
-                    ns_name = "::".join(current_path)
-                    ns_id = f"module_{ns_name}"
+                    ns_id = self._build_module_hierarchy(
+                        current_path, separator="::", prefix="module_"
+                    )
 
                     if ns_id not in namespaces_created:
-                        ns_node = {
-                            "id": ns_id,
-                            "name": ns_name,
-                            "label": scope["name"],
-                            "type": "module",
-                            "is_exported": True,
-                        }
-                        self._graph_nodes.append(ns_node)
-                        namespaces_created[ns_id] = ns_node
+                        namespaces_created[ns_id] = True
 
-                        if parent_id:
-                            self._graph_edges.append((parent_id, ns_id, "contains"))
-                        elif file_module_needed:
+                        if len(current_path) == 1 and file_module_needed:
                             self._graph_edges.append(
                                 (self._module_name, ns_id, "contains")
                             )
@@ -322,7 +308,7 @@ class CPPParser(BaseParser):
         query_cursor = QueryCursor(self._query)
         matches = query_cursor.matches(tree.root_node)
 
-        for pattern_index, match_dict in matches:
+        for _, match_dict in matches:
             expr_nodes = match_dict.get("call.expr")
             target_nodes = match_dict.get("call.target")
             if not expr_nodes or not target_nodes:
@@ -365,7 +351,7 @@ class CPPParser(BaseParser):
         query_cursor = QueryCursor(self._query)
         matches = query_cursor.matches(tree.root_node)
 
-        for pattern_index, match_dict in matches:
+        for _, match_dict in matches:
             if "ref.attribute" in match_dict:
                 for node in match_dict["ref.attribute"]:
                     if self._is_actually_call(node):
@@ -403,16 +389,17 @@ class CPPParser(BaseParser):
         if p and p.type == "call_expression":
             return p.child_by_field_name("function") == ts_node
 
-        if p and p.type == "field_expression":
-            if p.child_by_field_name("field") == ts_node:
-                grandparent = p.parent
-                if grandparent and grandparent.type == "call_expression":
-                    return grandparent.child_by_field_name("function") == p
+        if (
+            p
+            and p.type == "field_expression"
+            and p.child_by_field_name("field") == ts_node
+        ):
+            grandparent = p.parent
+            if grandparent and grandparent.type == "call_expression":
+                return grandparent.child_by_field_name("function") == p
         return False
 
     def post_process(self, graph_builder):
-        import os
-
         nodes = graph_builder.get_nodes()
         edges = graph_builder.get_edges()
 
@@ -494,9 +481,8 @@ class CPPParser(BaseParser):
                     text = child.text.decode("utf8").replace(" ", "")
                     if "=0;" in text:
                         has_pure_virtual = True
-                    else:
-                        if "~" not in text:
-                            has_regular_method = True
+                    elif "~" not in text:
+                        has_regular_method = True
                 else:
                     has_attribute = True
             elif child.type == "function_definition":
