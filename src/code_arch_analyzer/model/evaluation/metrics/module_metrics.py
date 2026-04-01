@@ -18,12 +18,7 @@ class ModuleMetricBase(NodeMetric):
                         visited.add(target)
                         queue.append(target)
                         target_type = self.graph.vs[target]["type"]
-                        if target_type in [
-                            "class",
-                            "abstractclass",
-                            "extclass",
-                            "interface",
-                        ]:
+                        if target_type in ["class", "abstractclass", "interface"]:
                             classes.add(target)
         return classes
 
@@ -31,7 +26,7 @@ class ModuleMetricBase(NodeMetric):
 class CaMetric(ModuleMetricBase):
     def calculate(self, vertex_id: int) -> float:
         v = self.graph.vs[vertex_id]
-        if v["type"] not in ["module", "extmodule"]:
+        if v["type"] != "module":
             return 0.0
 
         c_m = self._get_module_classes(vertex_id)
@@ -40,23 +35,15 @@ class CaMetric(ModuleMetricBase):
 
         external_dependents = set()
 
-        # Végignézzük a modul osztályaira (c_m) mutató bejövő éleket
         for class_id in c_m:
             for edge_id in self.graph.incident(class_id, mode="in"):
                 e = self.graph.es[edge_id]
-                if e["label"] != "contains":  # Bármilyen függőség, ami nem szerkezeti
+                if e["label"] != "contains":
                     source_id = e.source
                     source_type = self.graph.vs[source_id]["type"]
-                    # Ha a forrás is osztály (vagy ha metódus, akkor meg kellene keresni az osztályát,
-                    # de az elmélet u ∈ V_class-t ír)
                     if (
                         source_type
-                        in [
-                            "class",
-                            "abstractclass",
-                            "extclass",
-                            "interface",
-                        ]
+                        in ["class", "abstractclass", "extclass", "interface"]
                         and source_id not in c_m
                     ):
                         external_dependents.add(source_id)
@@ -67,7 +54,7 @@ class CaMetric(ModuleMetricBase):
 class CeMetric(ModuleMetricBase):
     def calculate(self, vertex_id: int) -> float:
         v = self.graph.vs[vertex_id]
-        if v["type"] not in ["module", "extmodule"]:
+        if v["type"] != "module":
             return 0.0
 
         c_m = self._get_module_classes(vertex_id)
@@ -76,7 +63,6 @@ class CeMetric(ModuleMetricBase):
 
         external_dependencies = set()
 
-        # Végignézzük a modul osztályaiból (c_m) kiinduló éleket
         for class_id in c_m:
             for edge_id in self.graph.incident(class_id, mode="out"):
                 e = self.graph.es[edge_id]
@@ -85,12 +71,7 @@ class CeMetric(ModuleMetricBase):
                     target_type = self.graph.vs[target_id]["type"]
                     if (
                         target_type
-                        in [
-                            "class",
-                            "abstractclass",
-                            "extclass",
-                            "interface",
-                        ]
+                        in ["class", "abstractclass", "extclass", "interface"]
                         and target_id not in c_m
                     ):
                         external_dependencies.add(target_id)
@@ -101,7 +82,7 @@ class CeMetric(ModuleMetricBase):
 class InstabilityMetric(ModuleMetricBase):
     def calculate(self, vertex_id: int) -> float:
         v = self.graph.vs[vertex_id]
-        if v["type"] not in ["module", "extmodule"]:
+        if v["type"] != "module":
             return 0.0
 
         ca = v.attributes().get("Ca", 0.0)
@@ -116,7 +97,7 @@ class InstabilityMetric(ModuleMetricBase):
 class AbstractnessMetric(ModuleMetricBase):
     def calculate(self, vertex_id: int) -> float:
         v = self.graph.vs[vertex_id]
-        if v["type"] not in ["module", "extmodule"]:
+        if v["type"] != "module":
             return 0.0
 
         c_m = self._get_module_classes(vertex_id)
@@ -137,7 +118,7 @@ class AbstractnessMetric(ModuleMetricBase):
 class DistanceMetric(ModuleMetricBase):
     def calculate(self, vertex_id: int) -> float:
         v = self.graph.vs[vertex_id]
-        if v["type"] not in ["module", "extmodule"]:
+        if v["type"] != "module":
             return 0.0
 
         a = v.attributes().get("A", 0.0)
@@ -161,7 +142,7 @@ class MrMetric(ModuleMetricBase):
 
     def calculate(self, vertex_id: int) -> float:
         v = self.graph.vs[vertex_id]
-        if v["type"] not in ["module", "extmodule"]:
+        if v["type"] != "module":
             return 0.0
 
         v_m = self._get_v_m(vertex_id)
@@ -177,10 +158,8 @@ class MrMetric(ModuleMetricBase):
                 src = e.source
                 tgt = e.target
 
-                # Ha mindkét végpont a modulon belül van
                 if src in v_m and tgt in v_m:
                     coh_edges.add(edge_id)
-                # Ha csak az egyik végpont van a modulban (kifelé vagy befelé mutató)
                 elif src in v_m or tgt in v_m:
                     coup_edges.add(edge_id)
 
@@ -189,55 +168,54 @@ class MrMetric(ModuleMetricBase):
 
         if coup > 0:
             return float(coh / coup)
-        return float("inf")  # Ha nincs külső csatolás, az arány végtelen (+∞)
+        return float("inf")
 
 
 class BCMetric(ModuleMetricBase):
     def __init__(self, graph: ig.Graph):
         super().__init__(graph)
-        self._bc_cache = None  # Cache a gyorsításhoz
+        self._bc_cache = None
 
     def _build_cache(self):
         self._bc_cache = {}
-        # 1. Összegyűjtjük a modulokat
-        modules = [
-            v.index for v in self.graph.vs if v["type"] in ["module", "extmodule"]
-        ]
+        modules = [v.index for v in self.graph.vs if v["type"] == "module"]
         if not modules:
             return
 
-        # 2. Felépítjük a G_imp logikai leképezését a betweenness számításhoz
         g_imp = ig.Graph(directed=True)
         g_imp.add_vertices(len(modules))
         mod_to_idx = {m: i for i, m in enumerate(modules)}
 
-        edges = []
-        weights = []
+        edge_weights = {}
         for m in modules:
             for edge_id in self.graph.incident(m, mode="out"):
                 e = self.graph.es[edge_id]
                 if e["label"] == "imports":
                     target = e.target
-                    if self.graph.vs[target]["type"] in ["module", "extmodule"]:
-                        edges.append((mod_to_idx[m], mod_to_idx[target]))
-                        # A távolság az élsúly reciprokaként van definiálva d(u,v) = 1/w(e)
-                        w = e.attributes().get("weight", 1)
-                        weights.append(1.0 / w if w else 1.0)
+                    if self.graph.vs[target]["type"] == "module":
+                        w = e.attributes().get("weight", 1.0)
+                        pair = (mod_to_idx[m], mod_to_idx[target])
+                        edge_weights[pair] = edge_weights.get(pair, 0.0) + w
+
+        edges = list(edge_weights.keys())
+        weights = [1.0 / w for w in edge_weights.values()]
 
         g_imp.add_edges(edges)
 
-        # 3. Kiszámoljuk az igraph rendkívül gyors, beépített BC algoritmusával
+        n = len(modules)
+        norm_factor = max(1.0, float((n - 1) * (n - 2)))
+
         if edges:
             bc_values = g_imp.betweenness(weights=weights, directed=True)
             for i, m in enumerate(modules):
-                self._bc_cache[m] = float(bc_values[i])
+                self._bc_cache[m] = float(bc_values[i]) / norm_factor
         else:
             for m in modules:
                 self._bc_cache[m] = 0.0
 
     def calculate(self, vertex_id: int) -> float:
         v = self.graph.vs[vertex_id]
-        if v["type"] not in ["module", "extmodule"]:
+        if v["type"] != "module":
             return 0.0
 
         if self._bc_cache is None:

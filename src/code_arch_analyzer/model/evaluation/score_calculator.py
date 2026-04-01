@@ -80,8 +80,7 @@ class ScoreCalculator:
         classes = self._get_class_vertices()
         if not classes:
             return 100.0
-        # LCOM4 akkor tökéletes, ha 1 összefüggő komponens van az osztályban
-        compliant = sum(1 for v in classes if v.attributes().get("LCOM4", 0.0) == 1.0)
+        compliant = sum(1 for v in classes if v.attributes().get("LCOM4", 0.0) <= 1.0)
         return (compliant / len(classes)) * 100.0
 
     def calculate_p_tcc(self) -> float:
@@ -92,7 +91,7 @@ class ScoreCalculator:
         return (total_tcc / len(classes)) * 100.0
 
     def _get_module_vertices(self) -> list:
-        return [v for v in self.graph.vs if v["type"] in ["module", "extmodule"]]
+        return [v for v in self.graph.vs if v["type"] == "module"]
 
     def calculate_p_d(self) -> float:
         modules = self._get_module_vertices()
@@ -120,19 +119,10 @@ class ScoreCalculator:
     def calculate_p_bc(self) -> float:
         modules = self._get_module_vertices()
         n = len(modules)
-        if n < 3:
-            return (
-                100.0  # Ha kevesebb mint 3 modul van, nincs értelmezhető 'köztes' csúcs
-            )
+        if n == 0:
+            return 100.0
 
-        # Normalizálás: maximális BC érték egy irányított gráfban (N-1)(N-2)
-        max_bc = (n - 1) * (n - 2)
-
-        total_norm_bc = 0.0
-        for v in modules:
-            bc_raw = v.attributes().get("BC", 0.0)
-            norm_bc = bc_raw / max_bc if max_bc > 0 else 0.0
-            total_norm_bc += norm_bc
+        total_norm_bc = sum(v.attributes().get("BC", 0.0) for v in modules)
 
         avg_bc = total_norm_bc / n
         return (1.0 - avg_bc) * 100.0
