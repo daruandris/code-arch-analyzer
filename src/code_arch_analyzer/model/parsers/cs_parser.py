@@ -70,7 +70,7 @@ class CSParser(BaseParser):
         matches = query_cursor.matches(tree.root_node)
         processed_ids = set()
 
-        for pattern_index, match_dict in matches:
+        for _, match_dict in matches:
             for tag, nodes in match_dict.items():
                 if (
                     tag.startswith("call.")
@@ -177,7 +177,7 @@ class CSParser(BaseParser):
             }
 
         elif tag == "decl.attribute":
-            if node.type == "field_declaration" or node.type == "event_declaration":
+            if node.type in ("field_declaration", "event_declaration"):
                 decl = next(
                     (c for c in node.children if c.type == "variable_declaration"), None
                 )
@@ -301,7 +301,7 @@ class CSParser(BaseParser):
         query_cursor = QueryCursor(self._query)
         matches = query_cursor.matches(tree.root_node)
 
-        for pattern_index, match_dict in matches:
+        for _, match_dict in matches:
             expr_nodes = match_dict.get("call.expr") or match_dict.get("call.new")
             target_nodes = match_dict.get("call.target")
 
@@ -349,7 +349,7 @@ class CSParser(BaseParser):
         query_cursor = QueryCursor(self._query)
         matches = query_cursor.matches(tree.root_node)
 
-        for pattern_index, match_dict in matches:
+        for _, match_dict in matches:
             if "ref.expr" in match_dict:
                 for node in match_dict["ref.expr"]:
                     if self._is_actually_call(node):
@@ -468,7 +468,7 @@ class CSParser(BaseParser):
         caller_id: str,
         target_name: str,
         receiver_name: str,
-        arg_count: int = None,
+        arg_count: int | None = None,
         is_new: bool = False,
     ):
         self_keywords = ("this", "self")

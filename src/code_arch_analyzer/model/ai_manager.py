@@ -15,8 +15,8 @@ class AIManager:
         self,
         graph_builder: GraphBuilder,
         project_path: str,
-        include: list = None,
-        exclude: list = None,
+        include: list | None = None,
+        exclude: list | None = None,
     ) -> None:
         print("[AI MANAGER] Szemantikai kontextus építése az LLM számára...")
 
@@ -54,7 +54,7 @@ class AIManager:
         self._process_and_apply_ai_edges(raw_json_response, graph_builder)
 
     def _build_directory_tree_string(
-        self, project_path: str, include: list = None, exclude: list = None
+        self, project_path: str, include: list | None = None, exclude: list | None = None
     ) -> str:
         files = list(self._file_system.scan_directory(project_path, include, exclude))
         relative_files = [
@@ -102,4 +102,6 @@ class AIManager:
         except json.JSONDecodeError as e:
             print(f"[HIBA] Az AI válasza nem volt valid JSON. Részletek: {e!s}")
             print(f"Nyers válasz:\n{raw_json}")
-            raise ValueError(f"Az AI válasza nem volt valid JSON. Részletek: {e!s}")
+            raise ValueError(
+                f"Az AI válasza nem volt valid JSON. Részletek: {e!s}"
+            ) from e

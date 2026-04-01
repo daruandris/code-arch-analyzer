@@ -3,7 +3,7 @@ import fnmatch
 
 
 class FileSystem:
-    def scan_directory(self, path: str, include: list = None, exclude: list = None):
+    def scan_directory(self, path: str, include: list | None = None, exclude: list | None = None):
         include = [i.strip() for i in (include or []) if i.strip()]
         exclude = [e.strip() for e in (exclude or []) if e.strip()]
 
@@ -50,7 +50,7 @@ class FileSystem:
                 return f.read()
         except Exception as e:
             print(f"Hiba a fájl olvasásakor: {e}")
-            raise ValueError(f"Nem sikerült a {path} fájlt beolvasni: {e}")
+            raise ValueError(f"Nem sikerült a {path} fájlt beolvasni: {e}") from e
 
     def is_file(self, path: str) -> bool:
         return os.path.isfile(path)
@@ -64,7 +64,7 @@ class FileSystem:
     def normpath(self, path: str) -> str:
         return os.path.normpath(path)
 
-    def relpath(self, path: str, start: str = None) -> str:
+    def relpath(self, path: str, start: str | None = None) -> str:
         return os.path.relpath(path, start)
 
     def dirname(self, path: str) -> str:

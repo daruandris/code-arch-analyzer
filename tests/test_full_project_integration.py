@@ -2,7 +2,47 @@ import os
 from code_arch_analyzer.model.analyzer_service import AnalyzerService
 
 
-def test_analyze_full_project_cross_language_and_folders(get_test_data_dir):
+def _build_parent_map(edges: list[dict]) -> dict[str, str]:
+    return {e["target"]: e["source"] for e in edges if e["label"] == "contains"}
+
+
+def _get_language_domain(node_id: str, parent_map: dict[str, str]) -> str:
+    node_str = str(node_id)
+
+    if (
+        node_str.startswith("ext_")
+        or node_str.startswith("import_")
+        or node_str.startswith("UNRESOLVED_")
+    ):
+        return "external_or_unresolved"
+
+    curr = node_str
+    visited = set()
+
+    while curr in parent_map and curr not in visited:
+        visited.add(curr)
+        curr = parent_map[curr]
+
+    domain_rules = {
+        "c": ["c/", "c"],
+        "cpp": ["cpp/", "cpp"],
+        "csharp": ["cs/", "cs", "MyCompany"],
+        "java": ["java/", "java", "module_com"],
+        "javascript": ["js/", "js"],
+        "python": ["py/", "py"],
+        "typescript": ["ts/", "ts"],
+    }
+
+    for domain, signatures in domain_rules.items():
+        if any(
+            curr.startswith(sig) or curr == sig or sig in curr for sig in signatures
+        ):
+            return domain
+
+    return "unknown"
+
+
+def test_cross_language(get_test_data_dir):
     py_dir = get_test_data_dir("py")
     test_data_root = os.path.dirname(py_dir)
 
@@ -19,60 +59,23 @@ def test_analyze_full_project_cross_language_and_folders(get_test_data_dir):
     edges = [el["data"] for el in elements if "source" in el["data"]]
 
     module_ids = {n["id"] for n in nodes if n.get("type") == "module"}
-
     expected_modules = ["js/ssrc", "js/ssrc/main", "py", "c", "ts", "cpp", "java"]
 
     for exp in expected_modules:
         assert exp in module_ids, f"A mappa alapú modul nem jött létre: {exp}"
 
-    parent_map = {}
-    for e in edges:
-        if e["label"] == "contains":
-            parent_map[e["target"]] = e["source"]
-
-    def get_language_domain(node_id):
-        node_str = str(node_id)
-        if (
-            node_str.startswith("ext_")
-            or node_str.startswith("import_")
-            or node_str.startswith("UNRESOLVED_")
-        ):
-            return "external_or_unresolved"
-
-        curr = node_str
-        visited = set()
-
-        while curr in parent_map and curr not in visited:
-            visited.add(curr)
-            curr = parent_map[curr]
-
-        if curr.startswith("c/") or curr == "c":
-            return "c"
-        if curr.startswith("cpp/") or curr == "cpp":
-            return "cpp"
-        if curr.startswith("cs/") or curr == "cs" or "MyCompany" in curr:
-            return "csharp"
-        if curr.startswith("java/") or curr == "java" or "module_com" in curr:
-            return "java"
-        if curr.startswith("js/") or curr == "js":
-            return "javascript"
-        if curr.startswith("py/") or curr == "py":
-            return "python"
-        if curr.startswith("ts/") or curr == "ts":
-            return "typescript"
-
-        return "unknown"
+    parent_map = _build_parent_map(edges)
 
     cross_language_edges = []
-    valid_domains = ["c", "cpp", "csharp", "java", "javascript", "python", "typescript"]
+    valid_domains = {"c", "cpp", "csharp", "java", "javascript", "python", "typescript"}
 
     for e in edges:
         if e["label"] == "contains":
             continue
 
         src, trg = e["source"], e["target"]
-        src_domain = get_language_domain(src)
-        trg_domain = get_language_domain(trg)
+        src_domain = _get_language_domain(src, parent_map)
+        trg_domain = _get_language_domain(trg, parent_map)
 
         if (
             src_domain in valid_domains

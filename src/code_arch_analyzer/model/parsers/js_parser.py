@@ -33,7 +33,7 @@ class JSParser(BaseParser):
             }
         )
 
-        for pattern_index, match_dict in matches:
+        for _, match_dict in matches:
             for tag, nodes in match_dict.items():
                 if tag.startswith("call.") or tag.startswith("ref."):
                     continue
@@ -107,7 +107,7 @@ class JSParser(BaseParser):
         query_cursor = QueryCursor(self._query)
         matches = query_cursor.matches(tree.root_node)
 
-        for pattern_index, match_dict in matches:
+        for _, match_dict in matches:
             expr_nodes = match_dict.get("call.expr") or match_dict.get("call.new")
             target_nodes = match_dict.get("call.target")
             receiver_nodes = match_dict.get("call.receiver")
@@ -139,7 +139,7 @@ class JSParser(BaseParser):
         query_cursor = QueryCursor(self._query)
         matches = query_cursor.matches(tree.root_node)
 
-        for pattern_index, match_dict in matches:
+        for _, match_dict in matches:
             ref_nodes = match_dict.get("ref.attribute")
             if not ref_nodes:
                 continue

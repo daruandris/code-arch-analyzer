@@ -21,7 +21,7 @@ def analyze():
     source_path = data.get("path")
     include_list = data.get("include", [])
     exclude_list = data.get("exclude", [])
-    
+
     use_ai = data.get("use_ai", False)
     ai_provider = data.get("ai_provider", "gemini")
     ai_model = data.get("ai_model", "gemini-2.5-flash")

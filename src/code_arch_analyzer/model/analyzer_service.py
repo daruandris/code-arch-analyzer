@@ -59,8 +59,8 @@ class AnalyzerService:
     def analyze_project(
         self,
         path: str,
-        include: list = None,
-        exclude: list = None,
+        include: list | None = None,
+        exclude: list | None = None,
         use_ai: bool = False,
         ai_provider: str = "gemini",
         ai_model: str = "gemini-2.5-flash",
@@ -76,21 +76,38 @@ class AnalyzerService:
             try:
                 with downloader.download_repo(path) as repo_path:
                     self._report(5, "GitHub repó letöltve. Elemzés előkészítése...")
-                    return self._run_analysis(repo_path, include, exclude, use_ai, ai_provider, ai_model, ai_api_key)
+                    return self._run_analysis(
+                        repo_path,
+                        include,
+                        exclude,
+                        use_ai,
+                        ai_provider,
+                        ai_model,
+                        ai_api_key,
+                    )
             except Exception as e:
                 raise RuntimeError(
                     f"GitHub repó letöltése vagy kicsomagolása nem sikerült: {e!s}"
-                )
+                ) from e
         else:
             if not self._file_system.is_dir(path):
                 raise ValueError(
                     f"A megadott helyi mappa nem létezik vagy nem elérhető: {path}"
                 )
             self._report(5, "Helyi fájlok felmérése...")
-            return self._run_analysis(path, include, exclude, use_ai, ai_provider, ai_model, ai_api_key)
+            return self._run_analysis(
+                path, include, exclude, use_ai, ai_provider, ai_model, ai_api_key
+            )
 
     def _run_analysis(
-        self, path: str, include: list, exclude: list, use_ai: bool, ai_provider: str, ai_model: str, ai_api_key: str
+        self,
+        path: str,
+        include: list,
+        exclude: list,
+        use_ai: bool,
+        ai_provider: str,
+        ai_model: str,
+        ai_api_key: str,
     ) -> dict:
         # 5-50%: Fájlok beolvasása
         self._report(5, "Statikus kódelemzés indítása...")
@@ -108,7 +125,7 @@ class AnalyzerService:
         except Exception as e:
             raise RuntimeError(
                 f"A referenciák vagy parserek utófeldolgozása nem sikerült: {e!s}"
-            )
+            ) from e
 
         # 55-70%: AI elemzés
         if use_ai:
@@ -116,9 +133,9 @@ class AnalyzerService:
             try:
                 if ai_provider == "gemini":
                     self._ai_client = GeminiClient(
-                        file_system=self._file_system, 
-                        model_name=ai_model, 
-                        api_key=ai_api_key
+                        file_system=self._file_system,
+                        model_name=ai_model,
+                        api_key=ai_api_key,
                     )
                 else:
                     raise ValueError(f"Nem támogatott AI szolgáltató: {ai_provider}")
@@ -129,7 +146,7 @@ class AnalyzerService:
                 )
                 self._report(70, "AI elemzés sikeresen befejeződött.")
             except Exception as e:
-                raise RuntimeError(f"AI alapú élkeresés nem sikerült: {e!s}")
+                raise RuntimeError(f"AI alapú élkeresés nem sikerült: {e!s}") from e
         else:
             self._report(70, "AI elemzés kikapcsolva. Lépés átugrása.")
 
@@ -146,7 +163,7 @@ class AnalyzerService:
         except Exception as e:
             raise RuntimeError(
                 f"Nem sikerült a gráf cytoscape formátumba való konvertálása : {e!s}"
-            )
+            ) from e
 
     def _scan_and_parse(self, path: str, include: list, exclude: list):
         try:
@@ -154,7 +171,7 @@ class AnalyzerService:
                 self._file_system.scan_directory(path, include, exclude)
             )
         except Exception as e:
-            raise RuntimeError(f"Nem sikerült beolvasni a könyvtárat: {e!s}")
+            raise RuntimeError(f"Nem sikerült beolvasni a könyvtárat: {e!s}") from e
 
         total_files = len(files_to_scan)
         if total_files == 0:
@@ -223,7 +240,7 @@ class AnalyzerService:
                 except Exception as e:
                     raise RuntimeError(
                         f"Kritikus hiba a fájlok gráf elemeinek regisztrálásakor: {e!s}"
-                    )
+                    ) from e
 
     def _analyze_graph_placeholder(self):
         self._report(70, "Gráf strukturális elemzése folyamatban (Helyőrző)...")

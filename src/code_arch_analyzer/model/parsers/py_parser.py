@@ -41,7 +41,7 @@ class PYParser(BaseParser):
             }
         )
 
-        for pattern_index, match_dict in matches:
+        for _, match_dict in matches:
             for tag, nodes in match_dict.items():
                 if (
                     tag.startswith("call.")
@@ -278,7 +278,7 @@ class PYParser(BaseParser):
         query_cursor = QueryCursor(self._query)
         matches = query_cursor.matches(tree.root_node)
 
-        for pattern_index, match_dict in matches:
+        for _, match_dict in matches:
             if "call.expr" in match_dict:
                 for node in match_dict["call.expr"]:
                     self._handle_call(node, match_dict)
@@ -287,7 +287,7 @@ class PYParser(BaseParser):
                 for node in match_dict["call.decorator"]:
                     self._handle_decorator(node)
 
-    def _handle_call(self, node: Node, match_dict: dict):
+    def _handle_call(self, node: Node):
         caller_id = self._find_enclosing_caller(node)
         func_node = node.child_by_field_name("function")
         if not func_node:
@@ -351,7 +351,7 @@ class PYParser(BaseParser):
         query_cursor = QueryCursor(self._query)
         matches = query_cursor.matches(tree.root_node)
 
-        for pattern_index, match_dict in matches:
+        for _, match_dict in matches:
             if "ref.expr" in match_dict:
                 for node in match_dict["ref.expr"]:
                     target_name = node.child_by_field_name("attribute").text.decode(

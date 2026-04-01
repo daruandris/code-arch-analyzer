@@ -32,7 +32,7 @@ class GraphLookupContext:
                     self.attr_lookup.setdefault(n_name, []).append(n_id)
 
         # 2. Élek iterálása
-        for src, trg, label, weight in edge_iterator:
+        for src, trg, label, _ in edge_iterator:
             if label == "contains":
                 self.contains_map.setdefault(src, []).append(trg)
                 self.parent_map[trg] = src

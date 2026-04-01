@@ -73,7 +73,7 @@ class JAVAParser(BaseParser):
         matches = query_cursor.matches(tree.root_node)
         processed_ids = set()
 
-        for pattern_index, match_dict in matches:
+        for _, match_dict in matches:
             for tag, nodes in match_dict.items():
                 if (
                     tag.startswith("call.")
@@ -305,7 +305,7 @@ class JAVAParser(BaseParser):
         query_cursor = QueryCursor(self._query)
         matches = query_cursor.matches(tree.root_node)
 
-        for pattern_index, match_dict in matches:
+        for _, match_dict in matches:
             expr_nodes = match_dict.get("call.expr") or match_dict.get("call.new")
             target_nodes = match_dict.get("call.target")
 
@@ -340,7 +340,7 @@ class JAVAParser(BaseParser):
         query_cursor = QueryCursor(self._query)
         matches = query_cursor.matches(tree.root_node)
 
-        for pattern_index, match_dict in matches:
+        for _, match_dict in matches:
             if "ref.expr" in match_dict:
                 for node in match_dict["ref.expr"]:
                     target_name = node.child_by_field_name("field").text.decode("utf8")
@@ -382,7 +382,7 @@ class JAVAParser(BaseParser):
         caller_id: str,
         target_name: str,
         receiver_name: str,
-        arg_count: int = None,
+        arg_count: int| None = None,
         is_new: bool = False,
     ):
         self_keywords = ("this", "super")

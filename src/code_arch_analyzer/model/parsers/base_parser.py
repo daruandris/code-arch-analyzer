@@ -26,7 +26,7 @@ class BaseParser(ABC):
             source_bytes = code.encode("utf-8")
         except Exception as e:
             print(f"Hiba a kódolásakor ({path}): {e}")
-            raise RuntimeError(f"Hiba a kódolásakor ({path}): {e}")
+            raise RuntimeError(f"Hiba a kódolásakor ({path}): {e}") from e
 
         tree = self._parser.parse(source_bytes)
         self._extract_data(tree)
@@ -70,9 +70,11 @@ class BaseParser(ABC):
         self._process_calls(tree)
         self._process_references(tree)
 
+    @abstractmethod
     def _custom_pre_edges(self, tree):
         pass
 
+    @abstractmethod
     def _custom_post_edges(self, tree):
         pass
 
@@ -92,6 +94,7 @@ class BaseParser(ABC):
     def _process_references(self, tree):
         pass
 
+    @abstractmethod
     def post_process(self, graph_builder):
         pass
 
@@ -162,17 +165,14 @@ class BaseParser(ABC):
 
     def _is_known_attribute(self, class_id: str, attr_name: str) -> bool:
         expected_id = f"{class_id}@attribute_{attr_name}"
-        for n in self._collected_nodes:
-            if n.get("id") == expected_id:
-                return True
-        return False
+        return any(n.get("id") == expected_id for n in self._collected_nodes)
 
     def _add_unresolved_call(
         self,
         caller_id: str,
         target_name: str,
         receiver_name: str,
-        arg_count: int = None,
+        arg_count: int | None = None,
         is_new: bool = False,
     ):
         target_id = self._find_target_by_name(target_name)
@@ -217,7 +217,7 @@ class BaseParser(ABC):
             self._graph_edges.append(edge)
 
     def _build_module_hierarchy(
-        self, parts: list, separator: str, prefix: str = "", start_parent_id: str = None
+        self, parts: list, separator: str, prefix: str = "", start_parent_id: str | None = None
     ) -> str:
         if not parts:
             return start_parent_id

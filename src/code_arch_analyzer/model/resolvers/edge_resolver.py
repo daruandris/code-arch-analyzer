@@ -42,7 +42,7 @@ class EdgeResolver:
         edges_to_add = []
 
         # 1. KÖR: Öröklések (inherits, implements) feloldása és a Context frissítése
-        for src, trg, label, weight in graph_builder.iter_edges():
+        for src, trg, label, _ in graph_builder.iter_edges():
             if label in ("implements", "inherits") and trg in import_node_ids:
                 new_targets = self._find_real_heritage_sources(trg, src, ctx, label)
                 if new_targets:
@@ -217,16 +217,15 @@ class EdgeResolver:
         target_name = parts[1]
         class_id = parts[2] if len(parts) > 2 and parts[2] != "None" else None
 
-        if class_id:
-            if self._is_same_language(caller_id, class_id, ctx):
-                resolved = ctx.class_attrs.get(class_id, {}).get(target_name)
+        if class_id and self._is_same_language(caller_id, class_id, ctx):
+            resolved = ctx.class_attrs.get(class_id, {}).get(target_name)
+            if resolved:
+                return resolved
+
+            for parent_class_id in ctx.implements_map.get(class_id, []):
+                resolved = ctx.class_attrs.get(parent_class_id, {}).get(target_name)
                 if resolved:
                     return resolved
-
-                for parent_class_id in ctx.implements_map.get(class_id, []):
-                    resolved = ctx.class_attrs.get(parent_class_id, {}).get(target_name)
-                    if resolved:
-                        return resolved
 
         if target_name in ctx.attr_lookup:
             valid_candidates = [

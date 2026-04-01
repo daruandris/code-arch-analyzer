@@ -1,3 +1,4 @@
+import os
 import tree_sitter_cpp as tscpp
 from tree_sitter import Language, Parser, Query, QueryCursor
 from code_arch_analyzer.model.parsers.base_parser import BaseParser
@@ -13,7 +14,7 @@ class CPPParser(BaseParser):
         if query_str:
             self._query = Query(self._language, query_str)
 
-    def _custom_pre_edges(self, tree):
+    def _custom_pre_edges(self):
         self._resolve_overloads()
 
     def _get_parent_scopes(self, ts_node):
@@ -60,7 +61,7 @@ class CPPParser(BaseParser):
         parts = self._module_name.split("/")
         self._module_name = self._build_module_hierarchy(parts, separator="/")
 
-        for pattern_index, match_dict in matches:
+        for _, match_dict in matches:
             for tag, nodes in match_dict.items():
                 if tag.startswith("call.") or tag.startswith("ref."):
                     continue
@@ -307,7 +308,7 @@ class CPPParser(BaseParser):
         query_cursor = QueryCursor(self._query)
         matches = query_cursor.matches(tree.root_node)
 
-        for pattern_index, match_dict in matches:
+        for _, match_dict in matches:
             expr_nodes = match_dict.get("call.expr")
             target_nodes = match_dict.get("call.target")
             if not expr_nodes or not target_nodes:
@@ -350,7 +351,7 @@ class CPPParser(BaseParser):
         query_cursor = QueryCursor(self._query)
         matches = query_cursor.matches(tree.root_node)
 
-        for pattern_index, match_dict in matches:
+        for _, match_dict in matches:
             if "ref.attribute" in match_dict:
                 for node in match_dict["ref.attribute"]:
                     if self._is_actually_call(node):
@@ -388,16 +389,17 @@ class CPPParser(BaseParser):
         if p and p.type == "call_expression":
             return p.child_by_field_name("function") == ts_node
 
-        if p and p.type == "field_expression":
-            if p.child_by_field_name("field") == ts_node:
-                grandparent = p.parent
-                if grandparent and grandparent.type == "call_expression":
-                    return grandparent.child_by_field_name("function") == p
+        if (
+            p
+            and p.type == "field_expression"
+            and p.child_by_field_name("field") == ts_node
+        ):
+            grandparent = p.parent
+            if grandparent and grandparent.type == "call_expression":
+                return grandparent.child_by_field_name("function") == p
         return False
 
     def post_process(self, graph_builder):
-        import os
-
         nodes = graph_builder.get_nodes()
         edges = graph_builder.get_edges()
 

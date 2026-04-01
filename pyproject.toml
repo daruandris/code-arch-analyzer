@@ -55,5 +55,7 @@ select = [
 ]
 
 ignore = [
-    # Például: "PLR0913", # Ha nem akarod, hogy a Pylint szóljon a túl sok függvény argumentum miatt
+    "E501",
+    "PLR2004",
+    
 ]

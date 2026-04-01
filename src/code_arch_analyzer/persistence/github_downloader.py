@@ -44,31 +44,33 @@ class GithubDownloader:
                 if e.code == 404:
                     raise ValueError(
                         f"A GitHub repository nem található. Lehet, hogy privát a repó, vagy elírtad az URL-t? (Részletek: {e.reason})"
-                    )
+                    ) from e
                 elif e.code == 403:
                     raise RuntimeError(
                         f"A GitHub API limitálta a kéréseket (403). Kérlek próbáld újra később! (Részletek: {e.reason})"
-                    )
+                    ) from e
                 else:
                     raise
             except urllib.error.URLError as e:
                 raise RuntimeError(
                     f"Hálózati hiba: Nem sikerült kapcsolódni a GitHub szervereihez. ({e.reason})"
-                )
+                ) from e
             except IOError as e:
                 raise RuntimeError(
                     f"Fájlírási hiba az ideiglenes mappa használatakor: {e}"
-                )
+                ) from e
 
             try:
                 with zipfile.ZipFile(zip_path, "r") as zip_ref:
                     zip_ref.extractall(extract_dir)
-            except zipfile.BadZipFile:
+            except zipfile.BadZipFile as e:
                 raise RuntimeError(
                     "A letöltött adat megsérült, vagy  nem érvényes ZIP fájl."
-                )
+                ) from e
             except Exception as e:
-                raise RuntimeError(f"Váratlan hiba a fájlok kicsomagolása során: {e!s}")
+                raise RuntimeError(
+                    f"Váratlan hiba a fájlok kicsomagolása során: {e!s}"
+                ) from e
 
             try:
                 extracted_items = os.listdir(extract_dir)
@@ -91,6 +93,6 @@ class GithubDownloader:
             except Exception as e:
                 raise RuntimeError(
                     f"Nem sikerült beolvasni az ideiglenes fájlokat: {e!s}"
-                )
+                ) from e
 
             yield final_source_path
