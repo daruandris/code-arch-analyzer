@@ -4,6 +4,7 @@ from code_arch_analyzer.persistence.file_system import FileSystem
 from code_arch_analyzer.model.graph_builder import GraphBuilder
 from code_arch_analyzer.model.resolvers.edge_resolver import EdgeResolver
 from code_arch_analyzer.model.parser_factory import ParserFactory
+from code_arch_analyzer.model.evaluation.evaluator import Evaluator
 from code_arch_analyzer.persistence.ai_client import GeminiClient
 from code_arch_analyzer.model.ai_manager import AIManager
 from code_arch_analyzer.model.constants import DEFAULT_EXCLUDES
@@ -130,10 +131,10 @@ class AnalyzerService:
             self._report(70, "AI elemzés kikapcsolva. Lépés átugrása.")
 
         # 70-80%: Gráf elemzése (Helyőrző)
-        self._analyze_graph_placeholder()
-
-        # 80-85%: Metrikák és szabályok (Helyőrző)
-        self._score_metrics_placeholder()
+        self._report(70, "Architekturális metrikák és szabályok kiértékelése...")
+        # Példányosítjuk és lefuttatjuk az Evaluatort
+        evaluator = Evaluator(self._graph_builder.get_igraph())
+        evaluator.evaluate()
 
         # 85%: JSON Gráf kigenerálása
         self._report(85, "Gráf JSON előállítása átadáshoz...")

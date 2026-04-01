@@ -6,20 +6,21 @@ class ScoreCalculator:
     def __init__(self, graph: ig.Graph):
         self.graph = graph
 
-    def calculate_p_nom(self) -> float:
-        class_vertices = [
-            v
-            for v in self.graph.vs
-            if v["type"] in ["class", "abstractclass", "extclass"]
-        ]
-        if not class_vertices:
-            return 100.0
-
-        compliant_count = sum(
-            1
-            for v in class_vertices
-            if v.attributes().get("NOM", 0) <= THRESHOLDS["NOM_max"]
-        )
-        return (compliant_count / len(class_vertices)) * 100.0
-
-    # Ide jön majd a többi (calculate_p_dit, calculate_p_cbo, stb.)
+    def calculate_p_cc(self) -> float:
+        # Kiválasztjuk a függvényeket és metódusokat (V_func)
+        v_func = [v for v in self.graph.vs if v["type"] in ["function", "method"]]
+        
+        if not v_func:
+            return 100.0  # Ha nincs függvény, nincs komplexitás
+            
+        total_cc = 0.0
+        for v in v_func:
+            # A metrikát korábban már kiszámoltuk és eltároltuk a csúcsban
+            cc_val = v.attributes().get("CC", 0.0)
+            total_cc += cc_val
+            
+        avg_cc = total_cc / len(v_func)
+        
+        # A képletek alapján a P_CC egy önálló százalékos vagy arányos érték. 
+        # Mivel a CC [0,1] között van, 100-zal szorozva százalékot kapunk.
+        return avg_cc * 100.0
