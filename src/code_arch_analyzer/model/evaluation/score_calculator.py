@@ -13,12 +13,12 @@ class ScoreCalculator:
             if v["type"] in ["class", "abstractclass", "interface"]
         ]
 
-    def calculate_p_cc(self) -> float:
+    def calculate_p_clustcoef(self) -> float:
         v_func = [v for v in self.graph.vs if v["type"] in ["function", "method"]]
         if not v_func:
             return 100.0
         return (
-            sum(v.attributes().get("CC", 0.0) for v in v_func) / len(v_func)
+            sum(v.attributes().get("ClustCoef", 0.0) for v in v_func) / len(v_func)
         ) * 100.0
 
     def calculate_p_nom(self) -> float:
@@ -109,7 +109,7 @@ class ScoreCalculator:
         total_mr_norm = 0.0
         for v in modules:
             mr = v.attributes().get("Mr", 0.0)
-            if mr == float("inf"):
+            if mr == -1.0:
                 total_mr_norm += 100.0
             else:
                 total_mr_norm += (mr / (mr + 1.0)) * 100.0
@@ -148,8 +148,8 @@ class ScoreCalculator:
         pc = self.graph["PC"] if "PC" in self.graph.attributes() else 0.0
         return (1.0 - pc) * 100.0
 
-    def calculate_p_clc(self) -> float:
-        clc = self.graph["ClC"] if "ClC" in self.graph.attributes() else 0.0
+    def calculate_p_clustcost(self) -> float:
+        clc = self.graph["ClustCost"] if "ClustCost" in self.graph.attributes() else 0.0
 
         v_func = sum(1 for v in self.graph.vs if v["type"] in ["function", "method"])
         e_call = sum(1 for e in self.graph.es if e["label"] == "calls")

@@ -82,7 +82,7 @@ class Evaluator:
         sc = self.score_calculator
         return {
             "percentages": {
-                "P_ClustCoef": sc.calculate_p_cc(),
+                "P_ClustCoef": sc.calculate_p_clustcoef(),
                 "P_NOM": sc.calculate_p_nom(),
                 "P_DIT": sc.calculate_p_dit(),
                 "P_NOC": sc.calculate_p_noc(),
@@ -95,7 +95,7 @@ class Evaluator:
                 "P_BC": sc.calculate_p_bc(),
                 "P_Den": sc.calculate_p_den(),
                 "P_PC": sc.calculate_p_pc(),
-                "P_ClustCost": sc.calculate_p_clc(),
+                "P_ClustCost": sc.calculate_p_clustcost(),
                 "P_MQ": sc.calculate_p_mq(),
             },
             "rules": {
@@ -111,7 +111,7 @@ class Evaluator:
 
         # Függvényszintű
         print(
-            f"P_ClustCoef    (Függvények átlagos kohéziója) : {sc.calculate_p_cc():.2f}%"
+            f"P_ClustCoef    (Függvények átlagos kohéziója) : {sc.calculate_p_clustcoef():.2f}%"
         )
 
         # Osztályszintű (Határérték alapú)
@@ -133,7 +133,7 @@ class Evaluator:
         # globális
         print(f"P_Den           (Laza moduláris sűrűség)       : {sc.calculate_p_den():.2f}%")
         print(f"P_PC            (Propagációs védettség)        : {sc.calculate_p_pc():.2f}%")
-        print(f"P_ClustCcost    (Függőségek költséghatékonysága): {sc.calculate_p_clc():.2f}%")
+        print(f"P_ClustCcost    (Függőségek költséghatékonysága): {sc.calculate_p_clustcost():.2f}%")
         print(f"P_MQ            (Modulok minősége)             : {sc.calculate_p_mq():.2f}%")
 
         print("----------------------------------------\n")

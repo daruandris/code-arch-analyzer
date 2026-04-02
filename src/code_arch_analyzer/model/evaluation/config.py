@@ -13,7 +13,7 @@ PARAMS = {"lambda_cost": 2}
 
 METRIC_TARGET_TYPES = {
     "FO": {"function", "method"},
-    "CC": {"function", "method"},
+    "ClustCoef": {"function", "method"},
     "NOM": {"class", "abstractclass", "interface"},
     "NOC": {"class", "abstractclass", "interface"},
     "DIT": {"class", "abstractclass", "interface"},

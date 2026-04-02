@@ -168,7 +168,7 @@ class MrMetric(ModuleMetricBase):
 
         if coup > 0:
             return float(coh / coup)
-        return float("inf")
+        return -1.0
 
 
 class BCMetric(ModuleMetricBase):
