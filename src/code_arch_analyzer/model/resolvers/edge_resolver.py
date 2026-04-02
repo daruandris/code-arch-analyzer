@@ -142,7 +142,13 @@ class EdgeResolver:
                     )
                     if resolved:
                         return resolved
-                if target_name in ("<init>", "__init__", "constructor", "new", receiver_name):
+                if target_name in (
+                    "<init>",
+                    "__init__",
+                    "constructor",
+                    "new",
+                    receiver_name,
+                ):
                     return receiver_id
 
             elif r_type == "module":
@@ -193,7 +199,12 @@ class EdgeResolver:
         class_candidates = ctx.name_to_id.get(target_name, [])
         for c_id in class_candidates:
             c_node = ctx.node_lookup.get(c_id, {})
-            if c_node.get("type") in ("class", "abstractclass", "interface", "extclass"):
+            if c_node.get("type") in (
+                "class",
+                "abstractclass",
+                "interface",
+                "extclass",
+            ):
                 # Ha megegyezik a nyelv, akkor ez egy példányosítás!
                 if self._is_same_language(caller_id, c_id, ctx):
                     return c_id

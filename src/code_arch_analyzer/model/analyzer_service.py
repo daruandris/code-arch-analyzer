@@ -108,7 +108,6 @@ class AnalyzerService:
             raise RuntimeError(
                 f"A referenciák vagy parserek utófeldolgozása nem sikerült: {e!s}"
             ) from e
-        
 
         # 55-70%: AI elemzés
         if use_ai:

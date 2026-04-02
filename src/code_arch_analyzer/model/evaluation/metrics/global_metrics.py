@@ -65,7 +65,7 @@ class ClCMetric(GlobalMetric):
 
         lam = PARAMS.get("lambda_cost", 2)
         clc = 0.0
-        
+
         # Egyedi élek gyűjtése (multiplicitás kiküszöbölése)
         unique_calls = set()
         for edge in self.graph.es:
@@ -86,6 +86,7 @@ class ClCMetric(GlobalMetric):
                 clc += n**lam
 
         return float(clc)
+
 
 class MQMetric(GlobalMetric):
     def calculate(self) -> float:

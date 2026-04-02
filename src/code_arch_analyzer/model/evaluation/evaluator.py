@@ -84,7 +84,9 @@ class Evaluator:
         sc = self.score_calculator
 
         # Függvényszintű
-        print(f"P_ClustC    (Függvények átlagos kohéziója) : {sc.calculate_p_cc():.2f}%")
+        print(
+            f"P_ClustC    (Függvények átlagos kohéziója) : {sc.calculate_p_cc():.2f}%"
+        )
 
         # Osztályszintű (Határérték alapú)
         print(f"P_NOM   (Megfelelő metódusszám aránya) : {sc.calculate_p_nom():.2f}%")

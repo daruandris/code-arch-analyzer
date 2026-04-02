@@ -181,10 +181,17 @@ class BCMetric(ModuleMetricBase):
             e = self.graph.es[edge_id]
             if e["label"] == "contains":
                 target_type = self.graph.vs[e.target]["type"]
-                if target_type in ["class", "abstractclass", "interface", "function", "method", "attribute"]:
+                if target_type in [
+                    "class",
+                    "abstractclass",
+                    "interface",
+                    "function",
+                    "method",
+                    "attribute",
+                ]:
                     return True
         return False
-    
+
     def _get_module_content(self, module_id: int) -> set[int]:
         content = set()
         queue = [module_id]
@@ -203,7 +210,11 @@ class BCMetric(ModuleMetricBase):
 
     def _build_cache(self):
         self._bc_cache = {}
-        leaf_modules = [v.index for v in self.graph.vs if v["type"] == "module" and self._is_leaf_module(v.index)]
+        leaf_modules = [
+            v.index
+            for v in self.graph.vs
+            if v["type"] == "module" and self._is_leaf_module(v.index)
+        ]
         if not leaf_modules:
             return
 
@@ -211,14 +222,14 @@ class BCMetric(ModuleMetricBase):
         g_mod_dep.add_vertices(len(leaf_modules))
         mod_to_idx = {m: i for i, m in enumerate(leaf_modules)}
         node_to_mod = {}
-        
+
         for m in leaf_modules:
             for node in self._get_module_content(m):
                 node_to_mod[node] = m
 
         edge_weights = {}
         target_labels = {"calls", "references", "inherits", "implements"}
-        
+
         # Tényleges tartalom közötti függőségek keresése
         for src_node, src_mod in node_to_mod.items():
             for edge_id in self.graph.incident(src_node, mode="out"):

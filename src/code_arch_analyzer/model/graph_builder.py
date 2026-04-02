@@ -241,48 +241,55 @@ class GraphBuilder:
     def collapse_passthrough_modules(self):
         while True:
             merged_something = False
-            
+
             for v in self._graph.vs:
                 if v.attributes().get("type") == "module":
                     out_edges = self._graph.incident(v, mode="out")
                     contains_edges = [
-                        e_idx for e_idx in out_edges 
+                        e_idx
+                        for e_idx in out_edges
                         if self._graph.es[e_idx]["label"] == "contains"
                     ]
-                    
+
                     if len(contains_edges) == 1:
                         child_idx = self._graph.es[contains_edges[0]].target
                         child = self._graph.vs[child_idx]
-                        
+
                         if child.attributes().get("type") == "module":
                             parent_node = v
                             child_node = child
-                            
+
                             parent_attrs = parent_node.attributes()
                             child_attrs = child_node.attributes()
-                            
+
                             parent_name = parent_attrs.get("name") or ""
                             child_name = child_attrs.get("name") or ""
                             child_node["name"] = f"{parent_name}/{child_name}"
-                            
+
                             parent_label = parent_attrs.get("label") or parent_name
                             child_label = child_attrs.get("label") or child_name
                             child_node["label"] = f"{parent_label}/{child_label}"
-                            
+
                             for e_idx in self._graph.incident(parent_node, mode="in"):
                                 edge = self._graph.es[e_idx]
-                                self._graph.add_edge(edge.source, child_node.index, **edge.attributes())
-                                
+                                self._graph.add_edge(
+                                    edge.source, child_node.index, **edge.attributes()
+                                )
+
                             for e_idx in self._graph.incident(parent_node, mode="out"):
                                 edge = self._graph.es[e_idx]
                                 if edge.target != child_node.index:
-                                    self._graph.add_edge(child_node.index, edge.target, **edge.attributes())
-                                    
+                                    self._graph.add_edge(
+                                        child_node.index,
+                                        edge.target,
+                                        **edge.attributes(),
+                                    )
+
                             self._graph.delete_vertices(parent_node.index)
                             self._rebuild_indices()
-                            
+
                             merged_something = True
-                            break  
-            
+                            break
+
             if not merged_something:
                 break
