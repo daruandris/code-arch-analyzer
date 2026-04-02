@@ -97,7 +97,7 @@ class CBOMetric(NodeMetric):
         for node_id in sigma_c:
             for edge_id in self.graph.incident(node_id, mode="all"):
                 e = self.graph.es[edge_id]
-                if e["label"] == "contains":
+                if e["label"] in ["contains", "inherits", "implements"]:
                     continue
 
                 other_id = e.target if e.source == node_id else e.source
