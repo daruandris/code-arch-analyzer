@@ -176,23 +176,37 @@ class BCMetric(ModuleMetricBase):
         super().__init__(graph)
         self._bc_cache = None
 
+    def _is_leaf_module(self, module_id: int) -> bool:
+        for edge_id in self.graph.incident(module_id, mode="out"):
+            e = self.graph.es[edge_id]
+            if e["label"] == "contains":
+                target_type = self.graph.vs[e.target]["type"]
+                if target_type in ["class", "abstractclass", "interface", "function", "method", "attribute"]:
+                    return True
+        return False
+
     def _build_cache(self):
         self._bc_cache = {}
-        modules = [v.index for v in self.graph.vs if v["type"] == "module"]
-        if not modules:
+        
+        leaf_modules = [
+            v.index for v in self.graph.vs 
+            if v["type"] == "module" and self._is_leaf_module(v.index)
+        ]
+        
+        if not leaf_modules:
             return
 
         g_imp = ig.Graph(directed=True)
-        g_imp.add_vertices(len(modules))
-        mod_to_idx = {m: i for i, m in enumerate(modules)}
+        g_imp.add_vertices(len(leaf_modules))
+        mod_to_idx = {m: i for i, m in enumerate(leaf_modules)}
 
         edge_weights = {}
-        for m in modules:
+        for m in leaf_modules:
             for edge_id in self.graph.incident(m, mode="out"):
                 e = self.graph.es[edge_id]
                 if e["label"] == "imports":
                     target = e.target
-                    if self.graph.vs[target]["type"] == "module":
+                    if target in mod_to_idx:
                         w = e.attributes().get("weight", 1.0)
                         pair = (mod_to_idx[m], mod_to_idx[target])
                         edge_weights[pair] = edge_weights.get(pair, 0.0) + w
@@ -202,23 +216,25 @@ class BCMetric(ModuleMetricBase):
 
         g_imp.add_edges(edges)
 
-        n = len(modules)
+        n = len(leaf_modules)
         norm_factor = max(1.0, float((n - 1) * (n - 2)))
 
         if edges:
             bc_values = g_imp.betweenness(weights=weights, directed=True)
-            for i, m in enumerate(modules):
+            for i, m in enumerate(leaf_modules):
                 self._bc_cache[m] = float(bc_values[i]) / norm_factor
         else:
-            for m in modules:
+            for m in leaf_modules:
                 self._bc_cache[m] = 0.0
 
-    def calculate(self, vertex_id: int) -> float:
+    def calculate(self, vertex_id: int) -> float | None:
         v = self.graph.vs[vertex_id]
         if v["type"] != "module":
-            return 0.0
+            return None
 
         if self._bc_cache is None:
             self._build_cache()
 
-        return self._bc_cache.get(vertex_id, 0.0)
+        if vertex_id in self._bc_cache:
+            return self._bc_cache[vertex_id]
+        return None

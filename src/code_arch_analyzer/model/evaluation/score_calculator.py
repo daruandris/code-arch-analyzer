@@ -118,20 +118,21 @@ class ScoreCalculator:
 
     def calculate_p_bc(self) -> float:
         modules = self._get_module_vertices()
-        n = len(modules)
+        
+        valid_bc = [v["BC"] for v in modules if "BC" in v.attributes() and v["BC"] is not None]
+        n = len(valid_bc)
         if n == 0:
             return 100.0
 
-        total_norm_bc = sum(v.attributes().get("BC", 0.0) for v in modules)
-
-        avg_bc = total_norm_bc / n
+        avg_bc = sum(valid_bc) / n
         return (1.0 - avg_bc) * 100.0
 
     def get_avg_module_metric(self, metric_name: str) -> float:
         modules = self._get_module_vertices()
-        if not modules:
+        valid_vals = [v[metric_name] for v in modules if metric_name in v.attributes() and v[metric_name] is not None]
+        if not valid_vals:
             return 0.0
-        return sum(v.attributes().get(metric_name, 0.0) for v in modules) / len(modules)
+        return sum(valid_vals) / len(valid_vals)
 
     def calculate_p_den(self) -> float:
         den = self.graph["Den"] if "Den" in self.graph.attributes() else 0.0

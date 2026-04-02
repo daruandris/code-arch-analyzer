@@ -5,6 +5,7 @@ from code_arch_analyzer.model.evaluation.metrics.module_metrics import *
 from code_arch_analyzer.model.evaluation.metrics.global_metrics import *
 from code_arch_analyzer.model.evaluation.rules.rules import *
 from code_arch_analyzer.model.evaluation.score_calculator import ScoreCalculator
+from code_arch_analyzer.model.evaluation.config import METRIC_TARGET_TYPES
 
 
 class Evaluator:
@@ -64,10 +65,13 @@ class Evaluator:
                 v["violations"].append(rule_name)
 
     def _calculate_node_metrics(self):
-        for v in self.graph.vs:
-            for metric_name, metric_calculator in self.node_metrics.items():
-                val = metric_calculator.calculate(v.index)
-                v[metric_name] = val
+        for metric_name, metric_calculator in self.node_metrics.items():
+            valid_types = METRIC_TARGET_TYPES.get(metric_name, set())
+            for v in self.graph.vs:
+                if v.attributes().get("type") in valid_types:
+                    val = metric_calculator.calculate(v.index)
+                    if val is not None:
+                        v[metric_name] = val
 
     def _calculate_global_metrics(self):
         for metric_name, metric_calculator in self.global_metrics.items():

@@ -10,3 +10,17 @@ THRESHOLDS = {
 }
 
 PARAMS = {"lambda_cost": 2}
+
+METRIC_TARGET_TYPES = {
+        "FO": {"function", "method"},
+        "CC": {"function", "method"},
+        "NOM": {"class", "abstractclass", "interface"},
+        "NOC": {"class", "abstractclass", "interface"},
+        "DIT": {"class", "abstractclass", "interface"},
+        "CBO": {"class", "abstractclass", "interface"},
+        "RFC": {"class", "abstractclass", "interface"},
+        "LCOM4": {"class", "abstractclass", "interface"},
+        "TCC": {"class", "abstractclass", "interface"},
+        "Ca": {"module"}, "Ce": {"module"}, "A": {"module"}, 
+        "I": {"module"}, "D": {"module"}, "Mr": {"module"}, "BC": {"module"}
+    }
