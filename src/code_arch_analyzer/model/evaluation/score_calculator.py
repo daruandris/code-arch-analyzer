@@ -29,12 +29,24 @@ class ScoreCalculator:
         return leaf_modules
 
     def calculate_p_clustcoef(self) -> float:
+        # Összes függvény/metódus kigyűjtése
         v_func = [v for v in self.graph.vs if v["type"] in ["function", "method"]]
         if not v_func:
             return 100.0
-        return (
-            sum(v.attributes().get("ClustCoef", 0.0) for v in v_func) / len(v_func)
-        ) * 100.0
+
+        # Csak a releváns értékek kiszűrése (nem None és > 0)
+        valid_values = [
+            v["ClustCoef"] 
+            for v in v_func 
+            if "ClustCoef" in v.attributes() 
+               and v["ClustCoef"] is not None 
+               and v["ClustCoef"] > 0
+        ]
+
+        if not valid_values:
+            return 100.0 
+
+        return (sum(valid_values) / len(valid_values)) * 100.0
 
     def calculate_p_nom(self) -> float:
         classes = self._get_class_vertices()

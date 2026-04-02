@@ -44,7 +44,7 @@ class ClustCoefMetric(NodeMetric):
         v = self.graph.vs[vertex_id]
 
         if v["type"] not in ["function", "method"]:
-            return 0.0
+            return None
 
         neighbors = set()
         for edge_id in self.graph.incident(vertex_id, mode="all"):
@@ -58,8 +58,9 @@ class ClustCoefMetric(NodeMetric):
                     neighbors.add(other_id)
 
         k_v = len(neighbors)
+        # Ha nincs legalább 2 szomszéd, nem képezhető háromszög, így nem értelmezhető
         if k_v < 2:
-            return 0.0
+            return None
 
         e_n = 0
         neighbors_list = list(neighbors)
