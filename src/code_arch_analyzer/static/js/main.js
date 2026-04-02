@@ -307,6 +307,9 @@ class App {
                             err.details = data.details || "";
                             throw err;
                         } 
+                        else if (data.type === "metrics") {
+                            this._renderGlobalMetrics(data.data);
+                        }
                         else if (data.type === "result_chunk") {
                             // 1. CHUNKOK GYŰJTÉSE
                             const chunkElements = data.data.elements || data.data;
@@ -431,6 +434,34 @@ class App {
             else if (percent < 85) titleText.innerText = "Metrikák és minőségvizsgálat...";
             else titleText.innerText = "Gráf elrendezése és kirajzolása...";
         }
+    }
+
+    _renderGlobalMetrics(metrics) {
+        const container = document.querySelector("#metricsArea"); // Állítsd be a saját ID-dre!
+        if (!container) return;
+
+        let html = `<h5 class="mt-3">Metrikák (Pontszámok)</h5><ul class="list-unstyled mb-4" style="font-family: monospace;">`;
+        
+        // Százalékok kirajzolása
+        for (const [key, val] of Object.entries(metrics.percentages)) {
+            // Szín kódolás: zöld ha jó, piros ha rossz (opcionális, testreszabható)
+            const colorClass = val >= 80 ? "text-success" : (val < 50 ? "text-danger" : "text-warning");
+            html += `<li><strong>${key}:</strong> <span class="${colorClass}">${val.toFixed(2)}%</span></li>`;
+        }
+        
+        html += `</ul><h5>Szabályok Állapota</h5><ul class="list-unstyled" style="font-family: monospace;">`;
+        
+        // Szabályok kirajzolása
+        for (const [rule, passed] of Object.entries(metrics.rules)) {
+            const icon = passed ? '✅' : '❌';
+            const colorClass = passed ? 'text-success' : 'text-danger';
+            const statusText = passed ? 'MEGFELELT' : 'MEGSÉRTVE';
+            html += `<li>${icon} <strong>${rule}:</strong> <span class="${colorClass}">${statusText}</span></li>`;
+        }
+        
+        html += `</ul>`;
+        container.innerHTML = html;
+        container.classList.remove('d-none'); // Biztosítjuk, hogy látható legyen
     }
 }
 

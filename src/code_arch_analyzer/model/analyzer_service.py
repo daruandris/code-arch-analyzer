@@ -25,15 +25,15 @@ class AnalyzerService:
         self.export_registry = {}
         self.pending_imports = []
 
-        self._progress_callback = None
+        self._event_callback = None
 
     @staticmethod
     def get_default_excludes() -> list:
         return DEFAULT_EXCLUDES
 
     def _report(self, pct: int, msg: str):
-        if self._progress_callback:
-            self._progress_callback(pct, msg)
+        if hasattr(self, '_event_callback') and self._event_callback:
+            self._event_callback({"type": "progress", "progress": pct, "message": msg})
         print(f"[Progress {pct}%] {msg}")
 
     def analyze_project(
@@ -46,9 +46,9 @@ class AnalyzerService:
         ai_model: str = "gemini-2.5-flash",
         ai_api_key: str = "",
         source_type: str = "local",
-        progress_callback=None,
+        event_callback=None,
     ) -> dict:
-        self._progress_callback = progress_callback
+        self._event_callback = event_callback
 
         if source_type == "github":
             self._report(0, f"GitHub repó letöltése: {path}")
@@ -137,6 +137,12 @@ class AnalyzerService:
         # Példányosítjuk és lefuttatjuk az Evaluatort
         evaluator = Evaluator(self._graph_builder.get_igraph())
         evaluator.evaluate()
+
+        if hasattr(self, '_event_callback') and self._event_callback:
+            self._event_callback({
+                "type": "metrics", 
+                "data": evaluator.get_frontend_metrics()
+            })
 
         # 85%: JSON Gráf kigenerálása
         self._report(85, "Gráf JSON előállítása átadáshoz...")

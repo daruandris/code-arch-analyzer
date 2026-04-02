@@ -77,6 +77,32 @@ class Evaluator:
         for metric_name, metric_calculator in self.global_metrics.items():
             val = metric_calculator.calculate()
             self.graph[metric_name] = val
+    
+    def get_frontend_metrics(self) -> dict:
+        sc = self.score_calculator
+        return {
+            "percentages": {
+                "P_ClustC": sc.calculate_p_cc(),
+                "P_NOM": sc.calculate_p_nom(),
+                "P_DIT": sc.calculate_p_dit(),
+                "P_NOC": sc.calculate_p_noc(),
+                "P_CBO": sc.calculate_p_cbo(),
+                "P_RFC": sc.calculate_p_rfc(),
+                "P_LCOM4": sc.calculate_p_lcom4(),
+                "P_TCC": sc.calculate_p_tcc(),
+                "P_D": sc.calculate_p_d(),
+                "P_Mr": sc.calculate_p_mr(),
+                "P_BC": sc.calculate_p_bc(),
+                "P_Den": sc.calculate_p_den(),
+                "P_PC": sc.calculate_p_pc(),
+                "P_ClC": sc.calculate_p_clc(),
+                "P_MQ": sc.calculate_p_mq(),
+            },
+            "rules": {
+                rule_name: self.graph[f"{rule_name}_passed"]
+                for rule_name in self.rules
+            }
+        }
 
     def _print_test_results(self):
         print("\n--- [ ÉRTÉKELÉS EREDMÉNYEI (TESZT) ] ---")
