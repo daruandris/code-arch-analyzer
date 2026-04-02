@@ -35,7 +35,7 @@ class PCMetric(GlobalMetric):
         return float(e_tc) / (v_total * v_total)
 
 
-class ClCMetric(GlobalMetric):
+class ClustCostMetric(GlobalMetric):
     def calculate(self) -> float:
         # Belső függvények és moduljaik feltérképezése
         func_to_module = {}

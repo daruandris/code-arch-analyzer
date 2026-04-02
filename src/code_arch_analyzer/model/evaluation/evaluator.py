@@ -14,7 +14,7 @@ class Evaluator:
         self.score_calculator = ScoreCalculator(self.graph)
         self.node_metrics = {
             "FO": FOMetric(self.graph),
-            "ClustCoef": ClustCMetric(self.graph),
+            "ClustCoef": ClustCoefMetric(self.graph),
             "NOM": NOMMetric(self.graph),
             "NOC": NOCMetric(self.graph),
             "DIT": DITMetric(self.graph),
@@ -34,7 +34,7 @@ class Evaluator:
         self.global_metrics = {
             "Den": DensityMetric(self.graph),
             "PC": PCMetric(self.graph),
-            "ClustCost": ClCMetric(self.graph),
+            "ClustCost": ClustCostMetric(self.graph),
             "MQ": MQMetric(self.graph),
         }
 
@@ -82,7 +82,7 @@ class Evaluator:
         sc = self.score_calculator
         return {
             "percentages": {
-                "P_ClustC": sc.calculate_p_cc(),
+                "P_ClustCoef": sc.calculate_p_cc(),
                 "P_NOM": sc.calculate_p_nom(),
                 "P_DIT": sc.calculate_p_dit(),
                 "P_NOC": sc.calculate_p_noc(),
@@ -95,7 +95,7 @@ class Evaluator:
                 "P_BC": sc.calculate_p_bc(),
                 "P_Den": sc.calculate_p_den(),
                 "P_PC": sc.calculate_p_pc(),
-                "P_ClC": sc.calculate_p_clc(),
+                "P_ClustCost": sc.calculate_p_clc(),
                 "P_MQ": sc.calculate_p_mq(),
             },
             "rules": {
@@ -111,30 +111,30 @@ class Evaluator:
 
         # Függvényszintű
         print(
-            f"P_ClustC    (Függvények átlagos kohéziója) : {sc.calculate_p_cc():.2f}%"
+            f"P_ClustCoef    (Függvények átlagos kohéziója) : {sc.calculate_p_cc():.2f}%"
         )
 
         # Osztályszintű (Határérték alapú)
-        print(f"P_NOM   (Megfelelő metódusszám aránya) : {sc.calculate_p_nom():.2f}%")
-        print(f"P_DIT   (Megfelelő öröklési mélység)   : {sc.calculate_p_dit():.2f}%")
-        print(f"P_NOC   (Megfelelő gyerekszám aránya)  : {sc.calculate_p_noc():.2f}%")
-        print(f"P_CBO   (Laza csatolású osztályok)     : {sc.calculate_p_cbo():.2f}%")
-        print(f"P_RFC   (Megfelelő válaszhalmaz)       : {sc.calculate_p_rfc():.2f}%")
+        print(f"P_NOM           (Megfelelő metódusszám aránya) : {sc.calculate_p_nom():.2f}%")
+        print(f"P_DIT           (Megfelelő öröklési mélység)   : {sc.calculate_p_dit():.2f}%")
+        print(f"P_NOC           (Megfelelő gyerekszám aránya)  : {sc.calculate_p_noc():.2f}%")
+        print(f"P_CBO           (Laza csatolású osztályok)     : {sc.calculate_p_cbo():.2f}%")
+        print(f"P_RFC           (Megfelelő válaszhalmaz)       : {sc.calculate_p_rfc():.2f}%")
 
         # Osztályszintű (Kohézió)
-        print(f"P_LCOM4 (Tökéletesen kohézív oszt.)    : {sc.calculate_p_lcom4():.2f}%")
-        print(f"P_TCC   (Átlagos attribútum megosztás) : {sc.calculate_p_tcc():.2f}%")
+        print(f"P_LCOM4         (Tökéletesen kohézív oszt.)    : {sc.calculate_p_lcom4():.2f}%")
+        print(f"P_TCC           (Átlagos attribútum megosztás) : {sc.calculate_p_tcc():.2f}%")
 
         # Modulszintű
-        print(f"P_D     (Fő szekvenciától való táv.)   : {sc.calculate_p_d():.2f}%")
-        print(f"P_Mr    (Moduláris arány)              : {sc.calculate_p_mr():.2f}%")
-        print(f"P_BC    (Köztes centralitás hiánya)    : {sc.calculate_p_bc():.2f}%")
+        print(f"P_D             (Fő szekvenciától való táv.)   : {sc.calculate_p_d():.2f}%")
+        print(f"P_Mr            (Moduláris arány)              : {sc.calculate_p_mr():.2f}%")
+        print(f"P_BC            (Köztes centralitás hiánya)    : {sc.calculate_p_bc():.2f}%")
 
         # globális
-        print(f"P_Den   (Laza moduláris sűrűség)       : {sc.calculate_p_den():.2f}%")
-        print(f"P_PC    (Propagációs védettség)        : {sc.calculate_p_pc():.2f}%")
-        print(f"P_ClC   (Függőségek költséghatékonysága): {sc.calculate_p_clc():.2f}%")
-        print(f"P_MQ    (Modulok minősége)             : {sc.calculate_p_mq():.2f}%")
+        print(f"P_Den           (Laza moduláris sűrűség)       : {sc.calculate_p_den():.2f}%")
+        print(f"P_PC            (Propagációs védettség)        : {sc.calculate_p_pc():.2f}%")
+        print(f"P_ClustCcost    (Függőségek költséghatékonysága): {sc.calculate_p_clc():.2f}%")
+        print(f"P_MQ            (Modulok minősége)             : {sc.calculate_p_mq():.2f}%")
 
         print("----------------------------------------\n")
 
