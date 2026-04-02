@@ -1,6 +1,5 @@
 from code_arch_analyzer.model.evaluation.rules.base_rules import BaseRule
 from code_arch_analyzer.model.evaluation.config import THRESHOLDS
-import igraph as ig
 
 
 class ADPRule(BaseRule):
@@ -49,11 +48,10 @@ class SDPRule(BaseRule):
                 i_u = u.attributes().get("I")
                 i_v = v.attributes().get("I")
 
-                if i_u is not None and i_v is not None:
-                    if (
-                        i_u < i_v
-                    ):  # Ha a forrás stabilabb (kisebb I), mint a cél, az sérti a szabályt
-                        violations.add(u.index)
+                if (
+                    i_u is not None and i_v is not None and (i_u < i_v)
+                ):  # Ha a forrás stabilabb (kisebb I), mint a cél, az sérti a szabályt
+                    violations.add(u.index)
         return list(violations)
 
 

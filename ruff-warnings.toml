@@ -1,0 +1,7 @@
+extend = "pyproject.toml"
+
+[lint]
+select = [
+    "PLR0915", "PLR0912", "C901", "PLR0911", "PLR0913"
+]
+ignore = []

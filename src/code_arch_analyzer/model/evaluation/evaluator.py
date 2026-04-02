@@ -113,7 +113,7 @@ class Evaluator:
         print("----------------------------------------\n")
 
         print("\n--- [ SZABÁLYOK ] ---")
-        for rule_name in self.rules.keys():
+        for rule_name in self.rules:
             passed = self.graph[f"{rule_name}_passed"]
             status = "MEGFELELT" if passed else "MEGSÉRTVE"
             print(f"{rule_name.ljust(25)} : {status}")

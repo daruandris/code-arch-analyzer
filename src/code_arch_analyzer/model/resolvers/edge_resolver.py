@@ -204,10 +204,9 @@ class EdgeResolver:
                 "abstractclass",
                 "interface",
                 "extclass",
-            ):
+            ) and self._is_same_language(caller_id, c_id, ctx):
                 # Ha megegyezik a nyelv, akkor ez egy példányosítás!
-                if self._is_same_language(caller_id, c_id, ctx):
-                    return c_id
+                return c_id
         if caller_id and "@" in caller_id:
             module_id = caller_id.split("@")[0]
             for imp_node_id, resolved_names in self._resolution_map.items():
