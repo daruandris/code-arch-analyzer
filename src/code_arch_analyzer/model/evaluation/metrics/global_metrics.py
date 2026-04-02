@@ -3,23 +3,62 @@ from code_arch_analyzer.model.evaluation.config import PARAMS
 
 
 class DensityMetric(GlobalMetric):
-    def calculate(self) -> float:
-        modules = [v.index for v in self.graph.vs if v["type"] == "module"]
-        v_mod = len(modules)
+    def _is_leaf_module(self, module_id: int) -> bool:
+        for edge_id in self.graph.incident(module_id, mode="out"):
+            e = self.graph.es[edge_id]
+            if e["label"] == "contains":
+                target_v = self.graph.vs[e.target]
+                # Minden olyan típust nézünk, ami érdemi kódot képvisel
+                if target_v["type"] in ["class", "abstractclass", "interface", "function", "method", "attribute"]:
+                    return True
+        return False
 
-        if v_mod <= 1:
+    def _get_module_of(self, node_id: int) -> int | None:
+        node = self.graph.vs[node_id]
+        if node["type"] == "module":
+            return node_id
+        
+        # Rekurzívan követjük a 'contains' éleket befelé (a szülő felé)
+        for edge_id in self.graph.incident(node_id, mode="in"):
+            e = self.graph.es[edge_id]
+            if e["label"] == "contains":
+                return self._get_module_of(e.source)
+        return None
+
+    def calculate(self) -> float:
+        # Csak a tényleges kódot tartalmazó (levél) modulokat vesszük alapul
+        leaf_modules = [
+            v.index for v in self.graph.vs 
+            if v["type"] == "module" and self._is_leaf_module(v.index)
+        ]
+        v_mod_count = len(leaf_modules)
+
+        # Ha nincs legalább két modul, a sűrűség 0
+        if v_mod_count <= 1:
             return 0.0
 
-        e_imp = 0
+        # Egyedi moduláris függőségi párok gyűjtése (forrás_modul, cél_modul)
+        unique_dependencies = set()
+
         for edge in self.graph.es:
+            # Csak az imports éleket vizsgáljuk a moduláris függőségi gráfhoz
             if edge["label"] == "imports":
-                src_type = self.graph.vs[edge.source]["type"]
-                tgt_type = self.graph.vs[edge.target]["type"]
-                if src_type == "module" and tgt_type == "module":
-                    e_imp += 1
+                src_mod = self._get_module_of(edge.source)
+                tgt_mod = self._get_module_of(edge.target)
 
-        return float(e_imp) / (v_mod * (v_mod - 1))
+                # Csak akkor számít, ha:
+                # 1. Mindkét végpont egyértelműen beazonosítható modulhoz tartozik
+                # 2. Nem ugyanazon a modulon belüli hivatkozás
+                # 3. Mindkét modul a kódot tartalmazó (levél) modulok közé tartozik
+                if (src_mod is not None and tgt_mod is not None and 
+                    src_mod != tgt_mod and 
+                    src_mod in leaf_modules and tgt_mod in leaf_modules):
+                    unique_dependencies.add((src_mod, tgt_mod))
 
+        e_imp_count = len(unique_dependencies)
+        
+        # A sűrűség kiszámítása a lehetséges összes modul-pár arányában
+        return float(e_imp_count) / (v_mod_count * (v_mod_count - 1))
 
 class PCMetric(GlobalMetric):
     def calculate(self) -> float:
