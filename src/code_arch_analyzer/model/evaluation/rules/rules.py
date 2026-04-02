@@ -59,23 +59,73 @@ class DIPRule(BaseRule):
     def check(self) -> bool:
         return len(self.get_violations()) == 0
 
+    def _get_class_of(self, node_index: int) -> int | None:
+        node = self.graph.vs[node_index]
+        if node["type"] in ["class", "abstractclass", "interface"]:
+            return node_index
+        
+        # Ha metódus vagy attribútum, keressük meg a szülő osztályát
+        for e in self.graph.es.select(_target=node_index, label="contains"):
+            parent = self.graph.vs[e.source]
+            if parent["type"] in ["class", "abstractclass", "interface"]:
+                return parent.index
+        return None
+
+    def _get_module_of(self, node_index: int) -> int | None:
+        node = self.graph.vs[node_index]
+        if node["type"] == "module":
+            return node_index
+            
+        # Rekurzívan felfelé a contains éleken a modulig
+        for e in self.graph.es.select(_target=node_index, label="contains"):
+            return self._get_module_of(e.source)
+        return None
+
+    def _is_active_class(self, class_index: int) -> bool:
+        # False-positive szűrő: DTO-k (adatosztályok) felismerése.
+        # Ha van legalább egy metódusa, aminek a Fan-Out (FO) értéke > 0, akkor aktív.
+        for e in self.graph.es.select(_source=class_index, label="contains"):
+            child = self.graph.vs[e.target]
+            if child["type"] == "method":
+                if child.attributes().get("FO", 0) > 0:
+                    return True
+        return False
+
     def get_violations(self) -> list[int]:
         violations = set()
-        for edge in self.graph.es:
-            if edge["label"] == "contains":
+        
+        # Csak a tényleges függőségeket (hívások és hivatkozások) vizsgáljuk
+        dependency_edges = self.graph.es.select(label_in=["calls", "references"])
+
+        for edge in dependency_edges:
+            c_u_idx = self._get_class_of(edge.source)
+            c_v_idx = self._get_class_of(edge.target)
+
+            # Ha valamelyik végpont nem osztályhoz tartozik, vagy osztályon belüli hívás, átugorjuk
+            if c_u_idx is None or c_v_idx is None or c_u_idx == c_v_idx:
                 continue
 
-            source_node = self.graph.vs[edge.source]
-            target_node = self.graph.vs[edge.target]
+            c_u = self.graph.vs[c_u_idx]
+            c_v = self.graph.vs[c_v_idx]
 
-            if (
-                source_node["type"] in ["interface", "abstractclass"]
-                and target_node["type"] == "class"
-            ):
-                violations.add(source_node.index)
+            # 1. B) ELV ELLENŐRZÉSE: Absztrakció nem függhet konkrét implementációtól
+            if c_u["type"] in ["interface", "abstractclass"] and c_v["type"] == "class":
+                violations.add(c_u_idx)
+                continue  # Ha már itt elbukott, mehetünk a következő élre
+
+            # 2. A) ELV ELLENŐRZÉSE: Magas szint nem függhet konkrét alacsony szinttől
+            mod_u_idx = self._get_module_of(c_u_idx)
+            mod_v_idx = self._get_module_of(c_v_idx)
+
+            # Ha átlépik a modulhatárt...
+            if mod_u_idx is not None and mod_v_idx is not None and mod_u_idx != mod_v_idx:
+                # ... és a célpont egy konkrét osztály ...
+                if c_v["type"] == "class":
+                    # ... és az osztály nem csak egy ártatlan adattároló (DTO):
+                    if self._is_active_class(c_v_idx):
+                        violations.add(c_u_idx)
 
         return list(violations)
-
 
 class ISPRule(BaseRule):
     def check(self) -> bool:
@@ -83,7 +133,7 @@ class ISPRule(BaseRule):
 
     def get_violations(self) -> list[int]:
         violations = set()
-        theta_nom = THRESHOLDS.get("ISP_NOM_min", 20)
+        theta_nom = THRESHOLDS.get("ISP_NOM_min", 2)
         theta_ur = THRESHOLDS.get("ISP_UR_min", 1 / 3)
 
         # Keressük meg az összes absztrakt ősosztályt/interface-t
@@ -126,10 +176,9 @@ class ISPRule(BaseRule):
 
                 used_methods_count = 0
                 for c_m in c_methods:
-                    fo = c_m.attributes().get("FO", 0)
-                    if fo > 0:  # Csak az érdemi implementációt (FO > 0) számoljuk
-                        # Megnézzük, hogy ez a metódus az Interface metódusának felülírása-e
-                        # (Közvetlen él keresése, vagy névegyezés fallbackként)
+                    # Megnézzük, van-e a metódusnak kimenő hívása vagy attribútum hivatkozása
+                    active_edges = self.graph.es.select(_source=c_m.index, label_in=["calls", "references"])
+                    if len(active_edges) > 0:  # Csak az érdemi implementációt (FO > 0) számoljuk
                         out_edges = self.graph.es.select(
                             _source=c_m.index,
                             _target_in=[m.index for m in i_methods],

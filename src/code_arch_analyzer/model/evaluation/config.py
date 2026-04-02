@@ -5,7 +5,7 @@ THRESHOLDS = {
     "NOC_max": 28,
     "CBO_max": 9,
     "RFC_max": 40,
-    "ISP_NOM_min": 20,
+    "ISP_NOM_min": 2,
     "ISP_UR_min": 1 / 3,
 }
 
