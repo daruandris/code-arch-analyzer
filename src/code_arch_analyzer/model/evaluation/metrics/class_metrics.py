@@ -30,8 +30,7 @@ class NOMMetric(NodeMetric):
             e = self.graph.es[edge_id]
             if e["label"] == "contains":
                 target_v = self.graph.vs[e.target]
-                # Getter/Setter/Konstruktor ignorálása
-                if target_v["type"] == "method" and is_regular_method(target_v):
+                if target_v["type"] == "method":
                     method_count += 1
 
         return float(method_count)

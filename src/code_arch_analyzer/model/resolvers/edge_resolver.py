@@ -93,7 +93,7 @@ class EdgeResolver:
                 receiver_id, target_name, arg_count, ctx, caller_id
             )
         elif call_type == "UNRESOLVED_FUNC":
-            return self._resolve_func_call(receiver_id, target_name, arg_count, ctx)
+            return self._resolve_func_call(caller_id, target_name, arg_count, ctx)
         return None
 
     def _resolve_self_or_super(
@@ -142,6 +142,8 @@ class EdgeResolver:
                     )
                     if resolved:
                         return resolved
+                if target_name in ("<init>", "__init__", "constructor", "new", receiver_name):
+                    return receiver_id
 
             elif r_type == "module":
                 for child_id in ctx.contains_map.get(receiver_id, []):
@@ -152,6 +154,8 @@ class EdgeResolver:
                         and child.get("type") in ("function", "method")
                     ):
                         return child_id
+        if target_name in ("<init>", "__init__", "constructor", "new", receiver_name):
+            return None
 
         candidates = ctx.method_lookup.get(target_name, [])
         if candidates:
@@ -186,7 +190,14 @@ class EdgeResolver:
     def _resolve_func_call(
         self, caller_id, target_name, arg_count, ctx: GraphLookupContext
     ):
-        if caller_id:
+        class_candidates = ctx.name_to_id.get(target_name, [])
+        for c_id in class_candidates:
+            c_node = ctx.node_lookup.get(c_id, {})
+            if c_node.get("type") in ("class", "abstractclass", "interface", "extclass"):
+                # Ha megegyezik a nyelv, akkor ez egy példányosítás!
+                if self._is_same_language(caller_id, c_id, ctx):
+                    return c_id
+        if caller_id and "@" in caller_id:
             module_id = caller_id.split("@")[0]
             for imp_node_id, resolved_names in self._resolution_map.items():
                 if (
