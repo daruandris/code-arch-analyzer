@@ -101,11 +101,14 @@ class AnalyzerService:
             )
             for parser in self._parser_factory.get_unique_parsers():
                 parser.post_process(self._graph_builder)
+            self._graph_builder.collapse_passthrough_modules()
             self._report(55, "Statikus gráf élei összekötve.")
+
         except Exception as e:
             raise RuntimeError(
                 f"A referenciák vagy parserek utófeldolgozása nem sikerült: {e!s}"
             ) from e
+        
 
         # 55-70%: AI elemzés
         if use_ai:
