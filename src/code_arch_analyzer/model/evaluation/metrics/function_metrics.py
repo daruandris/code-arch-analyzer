@@ -39,7 +39,7 @@ class FOMetric(NodeMetric):
         return float(fo_count)
 
 
-class CCMetric(NodeMetric):
+class ClustCMetric(NodeMetric):
     def calculate(self, vertex_id: int) -> float:
         v = self.graph.vs[vertex_id]
 

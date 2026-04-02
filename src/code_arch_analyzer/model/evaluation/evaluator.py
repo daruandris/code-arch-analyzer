@@ -13,7 +13,7 @@ class Evaluator:
         self.score_calculator = ScoreCalculator(self.graph)
         self.node_metrics = {
             "FO": FOMetric(self.graph),
-            "CC": CCMetric(self.graph),
+            "CC": ClustCMetric(self.graph),
             "NOM": NOMMetric(self.graph),
             "NOC": NOCMetric(self.graph),
             "DIT": DITMetric(self.graph),
@@ -80,7 +80,7 @@ class Evaluator:
         sc = self.score_calculator
 
         # Függvényszintű
-        print(f"P_CC    (Függvények átlagos kohéziója) : {sc.calculate_p_cc():.2f}%")
+        print(f"P_ClustC    (Függvények átlagos kohéziója) : {sc.calculate_p_cc():.2f}%")
 
         # Osztályszintű (Határérték alapú)
         print(f"P_NOM   (Megfelelő metódusszám aránya) : {sc.calculate_p_nom():.2f}%")
