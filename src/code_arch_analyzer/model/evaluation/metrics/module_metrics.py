@@ -24,57 +24,88 @@ class ModuleMetricBase(NodeMetric):
 
 
 class CaMetric(ModuleMetricBase):
+    def _get_class_of(self, node_id: int) -> int | None:
+        node = self.graph.vs[node_id]
+        if node["type"] in ["class", "abstractclass", "interface"]:
+            return node_id
+        for edge_id in self.graph.incident(node_id, mode="in"):
+            e = self.graph.es[edge_id]
+            if e["label"] == "contains":
+                return self._get_class_of(e.source)
+        return None
+
     def calculate(self, vertex_id: int) -> float:
         v = self.graph.vs[vertex_id]
         if v["type"] != "module":
             return 0.0
 
-        c_m = self._get_module_classes(vertex_id)
-        if not c_m:
-            return 0.0
+        v_m = {vertex_id}
+        queue = [vertex_id]
+        while queue:
+            curr = queue.pop(0)
+            for edge_id in self.graph.incident(curr, mode="out"):
+                e = self.graph.es[edge_id]
+                if e["label"] == "contains" and e.target not in v_m:
+                    v_m.add(e.target)
+                    queue.append(e.target)
 
         external_dependents = set()
 
-        for class_id in c_m:
-            for edge_id in self.graph.incident(class_id, mode="in"):
+        for node_id in v_m:
+            for edge_id in self.graph.incident(node_id, mode="in"):
                 e = self.graph.es[edge_id]
                 if e["label"] != "contains":
                     source_id = e.source
-                    source_type = self.graph.vs[source_id]["type"]
-                    if (
-                        source_type
-                        in ["class", "abstractclass", "extclass", "interface"]
-                        and source_id not in c_m
-                    ):
-                        external_dependents.add(source_id)
+                    
+                    # Ha a függőséget okozó elem nincs benne a mi modulunkban
+                    if source_id not in v_m:
+                        source_class_id = self._get_class_of(source_id)
+                        if source_class_id is not None:
+                            external_dependents.add(source_class_id)
 
         return float(len(external_dependents))
 
 
 class CeMetric(ModuleMetricBase):
+    def _get_class_of(self, node_id: int) -> int | None:
+        node = self.graph.vs[node_id]
+        if node["type"] in ["class", "abstractclass", "interface"]:
+            return node_id
+        for edge_id in self.graph.incident(node_id, mode="in"):
+            e = self.graph.es[edge_id]
+            if e["label"] == "contains":
+                return self._get_class_of(e.source)
+        return None
+
     def calculate(self, vertex_id: int) -> float:
         v = self.graph.vs[vertex_id]
         if v["type"] != "module":
             return 0.0
 
-        c_m = self._get_module_classes(vertex_id)
-        if not c_m:
-            return 0.0
+        # Itt ne csak az osztályokat, hanem a modul TELJES tartalmát lekérjük
+        v_m = {vertex_id}
+        queue = [vertex_id]
+        while queue:
+            curr = queue.pop(0)
+            for edge_id in self.graph.incident(curr, mode="out"):
+                e = self.graph.es[edge_id]
+                if e["label"] == "contains" and e.target not in v_m:
+                    v_m.add(e.target)
+                    queue.append(e.target)
 
         external_dependencies = set()
 
-        for class_id in c_m:
-            for edge_id in self.graph.incident(class_id, mode="out"):
+        for node_id in v_m:
+            for edge_id in self.graph.incident(node_id, mode="out"):
                 e = self.graph.es[edge_id]
                 if e["label"] != "contains":
                     target_id = e.target
-                    target_type = self.graph.vs[target_id]["type"]
-                    if (
-                        target_type
-                        in ["class", "abstractclass", "extclass", "interface"]
-                        and target_id not in c_m
-                    ):
-                        external_dependencies.add(target_id)
+                    
+                    # Ha a célpont nincs benne a mi modulunkban
+                    if target_id not in v_m:
+                        target_class_id = self._get_class_of(target_id)
+                        if target_class_id is not None:
+                            external_dependencies.add(target_class_id)
 
         return float(len(external_dependencies))
 
