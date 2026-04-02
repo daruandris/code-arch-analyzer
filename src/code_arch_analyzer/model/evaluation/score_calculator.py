@@ -12,6 +12,21 @@ class ScoreCalculator:
             for v in self.graph.vs
             if v["type"] in ["class", "abstractclass", "interface"]
         ]
+    def _get_leaf_module_vertices(self) -> list:
+        modules = self._get_module_vertices()
+        leaf_modules = []
+        for m in modules:
+            is_leaf = False
+            for edge_id in self.graph.incident(m.index, mode="out"):
+                e = self.graph.es[edge_id]
+                if e["label"] == "contains":
+                    target_v = self.graph.vs[e.target]
+                    if target_v["type"] in ["class", "abstractclass", "interface", "function", "method", "attribute"]:
+                        is_leaf = True
+                        break
+            if is_leaf:
+                leaf_modules.append(m)
+        return leaf_modules
 
     def calculate_p_clustcoef(self) -> float:
         v_func = [v for v in self.graph.vs if v["type"] in ["function", "method"]]
@@ -94,7 +109,8 @@ class ScoreCalculator:
         return [v for v in self.graph.vs if v["type"] == "module"]
 
     def calculate_p_d(self) -> float:
-        modules = self._get_module_vertices()
+        # Az MQ-nál megírt levélmodul szűrőt használjuk!
+        modules = self._get_leaf_module_vertices()
         if not modules:
             return 100.0
 
@@ -102,7 +118,8 @@ class ScoreCalculator:
         return (1.0 - avg_d) * 100.0
 
     def calculate_p_mr(self) -> float:
-        modules = self._get_module_vertices()
+        # Itt is csak a levélmodulokat vesszük!
+        modules = self._get_leaf_module_vertices()
         if not modules:
             return 100.0
 
@@ -163,8 +180,9 @@ class ScoreCalculator:
 
     def calculate_p_mq(self) -> float:
         mq = self.graph["MQ"] if "MQ" in self.graph.attributes() else 0.0
-        modules = self._get_module_vertices()
+        
+        leaf_modules = self._get_leaf_module_vertices()
 
-        if not modules:
+        if not leaf_modules:
             return 0.0
-        return (mq / len(modules)) * 100.0
+        return (mq / len(leaf_modules)) * 100.0

@@ -173,6 +173,7 @@ class AnalyzerService:
                         "dir_path": dir_path,
                         "source": node.get("import_source"),
                         "names": node.get("imported_names", []),
+                        "name": node.get("name"),
                     }
                 )
 

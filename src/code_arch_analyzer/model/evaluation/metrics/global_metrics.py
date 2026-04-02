@@ -128,14 +128,29 @@ class ClustCostMetric(GlobalMetric):
 
 
 class MQMetric(GlobalMetric):
+    def _is_leaf_module(self, module_id: int) -> bool:
+        for edge_id in self.graph.incident(module_id, mode="out"):
+            e = self.graph.es[edge_id]
+            if e["label"] == "contains":
+                target_v = self.graph.vs[e.target]
+                # Minden olyan típust nézünk, ami érdemi kódot képvisel
+                if target_v["type"] in ["class", "abstractclass", "interface", "function", "method", "attribute"]:
+                    return True
+        return False
+
     def calculate(self) -> float:
-        modules = [v.index for v in self.graph.vs if v["type"] == "module"]
-        if not modules:
+        # Csak a levélmodulokat (tényleges kódot tartalmazókat) szűrjük ki
+        leaf_modules = [
+            v.index for v in self.graph.vs 
+            if v["type"] == "module" and self._is_leaf_module(v.index)
+        ]
+        
+        if not leaf_modules:
             return 0.0
 
         mq_g = 0.0
 
-        for m in modules:
+        for m in leaf_modules:
             v_m = {m}
             queue = [m]
             while queue:

@@ -123,12 +123,33 @@ class EdgeResolver:
         ctx: GraphLookupContext,
         caller_id=None,
     ):
-        receiver_ids = ctx.name_to_id.get(receiver_name, [])
+        receiver_ids = []
+        
+        # 1. Próbáljuk meg feloldani a receiver-t az importok alapján (Kezeli az aliasokat és modulokat!)
+        if caller_id and "@" in caller_id:
+            module_id = caller_id.split("@")[0]
+            for imp_node_id, resolved_names in self._resolution_map.items():
+                if imp_node_id.startswith(module_id + "@") and receiver_name in resolved_names:
+                    receiver_ids.append(resolved_names[receiver_name])
+                
+        # 2. Ha nincs meg importból, nézzük meg a globális névteret (eredeti logika)
+        if not receiver_ids:
+            receiver_ids = ctx.name_to_id.get(receiver_name, [])
+        
+        # 3. Fallback: Ha még mindig nincs, próbáljuk meg nyelvfüggetlenül a támogatott kiterjesztésekkel
+        if not receiver_ids:
+            for ext in self.supported_extensions:
+                cand_ids = ctx.name_to_id.get(f"{receiver_name}{ext}", [])
+                if cand_ids:
+                    receiver_ids.extend(cand_ids)
+
         for receiver_id in receiver_ids:
             if not self._is_same_language(caller_id, receiver_id, ctx):
                 continue
-
+            
+            # FIGYELEM: Ide, a 'continue' után, de azzal EGY VONALBA kell visszahúzni!
             r_type = ctx.node_lookup.get(receiver_id, {}).get("type")
+            
             if r_type in ("class", "abstractclass", "interface", "extclass"):
                 resolved = self._find_method_in_class(
                     receiver_id, target_name, arg_count, ctx
@@ -160,6 +181,8 @@ class EdgeResolver:
                         and child.get("type") in ("function", "method")
                     ):
                         return child_id
+
+        # Fallback logika, ha a receiver alapján nem lett meg
         if target_name in ("<init>", "__init__", "constructor", "new", receiver_name):
             return None
 
@@ -302,6 +325,9 @@ class EdgeResolver:
                 linked_specific_item = True
         if not linked_specific_item:
             graph_builder.add_edge(imp["source_module_id"], target_rel_path, "imports")
+            mod_name = imp.get("name")
+            if mod_name:
+                self._resolution_map.setdefault(imp["node_id"], {})[mod_name] = target_rel_path
 
     def _handle_external_import(self, imp, graph_builder):
         lib_name = imp["source"]
@@ -316,6 +342,9 @@ class EdgeResolver:
                 self._resolution_map.setdefault(imp["node_id"], {})[name] = item_id
         else:
             graph_builder.add_edge(imp["source_module_id"], mod_id, "imports")
+            mod_name = imp.get("name")
+            if mod_name:
+                self._resolution_map.setdefault(imp["node_id"], {})[mod_name] = mod_id
 
     def _get_or_create_ext_module(self, lib_name, graph_builder):
         if lib_name in self._external_modules:
