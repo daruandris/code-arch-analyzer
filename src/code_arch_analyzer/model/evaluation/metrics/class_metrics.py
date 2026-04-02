@@ -1,5 +1,5 @@
 import igraph as ig
-from code_arch_analyzer.model.evaluation.metrics.base_metric import NodeMetric
+from code_arch_analyzer.model.evaluation.metrics.base_metric import NodeMetric, NodeMetricWithInheritance
 
 
 def is_regular_method(v: ig.Vertex) -> bool:
@@ -18,7 +18,6 @@ def is_regular_method(v: ig.Vertex) -> bool:
         "clinit",
         "<clinit>",
     ]
-
 
 class NOMMetric(NodeMetric):
     def calculate(self, vertex_id: int) -> float:
@@ -128,11 +127,7 @@ class RFCMetric(NodeMetric):
         for edge_id in self.graph.incident(vertex_id, mode="out"):
             e = self.graph.es[edge_id]
             target_v = self.graph.vs[e.target]
-            if (
-                e["label"] == "contains"
-                and target_v["type"] == "method"
-                and is_regular_method(target_v)
-            ):
+            if e["label"] == "contains" and target_v["type"] == "method" and is_regular_method(target_v):
                 methods.add(e.target)
 
         rfc_set = set(methods)
@@ -141,34 +136,29 @@ class RFCMetric(NodeMetric):
                 e = self.graph.es[edge_id]
                 if e["label"] == "calls":
                     target_v = self.graph.vs[e.target]
-                    if target_v["type"] in ["method", "function"] and is_regular_method(
-                        target_v
-                    ):
+                    if target_v["type"] in ["method", "function"]:
                         rfc_set.add(e.target)
 
         return float(len(rfc_set))
 
-
-class LCOM4Metric(NodeMetric):
+class LCOM4Metric(NodeMetricWithInheritance):
     def calculate(self, vertex_id: int) -> float:
         v = self.graph.vs[vertex_id]
         if v["type"] not in ["class", "abstractclass", "interface"]:
             return 0.0
 
         methods = []
-        attributes = set()
-
         for edge_id in self.graph.incident(vertex_id, mode="out"):
             e = self.graph.es[edge_id]
             if e["label"] == "contains":
                 target_v = self.graph.vs[e.target]
                 if target_v["type"] == "method" and is_regular_method(target_v):
                     methods.append(e.target)
-                elif target_v["type"] == "attribute":
-                    attributes.add(e.target)
 
         if not methods:
             return 0.0
+
+        attributes = self._get_all_attributes(vertex_id)
 
         lcom_graph = ig.Graph(directed=False)
         lcom_graph.add_vertices(len(methods))
@@ -183,16 +173,8 @@ class LCOM4Metric(NodeMetric):
                 if any(e["label"] == "calls" for e in edges_between):
                     connected = True
                 else:
-                    m1_refs = {
-                        e.target
-                        for e in self.graph.es[self.graph.incident(m1, mode="out")]
-                        if e["label"] == "references"
-                    }
-                    m2_refs = {
-                        e.target
-                        for e in self.graph.es[self.graph.incident(m2, mode="out")]
-                        if e["label"] == "references"
-                    }
+                    m1_refs = {e.target for e in self.graph.es[self.graph.incident(m1, mode="out")] if e["label"] == "references"}
+                    m2_refs = {e.target for e in self.graph.es[self.graph.incident(m2, mode="out")] if e["label"] == "references"}
 
                     if m1_refs.intersection(m2_refs).intersection(attributes):
                         connected = True
@@ -203,27 +185,27 @@ class LCOM4Metric(NodeMetric):
         return float(len(lcom_graph.connected_components()))
 
 
-class TCCMetric(NodeMetric):
+class TCCMetric(NodeMetricWithInheritance):
     def calculate(self, vertex_id: int) -> float:
         v = self.graph.vs[vertex_id]
         if v["type"] not in ["class", "abstractclass", "interface"]:
             return 0.0
 
         methods = []
-        attributes = set()
-
         for edge_id in self.graph.incident(vertex_id, mode="out"):
             e = self.graph.es[edge_id]
             if e["label"] == "contains":
                 target_v = self.graph.vs[e.target]
                 if target_v["type"] == "method" and is_regular_method(target_v):
                     methods.append(e.target)
-                elif target_v["type"] == "attribute":
-                    attributes.add(e.target)
+
+        # Használjuk a kiterjesztett attribútumhalmazt (saját + örökölt) az LCOM4-hez hasonlóan
+        attributes = self._get_all_attributes(vertex_id)
 
         n_m = len(methods)
         np = (n_m * (n_m - 1)) / 2.0
 
+        # Ha 0 vagy 1 metódus van, matematikailag a kohézió tökéletes (1.0). 
         if np <= 0:
             return 1.0
 
@@ -243,6 +225,7 @@ class TCCMetric(NodeMetric):
                     if e["label"] == "references"
                 }
 
+                # Ha a két metódus osztozik legalább egy közös (saját vagy örökölt) attribútumon
                 if m1_refs.intersection(m2_refs).intersection(attributes):
                     e_share += 1
 

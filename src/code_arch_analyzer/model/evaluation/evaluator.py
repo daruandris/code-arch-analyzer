@@ -14,7 +14,7 @@ class Evaluator:
         self.score_calculator = ScoreCalculator(self.graph)
         self.node_metrics = {
             "FO": FOMetric(self.graph),
-            "CC": ClustCMetric(self.graph),
+            "ClustCoef": ClustCMetric(self.graph),
             "NOM": NOMMetric(self.graph),
             "NOC": NOCMetric(self.graph),
             "DIT": DITMetric(self.graph),
@@ -34,7 +34,7 @@ class Evaluator:
         self.global_metrics = {
             "Den": DensityMetric(self.graph),
             "PC": PCMetric(self.graph),
-            "ClC": ClCMetric(self.graph),
+            "ClustCost": ClCMetric(self.graph),
             "MQ": MQMetric(self.graph),
         }
 

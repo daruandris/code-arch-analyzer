@@ -184,43 +184,64 @@ class BCMetric(ModuleMetricBase):
                 if target_type in ["class", "abstractclass", "interface", "function", "method", "attribute"]:
                     return True
         return False
+    
+    def _get_module_content(self, module_id: int) -> set[int]:
+        content = set()
+        queue = [module_id]
+        visited = {module_id}
+        while queue:
+            curr = queue.pop(0)
+            for edge_id in self.graph.incident(curr, mode="out"):
+                e = self.graph.es[edge_id]
+                if e["label"] == "contains":
+                    target = e.target
+                    if target not in visited:
+                        visited.add(target)
+                        queue.append(target)
+                        content.add(target)
+        return content
 
     def _build_cache(self):
         self._bc_cache = {}
-        
-        leaf_modules = [
-            v.index for v in self.graph.vs 
-            if v["type"] == "module" and self._is_leaf_module(v.index)
-        ]
-        
+        leaf_modules = [v.index for v in self.graph.vs if v["type"] == "module" and self._is_leaf_module(v.index)]
         if not leaf_modules:
             return
 
-        g_imp = ig.Graph(directed=True)
-        g_imp.add_vertices(len(leaf_modules))
+        g_mod_dep = ig.Graph(directed=True)
+        g_mod_dep.add_vertices(len(leaf_modules))
         mod_to_idx = {m: i for i, m in enumerate(leaf_modules)}
+        node_to_mod = {}
+        
+        for m in leaf_modules:
+            for node in self._get_module_content(m):
+                node_to_mod[node] = m
 
         edge_weights = {}
-        for m in leaf_modules:
-            for edge_id in self.graph.incident(m, mode="out"):
+        target_labels = {"calls", "references", "inherits", "implements"}
+        
+        # Tényleges tartalom közötti függőségek keresése
+        for src_node, src_mod in node_to_mod.items():
+            for edge_id in self.graph.incident(src_node, mode="out"):
                 e = self.graph.es[edge_id]
-                if e["label"] == "imports":
-                    target = e.target
-                    if target in mod_to_idx:
-                        w = e.attributes().get("weight", 1.0)
-                        pair = (mod_to_idx[m], mod_to_idx[target])
-                        edge_weights[pair] = edge_weights.get(pair, 0.0) + w
+                if e["label"] in target_labels:
+                    tgt_node = e.target
+                    if tgt_node in node_to_mod:
+                        tgt_mod = node_to_mod[tgt_node]
+                        if src_mod != tgt_mod:
+                            pair = (mod_to_idx[src_mod], mod_to_idx[tgt_mod])
+                            edge_weights[pair] = edge_weights.get(pair, 0.0) + 1.0
 
         edges = list(edge_weights.keys())
+        # Távolság inverz súlyozással (több kapcsolat = kisebb távolság)
         weights = [1.0 / w for w in edge_weights.values()]
 
-        g_imp.add_edges(edges)
+        g_mod_dep.add_edges(edges)
 
         n = len(leaf_modules)
         norm_factor = max(1.0, float((n - 1) * (n - 2)))
 
         if edges:
-            bc_values = g_imp.betweenness(weights=weights, directed=True)
+            bc_values = g_mod_dep.betweenness(weights=weights, directed=True)
             for i, m in enumerate(leaf_modules):
                 self._bc_cache[m] = float(bc_values[i]) / norm_factor
         else:

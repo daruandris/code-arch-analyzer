@@ -37,14 +37,8 @@ class PCMetric(GlobalMetric):
 
 class ClCMetric(GlobalMetric):
     def calculate(self) -> float:
-        v_func = [v.index for v in self.graph.vs if v["type"] in ["function", "method"]]
-        n = len(v_func)
-        if n == 0:
-            return 0.0
-
-        lam = PARAMS.get("lambda_cost", 2)
+        # Belső függvények és moduljaik feltérképezése
         func_to_module = {}
-
         modules = [v.index for v in self.graph.vs if v["type"] == "module"]
         module_func_counts = {m: 0 for m in modules}
 
@@ -64,23 +58,34 @@ class ClCMetric(GlobalMetric):
                                 func_to_module[tgt] = m
                                 module_func_counts[m] += 1
 
+        v_func_internal = set(func_to_module.keys())
+        n = len(v_func_internal)
+        if n == 0:
+            return 0.0
+
+        lam = PARAMS.get("lambda_cost", 2)
         clc = 0.0
+        
+        # Egyedi élek gyűjtése (multiplicitás kiküszöbölése)
+        unique_calls = set()
         for edge in self.graph.es:
             if edge["label"] == "calls":
-                src = edge.source
-                tgt = edge.target
-                if src in v_func and tgt in v_func:
-                    mod_src = func_to_module.get(src)
-                    mod_tgt = func_to_module.get(tgt)
+                src, tgt = edge.source, edge.target
+                # Csak belső függvények közötti hívásokat büntetjük az architektúra miatt
+                if src in v_func_internal and tgt in v_func_internal:
+                    unique_calls.add((src, tgt))
 
-                    if mod_src is not None and mod_src == mod_tgt:
-                        n_m = module_func_counts[mod_src]
-                        clc += n_m**lam
-                    else:
-                        clc += n**lam
+        for src, tgt in unique_calls:
+            mod_src = func_to_module[src]
+            mod_tgt = func_to_module[tgt]
+
+            if mod_src == mod_tgt:
+                n_m = module_func_counts[mod_src]
+                clc += n_m**lam
+            else:
+                clc += n**lam
 
         return float(clc)
-
 
 class MQMetric(GlobalMetric):
     def calculate(self) -> float:
