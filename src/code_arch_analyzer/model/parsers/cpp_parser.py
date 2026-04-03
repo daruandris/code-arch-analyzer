@@ -131,9 +131,7 @@ class CPPParser(BaseParser):
             return {"name": name, "type": "function"}
         elif tag == "decl.method":
             return {"name": name, "type": "method"}
-        elif tag == "decl.attribute":
-            return {"name": name, "type": "attribute"}
-        elif tag == "decl.global_attr":
+        elif tag in {"decl.attribute", "decl.global_attr"}:
             return {"name": name, "type": "attribute"}
         elif tag == "import.stmt":
             path_node = node.child_by_field_name("path")

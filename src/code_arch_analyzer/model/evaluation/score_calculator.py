@@ -1,6 +1,6 @@
 import igraph as ig
 import math
-from code_arch_analyzer.model.evaluation.config import THRESHOLDS, PARAMS
+from code_arch_analyzer.model.evaluation.config import PARAMS
 from code_arch_analyzer.model.evaluation.graph_utils import (
     get_module_category,
     is_data_class,

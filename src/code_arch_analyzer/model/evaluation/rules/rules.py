@@ -86,9 +86,8 @@ class DIPRule(BaseRule):
         # Ha van legalább egy metódusa, aminek a Fan-Out (FO) értéke > 0, akkor aktív.
         for e in self.graph.es.select(_source=class_index, label="contains"):
             child = self.graph.vs[e.target]
-            if child["type"] == "method":
-                if child.attributes().get("FO", 0) > 0:
-                    return True
+            if child["type"] == "method" and child.attributes().get("FO", 0) > 0:
+                return True
         return False
 
     def get_violations(self) -> list[int]:
@@ -119,15 +118,15 @@ class DIPRule(BaseRule):
 
             # Ha átlépik a modulhatárt...
             if (
-                mod_u_idx is not None
-                and mod_v_idx is not None
-                and mod_u_idx != mod_v_idx
+                (
+                    mod_u_idx is not None
+                    and mod_v_idx is not None
+                    and mod_u_idx != mod_v_idx
+                )
+                and c_v["type"] == "class"
+                and self._is_active_class(c_v_idx)
             ):
-                # ... és a célpont egy konkrét osztály ...
-                if c_v["type"] == "class":
-                    # ... és az osztály nem csak egy ártatlan adattároló (DTO):
-                    if self._is_active_class(c_v_idx):
-                        violations.add(c_u_idx)
+                violations.add(c_u_idx)
 
         return list(violations)
 

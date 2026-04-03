@@ -338,7 +338,7 @@ class QMetric(GlobalMetric):
                     A[i, j] += weight
                     A[j, i] += weight
 
-        M_total = np.sum(A) / 2.0  #
+        M_total = np.sum(A) / 2.0
         if M_total == 0:
             return 0.0
 
