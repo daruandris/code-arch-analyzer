@@ -39,7 +39,7 @@ class GeminiClient(BaseAIClient):
         self.client = genai.Client(api_key=resolved_api_key)
         self.model_name = model_name
 
-        self.max_tool_calls = 5
+        self.max_tool_calls = 10
         self.current_calls = 0
 
     def discover_edges(
