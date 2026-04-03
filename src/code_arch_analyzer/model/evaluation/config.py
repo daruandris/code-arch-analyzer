@@ -9,11 +9,12 @@ THRESHOLDS = {
     "ISP_UR_min": 1 / 3,
 }
 
-PARAMS = {"lambda_cost": 2}
+PARAMS = {"lambda_cost": 2, "node_rank_damping": 0.85,}
 
 METRIC_TARGET_TYPES = {
     "FO": {"function", "method"},
     "ClustCoef": {"function", "method"},
+    "FunctionNR": {"function", "method"},
     "NOM": {"class", "abstractclass", "interface"},
     "NOC": {"class", "abstractclass", "interface"},
     "DIT": {"class", "abstractclass", "interface"},
@@ -21,6 +22,8 @@ METRIC_TARGET_TYPES = {
     "RFC": {"class", "abstractclass", "interface"},
     "LCOM4": {"class", "abstractclass", "interface"},
     "TCC": {"class", "abstractclass", "interface"},
+    "ClassBC": {"class", "abstractclass", "interface"},
+
     "Ca": {"module"},
     "Ce": {"module"},
     "A": {"module"},
@@ -28,4 +31,7 @@ METRIC_TARGET_TYPES = {
     "D": {"module"},
     "Mr": {"module"},
     "BC": {"module"},
+    "ModuleBC": {"module"},
+    "ModuleNR": {"module"},
+    "Coreness": {"module"},
 }

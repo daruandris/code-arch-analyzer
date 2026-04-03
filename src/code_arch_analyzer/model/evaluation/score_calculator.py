@@ -1,186 +1,176 @@
 import igraph as ig
 import math
 from code_arch_analyzer.model.evaluation.config import THRESHOLDS, PARAMS
-
+from code_arch_analyzer.model.evaluation.graph_utils import get_module_category, is_data_class
 
 class ScoreCalculator:
-    def __init__(self, graph: ig.Graph):
+    def __init__(self, graph: ig.Graph, alpha: float = 1.0):
         self.graph = graph
+        self.alpha = alpha  # Büntetés szorzója (penalizációs faktor)
+        self._precompute_max_criticality()
 
     def _get_class_vertices(self) -> list:
         return [
-            v
-            for v in self.graph.vs
+            v for v in self.graph.vs
             if v["type"] in ["class", "abstractclass", "interface"]
         ]
-    def _get_leaf_module_vertices(self) -> list:
-        modules = self._get_module_vertices()
-        leaf_modules = []
-        for m in modules:
-            is_leaf = False
-            for edge_id in self.graph.incident(m.index, mode="out"):
-                e = self.graph.es[edge_id]
-                if e["label"] == "contains":
-                    target_v = self.graph.vs[e.target]
-                    if target_v["type"] in ["class", "abstractclass", "interface", "function", "method", "attribute"]:
-                        is_leaf = True
-                        break
-            if is_leaf:
-                leaf_modules.append(m)
-        return leaf_modules
 
-    def calculate_p_clustcoef(self) -> float:
-        # Összes függvény/metódus kigyűjtése
-        v_func = [v for v in self.graph.vs if v["type"] in ["function", "method"]]
-        if not v_func:
-            return 100.0
-
-        # Csak a releváns értékek kiszűrése (nem None és > 0)
-        valid_values = [
-            v["ClustCoef"] 
-            for v in v_func 
-            if "ClustCoef" in v.attributes() 
-               and v["ClustCoef"] is not None 
-               and v["ClustCoef"] > 0
+    def _get_code_bearing_modules(self) -> list:
+        # Csak a tényleges kódot tartalmazó modulok kigyűjtése [cite: 349]
+        return [
+            v for v in self.graph.vs
+            if v["type"] == "module" and get_module_category(self.graph, v.index) == "code_bearing"
         ]
 
-        if not valid_values:
-            return 100.0 
-
-        return (sum(valid_values) / len(valid_values)) * 100.0
-
-    def calculate_p_nom(self) -> float:
-        classes = self._get_class_vertices()
-        if not classes:
-            return 100.0
-        compliant = sum(
-            1
-            for v in classes
-            if v.attributes().get("NOM", 0.0) <= THRESHOLDS["NOM_max"]
+    def _precompute_max_criticality(self):
+        self.max_nr_func = max(
+            [v.attributes().get("NodeRank", 0.0) or 0.0 
+             for v in self.graph.vs if v["type"] in ["function", "method"]], 
+            default=0.0
         )
-        return (compliant / len(classes)) * 100.0
-
-    def calculate_p_dit(self) -> float:
-        classes = self._get_class_vertices()
-        if not classes:
-            return 100.0
-        compliant = sum(
-            1
-            for v in classes
-            if v.attributes().get("DIT", 0.0) <= THRESHOLDS["DIT_max"]
+        self.max_bc_class = max(
+            [v.attributes().get("ClassBC", 0.0) or 0.0 
+             for v in self._get_class_vertices()], 
+            default=0.0
         )
-        return (compliant / len(classes)) * 100.0
+        modules = [v for v in self.graph.vs if v["type"] == "module"]
+        self.max_nr_mod = max([v.attributes().get("NodeRank", 0.0) or 0.0 for v in modules], default=0.0)
+        self.max_bc_mod = max([v.attributes().get("BC", 0.0) or 0.0 for v in modules], default=0.0)
+        self.max_coreness = max([v.attributes().get("Coreness", 0.0) or 0.0 for v in modules], default=0.0)
 
-    def calculate_p_cbo(self) -> float:
-        classes = self._get_class_vertices()
-        if not classes:
-            return 100.0
-        compliant = sum(
-            1
-            for v in classes
-            if v.attributes().get("CBO", 0.0) <= THRESHOLDS["CBO_max"]
-        )
-        return (compliant / len(classes)) * 100.0
+    # --- KRITIKUSSÁG (X) SZÁMÍTÁSA ---
 
-    def calculate_p_rfc(self) -> float:
-        classes = self._get_class_vertices()
-        if not classes:
-            return 100.0
-        compliant = sum(
-            1
-            for v in classes
-            if v.attributes().get("RFC", 0.0) <= THRESHOLDS["RFC_max"]
-        )
-        return (compliant / len(classes)) * 100.0
+    def _get_x_func(self, v: ig.Vertex) -> float:
+        nr = v.attributes().get("NodeRank", 0.0) or 0.0
+        if self.max_nr_func <= 0.0: return 0.0
+        return math.log(1.0 + nr) / math.log(1.0 + self.max_nr_func)
 
-    def calculate_p_noc(self) -> float:
-        classes = self._get_class_vertices()
-        if not classes:
+    def _get_x_class(self, v: ig.Vertex) -> float:
+        bc = v.attributes().get("ClassBC", 0.0) or 0.0
+        if self.max_bc_class <= 0.0: return 0.0
+        return math.log(1.0 + bc) / math.log(1.0 + self.max_bc_class)
+
+    def _get_x_mod(self, v: ig.Vertex) -> float:
+        w1, w2, w3 = 0.4, 0.4, 0.2 # [cite: 371]
+        nr = v.attributes().get("NodeRank", 0.0) or 0.0
+        bc = v.attributes().get("BC", 0.0) or 0.0
+        core = v.attributes().get("Coreness", 0.0) or 0.0
+        
+        t1 = (math.log(1.0 + nr) / math.log(1.0 + self.max_nr_mod)) if self.max_nr_mod > 0 else 0.0
+        t2 = (math.log(1.0 + bc) / math.log(1.0 + self.max_bc_mod)) if self.max_bc_mod > 0 else 0.0
+        t3 = (core / self.max_coreness) if self.max_coreness > 0 else 0.0
+        
+        return w1 * t1 + w2 * t2 + w3 * t3
+
+    # --- BÜNTETÉSEK (PENALTIES) SZÁMÍTÁSA ---
+
+    def _calculate_class_penalty(self, v: ig.Vertex, metric_value: float, threshold: float) -> float:
+        if metric_value <= threshold or threshold == 0.0:
+            return 0.0
+            
+        delta_m = (metric_value - threshold) / threshold # [cite: 367]
+        x_class = self._get_x_class(v)
+        
+        pen_m = delta_m * (1.0 + self.alpha * x_class) # [cite: 372]
+        
+        # Opcionális vizualizációs / aggregációs adat mentése
+        if "penalties" not in v.attributes() or v["penalties"] is None:
+            v["penalties"] = 0.0
+        v["penalties"] += pen_m
+        
+        return pen_m
+
+    # =========================================================
+    # --- P_ NORMALIZÁLT METRIKÁK (LOKÁLIS ÉS MODULSZINTŰ) ---
+    # =========================================================
+    def calculate_p_clustcoef(self) -> float:
+        valid_funcs = [
+            v for v in self.graph.vs 
+            if v["type"] in ["function", "method"] and v.attributes().get("FO", 0.0) >= 2.0
+        ]
+        
+        if not valid_funcs:
             return 100.0
-        compliant = sum(
-            1
-            for v in classes
-            if v.attributes().get("NOC", 0.0) <= THRESHOLDS["NOC_max"]
-        )
-        return (compliant / len(classes)) * 100.0
+
+        total_cc = sum(v.attributes().get("ClustCoef", 0.0) or 0.0 for v in valid_funcs)
+        avg_cc = total_cc / len(valid_funcs)
+        
+        return (1.0 - avg_cc) * 100.0
 
     def calculate_p_lcom4(self) -> float:
-        classes = self._get_class_vertices()
-        if not classes:
+        gamma = 0.5
+        valid_classes = [
+            v for v in self.graph.vs 
+            # CSAK 'class' típus! abstractclass is ki van zárva a doksi szerint
+            if v["type"] == "class" and not is_data_class(self.graph, v.index)
+        ]
+        
+        if not valid_classes:
             return 100.0
-        compliant = sum(1 for v in classes if v.attributes().get("LCOM4", 0.0) <= 1.0)
-        return (compliant / len(classes)) * 100.0
+            
+        total_score = 0.0
+        for v in valid_classes:
+            lcom4 = max(1.0, v.attributes().get("LCOM4", 1.0))
+            score = 100.0 * math.exp(-gamma * (lcom4 - 1.0))
+            total_score += score
+            
+        return total_score / len(valid_classes)
 
     def calculate_p_tcc(self) -> float:
-        classes = self._get_class_vertices()
-        if not classes:
+        valid_classes = [
+            v for v in self._get_class_vertices()
+            if v.attributes().get("NOM", 0.0) >= 2.0
+        ]
+        
+        if not valid_classes:
             return 100.0
-        total_tcc = sum(v.attributes().get("TCC", 0.0) for v in classes)
-        return (total_tcc / len(classes)) * 100.0
-
-    def _get_module_vertices(self) -> list:
-        return [v for v in self.graph.vs if v["type"] == "module"]
+            
+        total_tcc = sum(v.attributes().get("TCC", 0.0) for v in valid_classes)
+        return (total_tcc / len(valid_classes)) * 100.0
 
     def calculate_p_d(self) -> float:
-        # Az MQ-nál megírt levélmodul szűrőt használjuk!
-        modules = self._get_leaf_module_vertices()
-        if not modules:
+        modules = self._get_code_bearing_modules()
+        valid_modules = []
+        
+        for m in modules:
+            class_count = sum(
+                1 for edge_id in self.graph.incident(m.index, mode="out")
+                if self.graph.es[edge_id]["label"] == "contains" 
+                and self.graph.vs[self.graph.es[edge_id].target]["type"] in ["class", "abstractclass", "interface"]
+            )
+            if class_count > 0:
+                valid_modules.append(m)
+
+        if not valid_modules:
             return 100.0
 
         avg_d = sum(v.attributes().get("D", 0.0) for v in modules) / len(modules)
         return (1.0 - avg_d) * 100.0
 
     def calculate_p_mr(self) -> float:
-        modules = self._get_leaf_module_vertices()
+        modules = self._get_code_bearing_modules()
         if not modules:
             return 100.0
 
-        target_mr = 2.0 # Ennél az értéknél tekintjük kiválónak a moduláris arányt
+        kopt = 0.8 # [cite: 356]
         total_score = 0.0
+        valid_count = 0
+        
         for v in modules:
             mr = v.attributes().get("Mr", 0.0)
-            if mr == -1.0 or mr >= target_mr: # -1.0 a végtelen (nincs külső kapcsolat)
+            if mr == -1.0: # Végtelen (nincs külső csatolás)
                 total_score += 100.0
-            else:
-                # Lineáris skálázás a célértékig
-                total_score += (mr / target_mr) * 100.0
+                valid_count += 1
+            elif mr >= 0:
+                total_score += 100.0 * (1.0 - math.exp(-kopt * mr))
+                valid_count += 1
 
-        return total_score / len(modules)
+        if valid_count == 0: return 100.0
+        return total_score / valid_count
 
-    def calculate_p_bc(self) -> float:
-        modules = self._get_module_vertices()
-
-        valid_bc = [
-            v["BC"] for v in modules if "BC" in v.attributes() and v["BC"] is not None
-        ]
-        n = len(valid_bc)
-        if n == 0:
-            return 100.0
-
-        avg_bc = sum(valid_bc) / n
-        return (1.0 - avg_bc) * 100.0
-
-    def get_avg_module_metric(self, metric_name: str) -> float:
-        modules = self._get_module_vertices()
-        valid_vals = [
-            v[metric_name]
-            for v in modules
-            if metric_name in v.attributes() and v[metric_name] is not None
-        ]
-        if not valid_vals:
-            return 0.0
-        return sum(valid_vals) / len(valid_vals)
-
-    def calculate_p_den(self) -> float:
-        den = self.graph["Den"] if "Den" in self.graph.attributes() else 0.0
-        v_count = len(self._get_module_vertices())
-        
-        if v_count <= 1:
-            return 100.0
-            
-        # A sűrűséget felszorozzuk a csúcsok számának gyökével a büntetés kiegyenlítésére
-        adjusted_den = den * math.sqrt(v_count)
-        return max(0.0, (1.0 - adjusted_den) * 100.0)
+    # ==================================
+    # --- GLOBÁLIS METRIKÁK (P_G) ---
+    # ==================================
 
     def calculate_p_pc(self) -> float:
         pc = self.graph["PC"] if "PC" in self.graph.attributes() else 0.0
@@ -188,30 +178,67 @@ class ScoreCalculator:
 
     def calculate_p_clustcost(self) -> float:
         clc = self.graph["ClustCost"] if "ClustCost" in self.graph.attributes() else 0.0
-        v_func = sum(1 for v in self.graph.vs if v["type"] in ["function", "method"])
-        e_call = sum(1 for e in self.graph.es if e["label"] == "calls")
-        lam = PARAMS.get("lambda_cost", 2)
-
-        if e_call == 0 or v_func == 0:
-            return 100.0
-
-        # Eredeti, elméleti maximum szerinti nevező 
-        denominator = e_call * (v_func ** lam)
-
-        ratio = clc / denominator
         
-        # Érzékenyítés: ha a ratio pici (ami gyakori), a gyökös skálázás "lehúzza" a pontot,
-        # hogy ne legyen minden 99.9%. (pl. 0.01-ből 0.1 lesz, ami 90 pontot ad 99 helyett)
-        score = (1.0 - math.sqrt(ratio)) * 100.0
+        # Összes függvény/metódus a projektben
+        v_func_total = len([v for v in self.graph.vs if v["type"] in ["function", "method"]])
+        
+        # Egyedi hívások megszámlálása
+        unique_calls = set()
+        for e in self.graph.es.select(label="calls"):
+            unique_calls.add((e.source, e.target))
+        e_call_unique = len(unique_calls)
+        
+        # Ha nincs hívás, vagy nincs függvény -> Tökéletes költség (100%)
+        if e_call_unique == 0 or v_func_total == 0:
+            return 100.0
+            
+        lam = PARAMS.get("lambda_cost", 2)
+        # Az elméleti legrosszabb eset (minden hívás modulon kívüli) a viszonyítási alap
+        max_possible_cost = e_call_unique * (v_func_total ** lam)
+        
+        ratio = clc / max_possible_cost if max_possible_cost > 0 else 0.0
+        score = (1.0 - ratio) * 100.0
         return max(0.0, min(100.0, score))
-    
+
     def calculate_p_mq(self) -> float:
         mq = self.graph["MQ"] if "MQ" in self.graph.attributes() else 0.0
-        leaf_modules = self._get_leaf_module_vertices()
+        v_mod = len(self._get_code_bearing_modules())
+        
+        if v_mod == 0: return 0.0
+        
+        divisor = math.log(v_mod + math.e)
+        return (mq / divisor) * 100.0
 
-        if not leaf_modules:
-            return 0.0
-            
-        avg_cf = mq / len(leaf_modules)
-        # Négyzetes erősítés: 0.5-ös átlagos CF esetén csak 25 pontot ad
-        return (avg_cf ** 2) * 100.0
+    def calculate_p_cs(self) -> float:
+        cs = self.graph["CS"] if "CS" in self.graph.attributes() else 0.0
+        return max(0.0, (1.0 - cs) * 100.0)
+
+    def calculate_p_degeneracy(self) -> float:
+        deg = self.graph["Degeneracy"] if "Degeneracy" in self.graph.attributes() else 0.0
+        v_mod = len(self._get_code_bearing_modules())
+        delta = 1.0 # Hangolható
+        
+        if v_mod == 0: return 100.0
+        return 100.0 * math.exp(-delta * (deg / v_mod))
+
+    def calculate_p_q(self) -> float:
+        logical_units = [
+            v for v in self.graph.vs 
+            if v["type"] in ["class", "abstractclass", "function"]
+        ]
+        if not logical_units:
+            return 100.0
+        q = self.graph["Q"] if "Q" in self.graph.attributes() else 0.0
+        alpha = 10.0
+        
+        return 100.0 * (1.0 / (1.0 + math.exp(-alpha * (q - 0.15))))
+
+    def calculate_p_dl(self) -> float:
+        dl_norm = self.graph["DL"] if "DL" in self.graph.attributes() else 0.0
+        return dl_norm * 100.0
+
+    def calculate_p_se(self) -> float:
+        se_norm = self.graph["SE"] if "SE" in self.graph.attributes() else 0.0
+        beta = 2.0 # [cite: 364]
+        
+        return 100.0 * math.exp(-beta * se_norm)

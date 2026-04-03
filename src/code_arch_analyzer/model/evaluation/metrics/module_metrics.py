@@ -1,5 +1,7 @@
 import igraph as ig
 from code_arch_analyzer.model.evaluation.metrics.base_metric import NodeMetric
+from code_arch_analyzer.model.evaluation.graph_utils import get_module_category
+from code_arch_analyzer.model.evaluation.config import PARAMS
 
 
 class ModuleMetricBase(NodeMetric):
@@ -37,7 +39,7 @@ class CaMetric(ModuleMetricBase):
     def calculate(self, vertex_id: int) -> float:
         v = self.graph.vs[vertex_id]
         if v["type"] != "module":
-            return 0.0
+            return None
 
         v_m = {vertex_id}
         queue = [vertex_id]
@@ -80,7 +82,7 @@ class CeMetric(ModuleMetricBase):
     def calculate(self, vertex_id: int) -> float:
         v = self.graph.vs[vertex_id]
         if v["type"] != "module":
-            return 0.0
+            return None
 
         # Itt ne csak az osztályokat, hanem a modul TELJES tartalmát lekérjük
         v_m = {vertex_id}
@@ -114,7 +116,7 @@ class InstabilityMetric(ModuleMetricBase):
     def calculate(self, vertex_id: int) -> float:
         v = self.graph.vs[vertex_id]
         if v["type"] != "module":
-            return 0.0
+            return None
 
         ca = v.attributes().get("Ca", 0.0)
         ce = v.attributes().get("Ce", 0.0)
@@ -129,7 +131,7 @@ class AbstractnessMetric(ModuleMetricBase):
     def calculate(self, vertex_id: int) -> float:
         v = self.graph.vs[vertex_id]
         if v["type"] != "module":
-            return 0.0
+            return None
 
         c_m = self._get_module_classes(vertex_id)
         total_classes = len(c_m)
@@ -150,7 +152,10 @@ class DistanceMetric(ModuleMetricBase):
     def calculate(self, vertex_id: int) -> float:
         v = self.graph.vs[vertex_id]
         if v["type"] != "module":
-            return 0.0
+            return None
+        
+        if get_module_category(self.graph, vertex_id) != "code_bearing":
+            return None
 
         a = v.attributes().get("A", 0.0)
         i = v.attributes().get("I", 0.0)
@@ -174,7 +179,10 @@ class MrMetric(ModuleMetricBase):
     def calculate(self, vertex_id: int) -> float:
         v = self.graph.vs[vertex_id]
         if v["type"] != "module":
-            return 0.0
+            return None
+        
+        if get_module_category(self.graph, vertex_id) != "code_bearing":
+            return None
 
         v_m = self._get_v_m(vertex_id)
         coh_edges = set()
@@ -202,26 +210,10 @@ class MrMetric(ModuleMetricBase):
         return -1.0
 
 
-class BCMetric(ModuleMetricBase):
+class ModuleBCMetric(ModuleMetricBase):
     def __init__(self, graph: ig.Graph):
         super().__init__(graph)
         self._bc_cache = None
-
-    def _is_leaf_module(self, module_id: int) -> bool:
-        for edge_id in self.graph.incident(module_id, mode="out"):
-            e = self.graph.es[edge_id]
-            if e["label"] == "contains":
-                target_type = self.graph.vs[e.target]["type"]
-                if target_type in [
-                    "class",
-                    "abstractclass",
-                    "interface",
-                    "function",
-                    "method",
-                    "attribute",
-                ]:
-                    return True
-        return False
 
     def _get_module_content(self, module_id: int) -> set[int]:
         content = set()
@@ -244,7 +236,7 @@ class BCMetric(ModuleMetricBase):
         leaf_modules = [
             v.index
             for v in self.graph.vs
-            if v["type"] == "module" and self._is_leaf_module(v.index)
+            if v["type"] == "module" and get_module_category(self.graph, v.index) == "code_bearing"
         ]
         if not leaf_modules:
             return
@@ -301,3 +293,99 @@ class BCMetric(ModuleMetricBase):
         if vertex_id in self._bc_cache:
             return self._bc_cache[vertex_id]
         return None
+
+class ModuleNRMetric(ModuleMetricBase):
+    def __init__(self, graph: ig.Graph):
+        super().__init__(graph)
+        self._nr_cache = None
+
+    def _get_module_of(self, node_id: int) -> int | None:
+        # Felgöngyölíti az éleket a modulig
+        node = self.graph.vs[node_id]
+        if node["type"] == "module":
+            return node_id
+        for e in self.graph.es[self.graph.incident(node_id, mode="in")]:
+            if e["label"] == "contains":
+                return self._get_module_of(e.source)
+        return None
+
+    def _build_cache(self):
+        self._nr_cache = {}
+        # Csak valós kódot tartalmazó modulok!
+        modules = [v.index for v in self.graph.vs if get_module_category(self.graph, v.index) == "code_bearing"]
+        if not modules:
+            return
+
+        g_imp = ig.Graph(directed=True)
+        g_imp.add_vertices(len(modules))
+        mod_to_idx = {m: i for i, m in enumerate(modules)}
+
+        edges = []
+        for e in self.graph.es.select(label="imports"):
+            src_mod = self._get_module_of(e.source)
+            tgt_mod = self._get_module_of(e.target)
+            if src_mod in mod_to_idx and tgt_mod in mod_to_idx and src_mod != tgt_mod:
+                edges.append((mod_to_idx[src_mod], mod_to_idx[tgt_mod]))
+
+        g_imp.add_edges(edges)
+        pr_values = g_imp.pagerank(damping=PARAMS.get("node_rank_damping", 0.85))
+
+        for i, m in enumerate(modules):
+            self._nr_cache[m] = float(pr_values[i])
+
+    def calculate(self, vertex_id: int) -> float | None:
+        if get_module_category(self.graph, vertex_id) != "code_bearing":
+            return None
+        if self._nr_cache is None:
+            self._build_cache()
+        return self._nr_cache.get(vertex_id, 0.0)
+    
+class CorenessMetric(ModuleMetricBase):
+    def __init__(self, graph: ig.Graph):
+        super().__init__(graph)
+        self._coreness_cache = None
+        
+    def _get_module_of(self, node_id: int) -> int | None:
+        node = self.graph.vs[node_id]
+        if node["type"] == "module":
+            return node_id
+        for e in self.graph.es[self.graph.incident(node_id, mode="in")]:
+            if e["label"] == "contains":
+                return self._get_module_of(e.source)
+        return None
+
+    def _build_cache(self):
+        self._coreness_cache = {}
+        modules = [v.index for v in self.graph.vs if get_module_category(self.graph, v.index) == "code_bearing"]
+        if not modules:
+            return
+
+        g_undir = ig.Graph(directed=False)
+        g_undir.add_vertices(len(modules))
+        mod_to_idx = {m: i for i, m in enumerate(modules)}
+
+        edges = set()
+        # Minden érdemi kapcsolatot (hívás, referencia, öröklés, implementálás) felgöngyölítünk
+        for e in self.graph.es:
+            if e["label"] in ["calls", "references", "inherits", "implements"]:
+                src_mod = self._get_module_of(e.source)
+                tgt_mod = self._get_module_of(e.target)
+                if src_mod in mod_to_idx and tgt_mod in mod_to_idx and src_mod != tgt_mod:
+                    # Irányítatlan él beszúrása 
+                    u, w = min(mod_to_idx[src_mod], mod_to_idx[tgt_mod]), max(mod_to_idx[src_mod], mod_to_idx[tgt_mod])
+                    edges.add((u, w))
+
+        g_undir.add_edges(list(edges))
+        
+        # Az igraph beépített k-core algoritmusa tökéletes ide
+        coreness_values = g_undir.coreness()
+
+        for i, m in enumerate(modules):
+            self._coreness_cache[m] = float(coreness_values[i])
+
+    def calculate(self, vertex_id: int) -> float | None:
+        if get_module_category(self.graph, vertex_id) != "code_bearing":
+            return None
+        if self._coreness_cache is None:
+            self._build_cache()
+        return self._coreness_cache.get(vertex_id, 0.0)

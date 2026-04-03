@@ -1,4 +1,5 @@
 from code_arch_analyzer.model.evaluation.metrics.base_metric import NodeMetric
+from code_arch_analyzer.model.evaluation.config import PARAMS
 import igraph as ig
 
 
@@ -24,7 +25,7 @@ class FOMetric(NodeMetric):
         v = self.graph.vs[vertex_id]
 
         if v["type"] not in ["function", "method"]:
-            return 0.0
+            return None
 
         fo_count = 0
         for edge_id in self.graph.incident(vertex_id, mode="out"):
@@ -76,3 +77,40 @@ class ClustCoefMetric(NodeMetric):
 
         cc_v = (2.0 * e_n) / (k_v * (k_v - 1))
         return float(cc_v)
+
+class FunctionNRMetric(NodeMetric):
+    def __init__(self, graph: ig.Graph):
+        super().__init__(graph)
+        self._nr_cache = None
+
+    def _build_cache(self):
+        self._nr_cache = {}
+        # Csak a function és method csúcsok [cite: 174]
+        funcs = [v.index for v in self.graph.vs if v["type"] in ["function", "method"]]
+        if not funcs:
+            return
+
+        g_call = ig.Graph(directed=True)
+        g_call.add_vertices(len(funcs))
+        func_to_idx = {f: i for i, f in enumerate(funcs)}
+
+        edges = []
+        for e in self.graph.es.select(label="calls"):
+            if e.source in func_to_idx and e.target in func_to_idx:
+                edges.append((func_to_idx[e.source], func_to_idx[e.target]))
+        
+        g_call.add_edges(edges)
+        
+        # d=0.85 a standard csillapítási tényező (damping factor)
+        pr_values = g_call.pagerank(damping=PARAMS.get("node_rank_damping", 0.85))
+        
+        for i, f in enumerate(funcs):
+            self._nr_cache[f] = float(pr_values[i])
+
+    def calculate(self, vertex_id: int) -> float | None:
+        v = self.graph.vs[vertex_id]
+        if v["type"] not in ["function", "method"]:
+            return None
+        if self._nr_cache is None:
+            self._build_cache()
+        return self._nr_cache.get(vertex_id, 0.0)

@@ -1,77 +1,22 @@
+import igraph as ig
 from code_arch_analyzer.model.evaluation.metrics.base_metric import GlobalMetric
 from code_arch_analyzer.model.evaluation.config import PARAMS
-
-
-class DensityMetric(GlobalMetric):
-    def _is_leaf_module(self, module_id: int) -> bool:
-        for edge_id in self.graph.incident(module_id, mode="out"):
-            e = self.graph.es[edge_id]
-            if e["label"] == "contains":
-                target_v = self.graph.vs[e.target]
-                # Minden olyan típust nézünk, ami érdemi kódot képvisel
-                if target_v["type"] in ["class", "abstractclass", "interface", "function", "method", "attribute"]:
-                    return True
-        return False
-
-    def _get_module_of(self, node_id: int) -> int | None:
-        node = self.graph.vs[node_id]
-        if node["type"] == "module":
-            return node_id
-        
-        # Rekurzívan követjük a 'contains' éleket befelé (a szülő felé)
-        for edge_id in self.graph.incident(node_id, mode="in"):
-            e = self.graph.es[edge_id]
-            if e["label"] == "contains":
-                return self._get_module_of(e.source)
-        return None
-
-    def calculate(self) -> float:
-        # Csak a tényleges kódot tartalmazó (levél) modulokat vesszük alapul
-        leaf_modules = [
-            v.index for v in self.graph.vs 
-            if v["type"] == "module" and self._is_leaf_module(v.index)
-        ]
-        v_mod_count = len(leaf_modules)
-
-        # Ha nincs legalább két modul, a sűrűség 0
-        if v_mod_count <= 1:
-            return 0.0
-
-        # Egyedi moduláris függőségi párok gyűjtése (forrás_modul, cél_modul)
-        unique_dependencies = set()
-
-        for edge in self.graph.es:
-            # Csak az imports éleket vizsgáljuk a moduláris függőségi gráfhoz
-            if edge["label"] == "imports":
-                src_mod = self._get_module_of(edge.source)
-                tgt_mod = self._get_module_of(edge.target)
-
-                # Csak akkor számít, ha:
-                # 1. Mindkét végpont egyértelműen beazonosítható modulhoz tartozik
-                # 2. Nem ugyanazon a modulon belüli hivatkozás
-                # 3. Mindkét modul a kódot tartalmazó (levél) modulok közé tartozik
-                if (src_mod is not None and tgt_mod is not None and 
-                    src_mod != tgt_mod and 
-                    src_mod in leaf_modules and tgt_mod in leaf_modules):
-                    unique_dependencies.add((src_mod, tgt_mod))
-
-        e_imp_count = len(unique_dependencies)
-        
-        # A sűrűség kiszámítása a lehetséges összes modul-pár arányában
-        return float(e_imp_count) / (v_mod_count * (v_mod_count - 1))
+from code_arch_analyzer.model.evaluation.graph_utils import get_module_category
 
 class PCMetric(GlobalMetric):
     def calculate(self) -> float:
         v_total = self.graph.vcount()
-        if v_total == 0:
-            return 0.0
+        # Ha 1 vagy 0 csúcs van, a nevező 0 lenne, így a propagációs költség 0
+        if v_total <= 1:
+            return 100.0
 
         reachable_counts = self.graph.neighborhood_size(
             vertices=self.graph.vs, order=v_total, mode="out"
         )
         e_tc = sum(reachable_counts)
 
-        return float(e_tc) / (v_total * v_total)
+        # Dokumentáció alapján: 2 * |ETC| / (|V| * (|V| - 1))
+        return float(2 * e_tc) / (v_total * (v_total - 1))
 
 
 class ClustCostMetric(GlobalMetric):
@@ -183,3 +128,186 @@ class MQMetric(GlobalMetric):
                 mq_g += cf_m
 
         return float(mq_g)
+    
+class CoreSizeMetric(GlobalMetric):
+    def calculate(self) -> float:
+        # A kódot tartalmazó modulok kigyűjtése [cite: 225]
+        modules = [v.index for v in self.graph.vs if v["type"] == "module" and get_module_category(self.graph, v.index) == "code_bearing"]
+        if not modules:
+            return 0.0
+
+        # Gdep felépítése (Modulok közötti függőségek a tartalmuk alapján) [cite: 222]
+        g_dep = ig.Graph(directed=True)
+        g_dep.add_vertices(len(modules))
+        mod_to_idx = {m: i for i, m in enumerate(modules)}
+        
+        edges = set()
+        for e in self.graph.es:
+            if e["label"] in ["calls", "references", "inherits", "implements"]:
+                src_mod = self._get_module_of(e.source)
+                tgt_mod = self._get_module_of(e.target)
+                if src_mod in mod_to_idx and tgt_mod in mod_to_idx and src_mod != tgt_mod:
+                    edges.add((mod_to_idx[src_mod], mod_to_idx[tgt_mod]))
+                    
+        g_dep.add_edges(list(edges))
+        
+        # Erősen összefüggő komponensek (SCC) keresése [cite: 222]
+        components = g_dep.connected_components(mode="strong")
+        if not components:
+            return 0.0
+            
+        c_max_size = max(len(c) for c in components)
+        
+        # CS = |Cmax| / |Vmod| [cite: 223]
+        return float(c_max_size) / len(modules)
+
+    def _get_module_of(self, node_id: int) -> int | None:
+        node = self.graph.vs[node_id]
+        if node["type"] == "module": return node_id
+        for e in self.graph.es[self.graph.incident(node_id, mode="in")]:
+            if e["label"] == "contains": return self._get_module_of(e.source)
+        return None
+
+class DegeneracyMetric(GlobalMetric):
+    def calculate(self) -> float:
+        # A maximális k-mag érték a valódi kódot tartalmazó modulokon [cite: 224, 225]
+        modules = [v for v in self.graph.vs if v["type"] == "module" and get_module_category(self.graph, v.index) == "code_bearing"]
+        if not modules:
+            return 0.0
+            
+        max_coreness = max([v.attributes().get("Coreness", 0.0) or 0.0 for v in modules], default=0.0)
+        return float(max_coreness) # [cite: 226]
+
+class DLMetric(GlobalMetric):
+    def calculate(self) -> float:
+        # Gimp felépítése (csak imports élek) [cite: 238]
+        modules = [v.index for v in self.graph.vs if v["type"] == "module" and get_module_category(self.graph, v.index) == "code_bearing"] # [cite: 237]
+        n = len(modules)
+        if n <= 1:
+            return 1.0 # Tökéletesen de-csatolt [cite: 241]
+
+        g_imp = ig.Graph(directed=True)
+        g_imp.add_vertices(n)
+        mod_to_idx = {m: i for i, m in enumerate(modules)}
+        
+        edges = set()
+        for e in self.graph.es.select(label="imports"):
+            src_mod = self._get_module_of(e.source)
+            tgt_mod = self._get_module_of(e.target)
+            if src_mod in mod_to_idx and tgt_mod in mod_to_idx and src_mod != tgt_mod:
+                edges.add((mod_to_idx[src_mod], mod_to_idx[tgt_mod]))
+                
+        g_imp.add_edges(list(edges))
+        
+        # SCC komponensek méretei [cite: 239]
+        components = g_imp.connected_components(mode="strong")
+        sum_c_squared = sum(len(c)**2 for c in components)
+        
+        # DLnorm(G) = (N^2 - sum(Ci^2)) / (N^2 - N) [cite: 242]
+        dl_norm = (n**2 - sum_c_squared) / (n**2 - n)
+        return float(dl_norm)
+
+    def _get_module_of(self, node_id: int) -> int | None:
+        node = self.graph.vs[node_id]
+        if node["type"] == "module": return node_id
+        for e in self.graph.es[self.graph.incident(node_id, mode="in")]:
+            if e["label"] == "contains": return self._get_module_of(e.source)
+        return None
+
+class SEMetric(GlobalMetric):
+    def calculate(self) -> float:
+        import numpy as np # ide kell importálni, hogy ne zavarja a multiprocesssingot
+        # Irányítatlan moduláris gráf Gundir=(Vmod,Eundir) felépítése
+        modules = [v.index for v in self.graph.vs if v["type"] == "module" and get_module_category(self.graph, v.index) == "code_bearing"] # [cite: 246]
+        n = len(modules)
+        if n == 0:
+            return 0.0
+
+        adj_matrix = np.zeros((n, n))
+        mod_to_idx = {m: i for i, m in enumerate(modules)}
+        
+        for e in self.graph.es:
+            if e["label"] in ["calls", "references", "inherits", "implements", "imports"]:
+                src_mod = self._get_module_of(e.source)
+                tgt_mod = self._get_module_of(e.target)
+                if src_mod in mod_to_idx and tgt_mod in mod_to_idx and src_mod != tgt_mod:
+                    i, j = mod_to_idx[src_mod], mod_to_idx[tgt_mod]
+                    # Szimmetrikus szomszédsági mátrix 
+                    adj_matrix[i, j] = 1.0
+                    adj_matrix[j, i] = 1.0
+                    
+        # Sajátértékek kiszámítása 
+        eigenvalues = np.linalg.eigvals(adj_matrix)
+        
+        # SE(G) = sum(|lambda_i|) [cite: 249]
+        se_g = np.sum(np.abs(eigenvalues))
+        
+        # SEnorm(G) = SE(G) / |Vmod| [cite: 249]
+        return float(se_g / n)
+
+    def _get_module_of(self, node_id: int) -> int | None:
+        node = self.graph.vs[node_id]
+        if node["type"] == "module": return node_id
+        for e in self.graph.es[self.graph.incident(node_id, mode="in")]:
+            if e["label"] == "contains": return self._get_module_of(e.source)
+        return None
+
+class QMetric(GlobalMetric):
+    def calculate(self) -> float:
+        import numpy as np # ide kell importálni, hogy ne zavarja a multiprocesssingot
+        # Logikai egységek kigyűjtése
+        logical_units = [
+            v.index for v in self.graph.vs 
+            if v["type"] in ["class", "abstractclass", "function"]
+        ]
+        n = len(logical_units)
+        if n <= 1: return 0.0
+
+        c_to_idx = {c: i for i, c in enumerate(logical_units)}
+        A = np.zeros((n, n))
+        
+        # Kapcsolatok felgöngyölítése
+        for e in self.graph.es:
+            if e["label"] in ["calls", "references", "inherits", "implements"]:
+                src_lu = self._get_logical_unit_of(e.source)
+                tgt_lu = self._get_logical_unit_of(e.target)
+                if src_lu in c_to_idx and tgt_lu in c_to_idx and src_lu != tgt_lu:
+                    i, j = c_to_idx[src_lu], c_to_idx[tgt_lu]
+                    # Súlyozás a statikus hívások/hivatkozások száma alapján 
+                    weight = float(e.attributes().get("weight", 1.0))
+                    A[i, j] += weight
+                    A[j, i] += weight
+                    
+        M_total = np.sum(A) / 2.0 # 
+        if M_total == 0: return 0.0
+        
+        deg = np.sum(A, axis=1)
+        q_mod = 0.0
+        
+        # Q moduláris képlet kiszámítása
+        for i in range(n):
+            mod_i = self._get_module_of(logical_units[i])
+            for j in range(n):
+                mod_j = self._get_module_of(logical_units[j])
+                
+                # Delta függvény: 1, ha azonos modulban vannak
+                if mod_i is not None and mod_i == mod_j:
+                    expected_edges = (deg[i] * deg[j]) / (2.0 * M_total)
+                    q_mod += (A[i, j] - expected_edges)
+                    
+        return float(q_mod / (2.0 * M_total))
+
+    def _get_logical_unit_of(self, node_id: int) -> int | None:
+        node = self.graph.vs[node_id]
+        if node["type"] in ["class", "abstractclass", "function"]:
+            return node_id
+        for e in self.graph.es.select(_target=node_id, label="contains"):
+            return self._get_logical_unit_of(e.source)
+        return None
+
+    def _get_module_of(self, node_id: int) -> int | None:
+        node = self.graph.vs[node_id]
+        if node["type"] == "module": return node_id
+        for e in self.graph.es.select(_target=node_id, label="contains"):
+            return self._get_module_of(e.source)
+        return None
