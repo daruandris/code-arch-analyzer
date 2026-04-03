@@ -32,7 +32,7 @@ class AnalyzerService:
         return DEFAULT_EXCLUDES
 
     def _report(self, pct: int, msg: str):
-        if hasattr(self, '_event_callback') and self._event_callback:
+        if hasattr(self, "_event_callback") and self._event_callback:
             self._event_callback({"type": "progress", "progress": pct, "message": msg})
         print(f"[Progress {pct}%] {msg}")
 
@@ -138,11 +138,10 @@ class AnalyzerService:
         evaluator = Evaluator(self._graph_builder.get_igraph())
         evaluator.evaluate()
 
-        if hasattr(self, '_event_callback') and self._event_callback:
-            self._event_callback({
-                "type": "metrics", 
-                "data": evaluator.get_frontend_metrics()
-            })
+        if hasattr(self, "_event_callback") and self._event_callback:
+            self._event_callback(
+                {"type": "metrics", "data": evaluator.get_frontend_metrics()}
+            )
 
         # 85%: JSON Gráf kigenerálása
         self._report(85, "Gráf JSON előállítása átadáshoz...")

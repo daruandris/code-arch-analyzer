@@ -78,6 +78,7 @@ class ClustCoefMetric(NodeMetric):
         cc_v = (2.0 * e_n) / (k_v * (k_v - 1))
         return float(cc_v)
 
+
 class FunctionNRMetric(NodeMetric):
     def __init__(self, graph: ig.Graph):
         super().__init__(graph)
@@ -98,12 +99,12 @@ class FunctionNRMetric(NodeMetric):
         for e in self.graph.es.select(label="calls"):
             if e.source in func_to_idx and e.target in func_to_idx:
                 edges.append((func_to_idx[e.source], func_to_idx[e.target]))
-        
+
         g_call.add_edges(edges)
-        
+
         # d=0.85 a standard csillapítási tényező (damping factor)
         pr_values = g_call.pagerank(damping=PARAMS.get("node_rank_damping", 0.85))
-        
+
         for i, f in enumerate(funcs):
             self._nr_cache[f] = float(pr_values[i])
 

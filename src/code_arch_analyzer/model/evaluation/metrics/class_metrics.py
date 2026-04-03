@@ -127,7 +127,7 @@ class RFCMetric(NodeMetric):
             return None
 
         methods = set()
-        
+
         # 1. Belső (saját) metódusok begyűjtése (Nincs szűrés, konstruktorok is jönnek!)
         for edge_id in self.graph.incident(vertex_id, mode="out"):
             e = self.graph.es[edge_id]
@@ -151,7 +151,10 @@ class RFCMetric(NodeMetric):
                         for p_edge_id in self.graph.incident(parent_id, mode="out"):
                             pe = self.graph.es[p_edge_id]
                             ptarget_v = self.graph.vs[pe.target]
-                            if pe["label"] == "contains" and ptarget_v["type"] == "method":
+                            if (
+                                pe["label"] == "contains"
+                                and ptarget_v["type"] == "method"
+                            ):
                                 methods.add(pe.target)
 
         # 3. Válaszhalmaz felépítése (Saját/Örökölt metódusok + amiket ezek hívnak)
@@ -264,7 +267,8 @@ class TCCMetric(NodeMetricWithInheritance):
                     e_share += 1
 
         return float(e_share / np)
-    
+
+
 class ClassBCMetric(NodeMetric):
     def __init__(self, graph: ig.Graph):
         super().__init__(graph)
@@ -274,7 +278,7 @@ class ClassBCMetric(NodeMetric):
         node = self.graph.vs[node_id]
         if node["type"] in ["class", "abstractclass", "interface"]:
             return node_id
-            
+
         for edge_id in self.graph.incident(node_id, mode="in"):
             e = self.graph.es[edge_id]
             if e["label"] == "contains":
@@ -283,19 +287,23 @@ class ClassBCMetric(NodeMetric):
 
     def _build_cache(self):
         self._bc_cache = {}
-        
+
         # 1. Összes osztály kigyűjtése
-        classes = [v.index for v in self.graph.vs if v["type"] in ["class", "abstractclass", "interface"]]
+        classes = [
+            v.index
+            for v in self.graph.vs
+            if v["type"] in ["class", "abstractclass", "interface"]
+        ]
         if not classes:
             return
 
         g_class_dep = ig.Graph(directed=True)
         g_class_dep.add_vertices(len(classes))
         class_to_idx = {c: i for i, c in enumerate(classes)}
-        
+
         # Optimalizáció: gyorstár a csúcsok osztályhoz rendeléséhez
         node_to_class = {}
-        
+
         edge_weights = {}
         target_labels = {"calls", "references", "inherits", "implements"}
 
@@ -304,24 +312,28 @@ class ClassBCMetric(NodeMetric):
             if e["label"] in target_labels:
                 src_node = e.source
                 tgt_node = e.target
-                
+
                 # Cache-elt kikeresés
                 if src_node not in node_to_class:
                     node_to_class[src_node] = self._get_class_of(src_node)
                 if tgt_node not in node_to_class:
                     node_to_class[tgt_node] = self._get_class_of(tgt_node)
-                    
+
                 src_class = node_to_class[src_node]
                 tgt_class = node_to_class[tgt_node]
-                
+
                 # Ha mindkettő valamilyen osztályhoz tartozik, és nem ugyanaz az osztály
-                if src_class is not None and tgt_class is not None and src_class != tgt_class:
+                if (
+                    src_class is not None
+                    and tgt_class is not None
+                    and src_class != tgt_class
+                ):
                     pair = (class_to_idx[src_class], class_to_idx[tgt_class])
                     # Összegezzük az interakciókat (ez adja a kapcsolat erősségét)
                     edge_weights[pair] = edge_weights.get(pair, 0.0) + 1.0
 
         edges = list(edge_weights.keys())
-        
+
         # 3. Élsúlyok invertálása a legrövidebb út kereséséhez
         # A definíció szerint d(u,v) = 1 / omega(e), vagyis minél több a kapcsolat, annál "közelebb" vannak
         weights = [1.0 / w for w in edge_weights.values()]

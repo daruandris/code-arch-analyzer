@@ -23,7 +23,7 @@ class PYParser(BaseParser):
     def _process_nodes(self, tree):
         if not self._query:
             return
-
+        self._imported_names = set()
         query_cursor = QueryCursor(self._query)
         matches = query_cursor.matches(tree.root_node)
         processed_ids = set()
@@ -96,6 +96,11 @@ class PYParser(BaseParser):
 
         elif tag == "decl.attribute":
             name_node = match_dict.get("decl.attribute.name", [None])[0]
+            name = name_node.text.decode("utf8") if name_node else "UnknownAttr"
+            return {"name": name, "type": "attribute"}
+
+        elif tag == "decl.global_attr":
+            name_node = match_dict.get("decl.global_attr.name", [None])[0]
             name = name_node.text.decode("utf8") if name_node else "UnknownAttr"
             return {"name": name, "type": "attribute"}
 
@@ -366,6 +371,34 @@ class PYParser(BaseParser):
                     self._add_unresolved_reference(
                         caller_id, class_id, target_name, receiver
                     )
+            if "ref.identifier" in match_dict:
+                for node in match_dict["ref.identifier"]:
+                    # Kihagyjuk, ha ezt az azonosítót épp meghívják (függvényhívás)
+                    if (
+                        node.parent
+                        and node.parent.type == "call"
+                        and node.parent.child_by_field_name("function") == node
+                    ):
+                        continue
+
+                    target_name = node.text.decode("utf8")
+                    caller_id = self._find_enclosing_caller(node)
+
+                    # A: Megvan-e a modul lokális globális változói között?
+                    local_attr_id = self._find_node_by_name_and_type(
+                        target_name, ("attribute",)
+                    )
+
+                    if local_attr_id:
+                        edge = (caller_id, local_attr_id, "references")
+                        if edge not in self._graph_edges:
+                            self._graph_edges.append(edge)
+
+                    # B: Vagy esetleg importált név?
+                    elif target_name in getattr(self, "_imported_names", set()):
+                        self._add_unresolved_reference(
+                            caller_id, None, target_name, receiver_name=None
+                        )
 
     def _find_class_by_name(self, name: str):
         base_name = name.rsplit(".", maxsplit=1)[-1]

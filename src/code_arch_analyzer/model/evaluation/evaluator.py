@@ -16,7 +16,6 @@ class Evaluator:
             "FO": FOMetric(self.graph),
             "ClustCoef": ClustCoefMetric(self.graph),
             "FunctionNR": FunctionNRMetric(self.graph),
-
             "NOM": NOMMetric(self.graph),
             "NOC": NOCMetric(self.graph),
             "DIT": DITMetric(self.graph),
@@ -25,7 +24,6 @@ class Evaluator:
             "LCOM4": LCOM4Metric(self.graph),
             "TCC": TCCMetric(self.graph),
             "ClassBC": ClassBCMetric(self.graph),
-
             "Ca": CaMetric(self.graph),
             "Ce": CeMetric(self.graph),
             "A": AbstractnessMetric(self.graph),
@@ -87,7 +85,7 @@ class Evaluator:
         for metric_name, metric_calculator in self.global_metrics.items():
             val = metric_calculator.calculate()
             self.graph[metric_name] = val
-    
+
     def get_frontend_metrics(self) -> dict:
         sc = self.score_calculator
         return {
@@ -107,9 +105,8 @@ class Evaluator:
                 "P_SE": sc.calculate_p_se(),
             },
             "rules": {
-                rule_name: self.graph[f"{rule_name}_passed"]
-                for rule_name in self.rules
-            }
+                rule_name: self.graph[f"{rule_name}_passed"] for rule_name in self.rules
+            },
         }
 
     def _print_test_results(self):
@@ -124,17 +121,31 @@ class Evaluator:
 
         # Osztályszintű (Határérték alapú)
         # Osztályszintű (Kohézió)
-        print(f"P_LCOM4         (Tökéletesen kohézív oszt.)    : {sc.calculate_p_lcom4():.2f}%")
-        print(f"P_TCC           (Átlagos attribútum megosztás) : {sc.calculate_p_tcc():.2f}%")
+        print(
+            f"P_LCOM4         (Tökéletesen kohézív oszt.)    : {sc.calculate_p_lcom4():.2f}%"
+        )
+        print(
+            f"P_TCC           (Átlagos attribútum megosztás) : {sc.calculate_p_tcc():.2f}%"
+        )
 
         # Modulszintű
-        print(f"P_D             (Fő szekvenciától való táv.)   : {sc.calculate_p_d():.2f}%")
-        print(f"P_Mr            (Moduláris arány)              : {sc.calculate_p_mr():.2f}%")
+        print(
+            f"P_D             (Fő szekvenciától való táv.)   : {sc.calculate_p_d():.2f}%"
+        )
+        print(
+            f"P_Mr            (Moduláris arány)              : {sc.calculate_p_mr():.2f}%"
+        )
 
         # globális
-        print(f"P_PC            (Propagációs védettség)        : {sc.calculate_p_pc():.2f}%")
-        print(f"P_ClustCcost    (Függőségek költséghatékonysága): {sc.calculate_p_clustcost():.2f}%")
-        print(f"P_MQ            (Modulok minősége)             : {sc.calculate_p_mq():.2f}%")
+        print(
+            f"P_PC            (Propagációs védettség)        : {sc.calculate_p_pc():.2f}%"
+        )
+        print(
+            f"P_ClustCcost    (Függőségek költséghatékonysága): {sc.calculate_p_clustcost():.2f}%"
+        )
+        print(
+            f"P_MQ            (Modulok minősége)             : {sc.calculate_p_mq():.2f}%"
+        )
 
         print("----------------------------------------\n")
 

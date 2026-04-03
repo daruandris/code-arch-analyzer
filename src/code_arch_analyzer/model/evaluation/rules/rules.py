@@ -63,7 +63,7 @@ class DIPRule(BaseRule):
         node = self.graph.vs[node_index]
         if node["type"] in ["class", "abstractclass", "interface"]:
             return node_index
-        
+
         # Ha metódus vagy attribútum, keressük meg a szülő osztályát
         for e in self.graph.es.select(_target=node_index, label="contains"):
             parent = self.graph.vs[e.source]
@@ -75,7 +75,7 @@ class DIPRule(BaseRule):
         node = self.graph.vs[node_index]
         if node["type"] == "module":
             return node_index
-            
+
         # Rekurzívan felfelé a contains éleken a modulig
         for e in self.graph.es.select(_target=node_index, label="contains"):
             return self._get_module_of(e.source)
@@ -93,7 +93,7 @@ class DIPRule(BaseRule):
 
     def get_violations(self) -> list[int]:
         violations = set()
-        
+
         # Csak a tényleges függőségeket (hívások és hivatkozások) vizsgáljuk
         dependency_edges = self.graph.es.select(label_in=["calls", "references"])
 
@@ -118,7 +118,11 @@ class DIPRule(BaseRule):
             mod_v_idx = self._get_module_of(c_v_idx)
 
             # Ha átlépik a modulhatárt...
-            if mod_u_idx is not None and mod_v_idx is not None and mod_u_idx != mod_v_idx:
+            if (
+                mod_u_idx is not None
+                and mod_v_idx is not None
+                and mod_u_idx != mod_v_idx
+            ):
                 # ... és a célpont egy konkrét osztály ...
                 if c_v["type"] == "class":
                     # ... és az osztály nem csak egy ártatlan adattároló (DTO):
@@ -126,6 +130,7 @@ class DIPRule(BaseRule):
                         violations.add(c_u_idx)
 
         return list(violations)
+
 
 class ISPRule(BaseRule):
     def check(self) -> bool:
@@ -177,8 +182,12 @@ class ISPRule(BaseRule):
                 used_methods_count = 0
                 for c_m in c_methods:
                     # Megnézzük, van-e a metódusnak kimenő hívása vagy attribútum hivatkozása
-                    active_edges = self.graph.es.select(_source=c_m.index, label_in=["calls", "references"])
-                    if len(active_edges) > 0:  # Csak az érdemi implementációt (FO > 0) számoljuk
+                    active_edges = self.graph.es.select(
+                        _source=c_m.index, label_in=["calls", "references"]
+                    )
+                    if (
+                        len(active_edges) > 0
+                    ):  # Csak az érdemi implementációt (FO > 0) számoljuk
                         out_edges = self.graph.es.select(
                             _source=c_m.index,
                             _target_in=[m.index for m in i_methods],

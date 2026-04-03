@@ -9,7 +9,10 @@ THRESHOLDS = {
     "ISP_UR_min": 1 / 3,
 }
 
-PARAMS = {"lambda_cost": 2, "node_rank_damping": 0.85,}
+PARAMS = {
+    "lambda_cost": 2,
+    "node_rank_damping": 0.85,
+}
 
 METRIC_TARGET_TYPES = {
     "FO": {"function", "method"},
@@ -23,7 +26,6 @@ METRIC_TARGET_TYPES = {
     "LCOM4": {"class", "abstractclass", "interface"},
     "TCC": {"class", "abstractclass", "interface"},
     "ClassBC": {"class", "abstractclass", "interface"},
-
     "Ca": {"module"},
     "Ce": {"module"},
     "A": {"module"},

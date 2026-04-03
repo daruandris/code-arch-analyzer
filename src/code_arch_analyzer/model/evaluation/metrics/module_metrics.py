@@ -58,7 +58,7 @@ class CaMetric(ModuleMetricBase):
                 e = self.graph.es[edge_id]
                 if e["label"] != "contains":
                     source_id = e.source
-                    
+
                     # Ha a függőséget okozó elem nincs benne a mi modulunkban
                     if source_id not in v_m:
                         source_class_id = self._get_class_of(source_id)
@@ -102,7 +102,7 @@ class CeMetric(ModuleMetricBase):
                 e = self.graph.es[edge_id]
                 if e["label"] != "contains":
                     target_id = e.target
-                    
+
                     # Ha a célpont nincs benne a mi modulunkban
                     if target_id not in v_m:
                         target_class_id = self._get_class_of(target_id)
@@ -153,7 +153,7 @@ class DistanceMetric(ModuleMetricBase):
         v = self.graph.vs[vertex_id]
         if v["type"] != "module":
             return None
-        
+
         if get_module_category(self.graph, vertex_id) != "code_bearing":
             return None
 
@@ -180,7 +180,7 @@ class MrMetric(ModuleMetricBase):
         v = self.graph.vs[vertex_id]
         if v["type"] != "module":
             return None
-        
+
         if get_module_category(self.graph, vertex_id) != "code_bearing":
             return None
 
@@ -236,7 +236,8 @@ class ModuleBCMetric(ModuleMetricBase):
         leaf_modules = [
             v.index
             for v in self.graph.vs
-            if v["type"] == "module" and get_module_category(self.graph, v.index) == "code_bearing"
+            if v["type"] == "module"
+            and get_module_category(self.graph, v.index) == "code_bearing"
         ]
         if not leaf_modules:
             return
@@ -294,6 +295,7 @@ class ModuleBCMetric(ModuleMetricBase):
             return self._bc_cache[vertex_id]
         return None
 
+
 class ModuleNRMetric(ModuleMetricBase):
     def __init__(self, graph: ig.Graph):
         super().__init__(graph)
@@ -312,7 +314,11 @@ class ModuleNRMetric(ModuleMetricBase):
     def _build_cache(self):
         self._nr_cache = {}
         # Csak valós kódot tartalmazó modulok!
-        modules = [v.index for v in self.graph.vs if get_module_category(self.graph, v.index) == "code_bearing"]
+        modules = [
+            v.index
+            for v in self.graph.vs
+            if get_module_category(self.graph, v.index) == "code_bearing"
+        ]
         if not modules:
             return
 
@@ -339,12 +345,13 @@ class ModuleNRMetric(ModuleMetricBase):
         if self._nr_cache is None:
             self._build_cache()
         return self._nr_cache.get(vertex_id, 0.0)
-    
+
+
 class CorenessMetric(ModuleMetricBase):
     def __init__(self, graph: ig.Graph):
         super().__init__(graph)
         self._coreness_cache = None
-        
+
     def _get_module_of(self, node_id: int) -> int | None:
         node = self.graph.vs[node_id]
         if node["type"] == "module":
@@ -356,7 +363,11 @@ class CorenessMetric(ModuleMetricBase):
 
     def _build_cache(self):
         self._coreness_cache = {}
-        modules = [v.index for v in self.graph.vs if get_module_category(self.graph, v.index) == "code_bearing"]
+        modules = [
+            v.index
+            for v in self.graph.vs
+            if get_module_category(self.graph, v.index) == "code_bearing"
+        ]
         if not modules:
             return
 
@@ -370,13 +381,20 @@ class CorenessMetric(ModuleMetricBase):
             if e["label"] in ["calls", "references", "inherits", "implements"]:
                 src_mod = self._get_module_of(e.source)
                 tgt_mod = self._get_module_of(e.target)
-                if src_mod in mod_to_idx and tgt_mod in mod_to_idx and src_mod != tgt_mod:
-                    # Irányítatlan él beszúrása 
-                    u, w = min(mod_to_idx[src_mod], mod_to_idx[tgt_mod]), max(mod_to_idx[src_mod], mod_to_idx[tgt_mod])
+                if (
+                    src_mod in mod_to_idx
+                    and tgt_mod in mod_to_idx
+                    and src_mod != tgt_mod
+                ):
+                    # Irányítatlan él beszúrása
+                    u, w = (
+                        min(mod_to_idx[src_mod], mod_to_idx[tgt_mod]),
+                        max(mod_to_idx[src_mod], mod_to_idx[tgt_mod]),
+                    )
                     edges.add((u, w))
 
         g_undir.add_edges(list(edges))
-        
+
         # Az igraph beépített k-core algoritmusa tökéletes ide
         coreness_values = g_undir.coreness()
 
