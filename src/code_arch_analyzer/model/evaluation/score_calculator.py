@@ -1,4 +1,5 @@
 import igraph as ig
+import math
 from code_arch_analyzer.model.evaluation.config import THRESHOLDS, PARAMS
 
 
@@ -130,20 +131,21 @@ class ScoreCalculator:
         return (1.0 - avg_d) * 100.0
 
     def calculate_p_mr(self) -> float:
-        # Itt is csak a levélmodulokat vesszük!
         modules = self._get_leaf_module_vertices()
         if not modules:
             return 100.0
 
-        total_mr_norm = 0.0
+        target_mr = 2.0 # Ennél az értéknél tekintjük kiválónak a moduláris arányt
+        total_score = 0.0
         for v in modules:
             mr = v.attributes().get("Mr", 0.0)
-            if mr == -1.0:
-                total_mr_norm += 100.0
+            if mr == -1.0 or mr >= target_mr: # -1.0 a végtelen (nincs külső kapcsolat)
+                total_score += 100.0
             else:
-                total_mr_norm += (mr / (mr + 1.0)) * 100.0
+                # Lineáris skálázás a célértékig
+                total_score += (mr / target_mr) * 100.0
 
-        return total_mr_norm / len(modules)
+        return total_score / len(modules)
 
     def calculate_p_bc(self) -> float:
         modules = self._get_module_vertices()
@@ -171,7 +173,14 @@ class ScoreCalculator:
 
     def calculate_p_den(self) -> float:
         den = self.graph["Den"] if "Den" in self.graph.attributes() else 0.0
-        return (1.0 - den) * 100.0
+        v_count = len(self._get_module_vertices())
+        
+        if v_count <= 1:
+            return 100.0
+            
+        # A sűrűséget felszorozzuk a csúcsok számának gyökével a büntetés kiegyenlítésére
+        adjusted_den = den * math.sqrt(v_count)
+        return max(0.0, (1.0 - adjusted_den) * 100.0)
 
     def calculate_p_pc(self) -> float:
         pc = self.graph["PC"] if "PC" in self.graph.attributes() else 0.0
@@ -179,22 +188,30 @@ class ScoreCalculator:
 
     def calculate_p_clustcost(self) -> float:
         clc = self.graph["ClustCost"] if "ClustCost" in self.graph.attributes() else 0.0
-
         v_func = sum(1 for v in self.graph.vs if v["type"] in ["function", "method"])
         e_call = sum(1 for e in self.graph.es if e["label"] == "calls")
         lam = PARAMS.get("lambda_cost", 2)
 
-        denominator = e_call * (v_func**lam)
+        if e_call == 0 or v_func == 0:
+            return 100.0
 
-        if denominator > 0:
-            return (1.0 - (clc / denominator)) * 100.0
-        return 100.0
+        # Eredeti, elméleti maximum szerinti nevező 
+        denominator = e_call * (v_func ** lam)
 
+        ratio = clc / denominator
+        
+        # Érzékenyítés: ha a ratio pici (ami gyakori), a gyökös skálázás "lehúzza" a pontot,
+        # hogy ne legyen minden 99.9%. (pl. 0.01-ből 0.1 lesz, ami 90 pontot ad 99 helyett)
+        score = (1.0 - math.sqrt(ratio)) * 100.0
+        return max(0.0, min(100.0, score))
+    
     def calculate_p_mq(self) -> float:
         mq = self.graph["MQ"] if "MQ" in self.graph.attributes() else 0.0
-        
         leaf_modules = self._get_leaf_module_vertices()
 
         if not leaf_modules:
             return 0.0
-        return (mq / len(leaf_modules)) * 100.0
+            
+        avg_cf = mq / len(leaf_modules)
+        # Négyzetes erősítés: 0.5-ös átlagos CF esetén csak 25 pontot ad
+        return (avg_cf ** 2) * 100.0
