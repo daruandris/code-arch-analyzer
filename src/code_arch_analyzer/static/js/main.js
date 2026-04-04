@@ -7,6 +7,7 @@ class App {
         this.allElements = [];
         this.graphManager = null;
         this.isSyncing = false;
+        this.isAnalyzing = false;
 
         this.ui = {
             cyContainer: document.querySelector("#cy"),
@@ -138,6 +139,7 @@ class App {
 
         this.ui.uploadForm.addEventListener("submit", async (e) => {
             e.preventDefault();
+            if (this.isAnalyzing) return; 
             const type = this.ui.typeLocal.checked ? 'local' : 'github';
             const pathOrUrl = type === 'local' ? this.ui.pathInput.value : this.ui.githubInput.value;
             await this._analyzeProject(type, pathOrUrl);
@@ -239,6 +241,14 @@ class App {
     }
 
     async _analyzeProject(sourceType, sourcePath) {
+        if (this.isAnalyzing) return;
+        this.isAnalyzing = true;
+        this.allElements = []; 
+        const submitBtn = this.ui.uploadForm.querySelector('button[type="submit"]');
+        if (submitBtn) {
+            submitBtn.disabled = true;
+            submitBtn.innerText = "Elemzés folyamatban...";
+        }
         try {
             this._setUIState('loading');
             this._updateProgress(0, "Kapcsolódás a szerverhez...");
@@ -297,6 +307,9 @@ class App {
                             err.details = data.details || "";
                             throw err;
                         } 
+                        else if (data.type === "metrics") {
+                            this._renderGlobalMetrics(data.data);
+                        }
                         else if (data.type === "result_chunk") {
                             // 1. CHUNKOK GYŰJTÉSE
                             const chunkElements = data.data.elements || data.data;
@@ -351,6 +364,13 @@ class App {
             console.error(error);
             this._setUIState('error', error.message, error.details);
             this.ui.downloadBtn.disabled = true;
+        }
+        finally {
+            this.isAnalyzing = false;
+            if (submitBtn) {
+                submitBtn.disabled = false;
+                submitBtn.innerText = "Elemzés indítása";
+            }
         }
     }
 
@@ -410,10 +430,83 @@ class App {
         if (titleText) {
             if (percent < 5) titleText.innerText = "Letöltés és előkészítés...";
             else if (percent < 50) titleText.innerText = "Kód beolvasása és elemzése...";
-            else if (percent < 70) titleText.innerText = "Összefüggések (AI) keresése...";
+            else if (percent < 70) titleText.innerText = "Összefüggések keresése...";
             else if (percent < 85) titleText.innerText = "Metrikák és minőségvizsgálat...";
             else titleText.innerText = "Gráf elrendezése és kirajzolása...";
         }
+    }
+
+    _renderGlobalMetrics(metrics) {
+        const container = document.querySelector("#metricsArea");
+        if (!container) return;
+
+        let html = `<div class="row g-4" style="font-family: monospace; font-size: 0.9rem;">`;
+
+        // 1. Szoftverminőségi Attribútumok (P1-P7)
+        html += `<div class="col-md-12 mb-2">
+                    <h6 class="fw-bold text-primary border-bottom pb-2">Szoftverminőségi Attribútumok (P1-P7)</h6>
+                    <div class="row">`;
+        for (const [key, val] of Object.entries(metrics.attributes || {})) {
+            const colorClass = val >= 80 ? "text-success fw-bold" : (val < 50 ? "text-danger fw-bold" : "text-warning fw-bold");
+            html += `<div class="col-md-4 mb-1"><span>${key.replace('_', ' ')}:</span> <span class="${colorClass} float-end">${val.toFixed(2)}%</span></div>`;
+        }
+        html += `</div></div>`;
+
+        // 2. Alapmetrikák (P_)
+        html += `<div class="col-md-6">
+                    <h6 class="fw-bold text-secondary border-bottom pb-2">Alapmetrikák (P_)</h6>
+                    <ul class="list-unstyled">`;
+        for (const [key, val] of Object.entries(metrics.percentages || {})) {
+            const colorClass = val >= 80 ? "text-success" : (val < 50 ? "text-danger" : "text-warning");
+            html += `<li><strong>${key}:</strong> <span class="${colorClass} float-end">${val.toFixed(2)}%</span></li>`;
+        }
+        html += `</ul></div>`;
+
+        // 3. Szabályok és Antiminták
+        html += `<div class="col-md-6">
+                    <h6 class="fw-bold text-secondary border-bottom pb-2">Szabályok és Antiminták</h6>
+                    <ul class="list-unstyled">`;
+        for (const [rule, passed] of Object.entries(metrics.rules || {})) {
+            const icon = passed ? '✅' : '❌';
+            const colorClass = passed ? 'text-success' : 'text-danger';
+            const statusText = passed ? 'MEGFELELT' : 'MEGSÉRTVE';
+            html += `<li>${icon} <strong>${rule.replace('Rule_', '')}:</strong> <span class="${colorClass} float-end">${statusText}</span></li>`;
+        }
+        
+        html += `<li class="mt-3 text-muted fw-bold border-bottom mb-1">Globális Antiminták:</li>`;
+        for (const [ap, data] of Object.entries(metrics.antipatterns || {})) {
+            if (ap.startsWith("Global_")) {
+                const icon = data.violated ? '⚠️' : '✅';
+                const colorClass = data.violated ? 'text-danger fw-bold' : 'text-success';
+                html += `<li>${icon} <strong>${ap.replace('Global_', '')}:</strong> <span class="${colorClass} float-end">Kockázat: ${(data.risk * 100).toFixed(1)}%</span></li>`;
+            }
+        }
+        
+        html += `<li class="mt-3 text-muted fw-bold border-bottom mb-1">Csomóponti Antiminták (Érintett elemek):</li>`;
+        for (const [ap, count] of Object.entries(metrics.antipatterns || {})) {
+            if (ap.startsWith("Node_")) {
+                const colorClass = count > 0 ? 'text-warning fw-bold' : 'text-success';
+                html += `<li>🔍 <strong>${ap.replace('Node_', '').replace('_Count', '')}:</strong> <span class="${colorClass} float-end">${count} db</span></li>`;
+            }
+        }
+        html += `</ul></div>`;
+
+        // 4. Büntetések (Penalties)
+        html += `<div class="col-md-12 mt-2">
+                    <h6 class="fw-bold text-secondary border-bottom pb-2">Alkalmazott Globális Büntetések</h6>
+                    <div class="row">`;
+        for (const [key, val] of Object.entries(metrics.penalties || {})) {
+            if (val > 0) {
+                html += `<div class="col-md-4 mb-1 text-danger"><span>${key.replace('Metric_', '').replace('Rule_', '')}:</span> <span class="float-end">-${val.toFixed(2)}%</span></div>`;
+            } else {
+                html += `<div class="col-md-4 mb-1 text-muted"><span>${key.replace('Metric_', '').replace('Rule_', '')}:</span> <span class="float-end">0.00%</span></div>`;
+            }
+        }
+        html += `</div></div>`;
+
+        html += `</div>`;
+        container.innerHTML = html;
+        container.classList.remove('d-none');
     }
 }
 

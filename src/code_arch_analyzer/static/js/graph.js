@@ -64,7 +64,35 @@ export class GraphManager {
         let contentHtml = "";
 
         if (ele.isNode()) {
-            contentHtml = `<div style="font-family: monospace; font-size: 12px;"><strong style="color: #4CC9F0;">NODE</strong><br><b>Name:</b> ${data.label}<br><b>Type:</b> ${data.type}<br></div>`;
+            let metricsHtml = "";
+            const skipKeys = ['id', 'label', 'type', 'source', 'target', 'parent', 'violations'];
+            
+            // Dinamikusan kigyűjtjük a metrikákat (ami szám típusú és nem alap adat)
+            for (const [key, value] of Object.entries(data)) {
+                if (!skipKeys.includes(key) && (typeof value === 'number' || !isNaN(parseFloat(value)))) {
+                    const displayValue = Number.isInteger(value) ? value : parseFloat(value).toFixed(2);
+                    metricsHtml += `<b>${key}:</b> ${displayValue}<br>`;
+                }
+            }
+
+            contentHtml = `<div style="font-family: monospace; font-size: 12px; line-height: 1.4;">
+                <strong style="color: #4CC9F0; font-size: 14px;">NODE</strong><br>
+                <b>Name:</b> ${data.label}<br>
+                <b>Type:</b> ${data.type}<br>
+                ${metricsHtml ? `<hr style="border-color: #555; margin: 6px 0;">${metricsHtml}` : ''}`;
+
+            // Szabálysértések megjelenítése
+            if (data.violations && data.violations.length > 0) {
+                contentHtml += `<hr style="border-color: #555; margin: 6px 0;">
+                <strong style="color: #FF4D4D;">Szabálysértések:</strong><br>
+                <span style="color: #FF8A8A;">${data.violations.join('<br>')}</span>`;
+            } else if (metricsHtml) {
+                // Ha vannak metrikái, de nincs szabálysértés, az jó hír
+                contentHtml += `<hr style="border-color: #555; margin: 6px 0;">
+                <span style="color: #4CAF50;">✅ Nem sért architekturális szabályt.</span>`;
+            }
+
+            contentHtml += `</div>`;
         } else if (ele.isEdge()) {
             contentHtml = `<div style="font-family: monospace; font-size: 12px;"><strong style="color: #FFA500;">EDGE</strong><br><b>Type:</b> ${data.label || 'Rel'}<br><b>Weight:</b> ${data.weight || 1}<br></div>`;
         }

@@ -4,6 +4,7 @@ from code_arch_analyzer.persistence.file_system import FileSystem
 from code_arch_analyzer.model.graph_builder import GraphBuilder
 from code_arch_analyzer.model.resolvers.edge_resolver import EdgeResolver
 from code_arch_analyzer.model.parser_factory import ParserFactory
+from code_arch_analyzer.model.evaluation.evaluator import Evaluator
 from code_arch_analyzer.persistence.ai_client import GeminiClient
 from code_arch_analyzer.model.ai_manager import AIManager
 from code_arch_analyzer.model.constants import DEFAULT_EXCLUDES
@@ -24,15 +25,15 @@ class AnalyzerService:
         self.export_registry = {}
         self.pending_imports = []
 
-        self._progress_callback = None
+        self._event_callback = None
 
     @staticmethod
     def get_default_excludes() -> list:
         return DEFAULT_EXCLUDES
 
     def _report(self, pct: int, msg: str):
-        if self._progress_callback:
-            self._progress_callback(pct, msg)
+        if hasattr(self, "_event_callback") and self._event_callback:
+            self._event_callback({"type": "progress", "progress": pct, "message": msg})
         print(f"[Progress {pct}%] {msg}")
 
     def analyze_project(
@@ -45,9 +46,9 @@ class AnalyzerService:
         ai_model: str = "gemini-2.5-flash",
         ai_api_key: str = "",
         source_type: str = "local",
-        progress_callback=None,
+        event_callback=None,
     ) -> dict:
-        self._progress_callback = progress_callback
+        self._event_callback = event_callback
 
         if source_type == "github":
             self._report(0, f"GitHub repó letöltése: {path}")
@@ -100,7 +101,9 @@ class AnalyzerService:
             )
             for parser in self._parser_factory.get_unique_parsers():
                 parser.post_process(self._graph_builder)
+            self._graph_builder.collapse_passthrough_modules()
             self._report(55, "Statikus gráf élei összekötve.")
+
         except Exception as e:
             raise RuntimeError(
                 f"A referenciák vagy parserek utófeldolgozása nem sikerült: {e!s}"
@@ -130,10 +133,15 @@ class AnalyzerService:
             self._report(70, "AI elemzés kikapcsolva. Lépés átugrása.")
 
         # 70-80%: Gráf elemzése (Helyőrző)
-        self._analyze_graph_placeholder()
+        self._report(70, "Architekturális metrikák és szabályok kiértékelése...")
+        # Példányosítjuk és lefuttatjuk az Evaluatort
+        evaluator = Evaluator(self._graph_builder.get_igraph())
+        evaluator.evaluate()
 
-        # 80-85%: Metrikák és szabályok (Helyőrző)
-        self._score_metrics_placeholder()
+        if hasattr(self, "_event_callback") and self._event_callback:
+            self._event_callback(
+                {"type": "metrics", "data": evaluator.get_frontend_metrics()}
+            )
 
         # 85%: JSON Gráf kigenerálása
         self._report(85, "Gráf JSON előállítása átadáshoz...")
@@ -164,6 +172,7 @@ class AnalyzerService:
                         "dir_path": dir_path,
                         "source": node.get("import_source"),
                         "names": node.get("imported_names", []),
+                        "name": node.get("name"),
                     }
                 )
 

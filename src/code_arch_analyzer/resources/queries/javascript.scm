@@ -69,3 +69,40 @@
   object: (this) 
   property: (property_identifier) @ref.attribute
 )
+
+; -- Modul szintű (globális) változók (let, const, var) --
+(program
+  (lexical_declaration
+    (variable_declarator
+      name: (identifier) @decl.global_attr
+      value: (_)? @val)
+  )
+)
+
+(program
+  (variable_declaration
+    (variable_declarator
+      name: (identifier) @decl.global_attr
+      value: (_)? @val)
+  )
+)
+
+; -- Exportált modul szintű változók --
+(export_statement
+  declaration: (lexical_declaration
+    (variable_declarator
+      name: (identifier) @decl.global_attr
+      value: (_)? @val)
+  )
+)
+
+(export_statement
+  declaration: (variable_declaration
+    (variable_declarator
+      name: (identifier) @decl.global_attr
+      value: (_)? @val)
+  )
+)
+
+; -- Sima azonosító hivatkozások (globális változók kereséséhez) --
+(identifier) @ref.identifier

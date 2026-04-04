@@ -27,45 +27,26 @@ class CSParser(BaseParser):
             ),
             None,
         )
-        dir_name = self._file_system.dirname(self._module_name)
-        base_dir_parts = []
 
-        # 1. Alap mappa (névtér feletti rész) meghatározása
-        if dir_name and dir_name != ".":
-            if ns_node:
-                name_node = ns_node.child_by_field_name("name")
-                ns_text = name_node.text.decode("utf8") if name_node else "unknown"
-                ns_path = ns_text.replace(".", "/")
-                # Ha a fizikai mappa leképezi a névteret
-                if dir_name.replace("\\", "/").endswith(ns_path):
-                    base_dir = dir_name[: -len(ns_path)].rstrip("/")
-                    if base_dir:
-                        base_dir_parts = base_dir.split("/")
-                else:
-                    base_dir_parts = dir_name.split("/")
-            else:
-                base_dir_parts = dir_name.split("/")
-
-        # 2. Mappa modulok felépítése
-        parent_mod = None
-        if base_dir_parts:
-            parent_mod = self._build_module_hierarchy(base_dir_parts, separator="/")
-
-        # 3. Névtér modulok felépítése (A mappa alá fűzve!)
         if ns_node:
             name_node = ns_node.child_by_field_name("name")
             ns_text = name_node.text.decode("utf8") if name_node else "unknown"
             parts = ns_text.split(".")
 
-            prefix = f"{parent_mod}/module_" if parent_mod else "module_"
             self._module_name = self._build_module_hierarchy(
-                parts, separator=".", prefix=prefix, start_parent_id=parent_mod
+                parts, separator=".", prefix="module_"
             )
-        elif not base_dir_parts:
-            self._module_name = "module_root"
-            self._build_module_hierarchy(["root"], separator="", prefix="module_")
         else:
-            self._module_name = parent_mod
+            dir_name = self._file_system.dirname(self._module_name)
+            if dir_name and dir_name != ".":
+                base_dir_parts = dir_name.replace("\\", "/").split("/")
+                self._module_name = self._build_module_hierarchy(
+                    base_dir_parts, separator="/"
+                )
+            else:
+                self._module_name = "module_root"
+                self._build_module_hierarchy(["root"], separator="", prefix="module_")
+
         query_cursor = QueryCursor(self._query)
         matches = query_cursor.matches(tree.root_node)
         processed_ids = set()
@@ -129,6 +110,11 @@ class CSParser(BaseParser):
                         details.setdefault("imported_names", [])
 
                         self._collected_nodes.append(details)
+        has_real_content = any(
+            n.get("type") not in ("module", "import") for n in self._collected_nodes
+        )
+        if not has_real_content:
+            self._collected_nodes.clear()
 
     def _create_node_details(self, tag, node: Node):
         if tag == "decl.class":

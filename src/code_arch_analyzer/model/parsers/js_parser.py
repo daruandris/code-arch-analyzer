@@ -16,7 +16,7 @@ class JSParser(BaseParser):
     def _process_nodes(self, tree):
         if not self._query:
             return
-
+        self._imported_names = set()
         query_cursor = QueryCursor(self._query)
         matches = query_cursor.matches(tree.root_node)
         processed_ids = set()
@@ -140,11 +140,11 @@ class JSParser(BaseParser):
         matches = query_cursor.matches(tree.root_node)
 
         for _, match_dict in matches:
-            ref_nodes = match_dict.get("ref.attribute")
-            if not ref_nodes:
-                continue
+            ref_attr_nodes = match_dict.get("ref.attribute") or []
+            ref_ident_nodes = match_dict.get("ref.identifier") or []
 
-            for node in ref_nodes:
+            # 1. Osztályon belüli "this.xyz" hivatkozások
+            for node in ref_attr_nodes:
                 target_name = node.text.decode("utf8")
                 caller_id = self._find_enclosing_caller(node)
                 class_id = self._find_enclosing_class(node)
@@ -152,6 +152,29 @@ class JSParser(BaseParser):
                 self._add_unresolved_reference(
                     caller_id, class_id, target_name, receiver_name="this"
                 )
+
+            # 2. Sima azonosítók (lehet globális változó vagy importált attribútum)
+            for node in ref_ident_nodes:
+                target_name = node.text.decode("utf8")
+                caller_id = self._find_enclosing_caller(node)
+
+                # A: Megnézzük, hogy van-e ilyen nevű globális attribútum a jelenlegi modulban
+                local_attr_id = self._find_node_by_name_and_type(
+                    target_name, ("attribute",)
+                )
+
+                if local_attr_id:
+                    # Megtaláltuk lokálisan! Egyből behúzzuk az élt.
+                    edge = (caller_id, local_attr_id, "references")
+                    if edge not in self._graph_edges:
+                        self._graph_edges.append(edge)
+
+                # B: Megnézzük, importáltuk-e ezt a nevet valahonnan
+                elif target_name in getattr(self, "_imported_names", set()):
+                    # Rábízzuk az EdgeResolver-re, de explicit receiver nélkül
+                    self._add_unresolved_reference(
+                        caller_id, None, target_name, receiver_name=None
+                    )
 
     def _create_node_details(self, tag, node, name):
         if tag in ("decl.class", "decl.var_class"):
@@ -165,6 +188,16 @@ class JSParser(BaseParser):
         elif tag == "decl.method":
             return {"name": name, "type": "method"}
         elif tag == "decl.attribute":
+            return {"name": name, "type": "attribute"}
+        elif tag == "decl.global_attr":
+            if node.parent and node.parent.type == "variable_declarator":
+                val_node = node.parent.child_by_field_name("value")
+                if val_node and val_node.type in (
+                    "arrow_function",
+                    "function_expression",
+                    "class",
+                ):
+                    return None
             return {"name": name, "type": "attribute"}
         elif tag == "import.stmt":
             return self._extract_es6_import(node)

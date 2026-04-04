@@ -32,8 +32,8 @@ def analyze():
 
     q = queue.Queue()
 
-    def progress_callback(pct, msg):
-        q.put({"type": "progress", "progress": pct, "message": msg})
+    def event_callback(event_data):
+        q.put(event_data)
 
     def worker():
         try:
@@ -47,7 +47,7 @@ def analyze():
                 ai_provider=ai_provider,
                 ai_model=ai_model,
                 ai_api_key=ai_api_key,
-                progress_callback=progress_callback,
+                event_callback=event_callback,
             )
 
             if hasattr(result, "__iter__") and not isinstance(result, dict):

@@ -57,5 +57,15 @@ select = [
 ignore = [
     "E501",
     "PLR2004",
-    
+    "B027",
+    "PLW2901",
+    "F405",
+    "F403",
+    "N806",
+
+    # Only warnings
+    "PLR0915", "PLR0912", "C901", "PLR0911", "PLR0913"
 ]
+
+[tool.ruff.lint.per-file-ignores]
+"src/code_arch_analyzer/model/evaluation/metrics/global_metrics.py" = ["PLC0415"]

@@ -46,3 +46,27 @@
 
 (field_initializer
   (field_identifier) @ref.attribute) @ref.init
+
+; -- Globális és Névtér szintű változók --
+(translation_unit
+  (declaration
+    declarator: [
+      (identifier) @decl.global_attr
+      (init_declarator declarator: (identifier) @decl.global_attr)
+    ]
+  )
+)
+
+(namespace_definition
+  body: (declaration_list
+    (declaration
+      declarator: [
+        (identifier) @decl.global_attr
+        (init_declarator declarator: (identifier) @decl.global_attr)
+      ]
+    )
+  )
+)
+
+; -- Sima azonosítók (hivatkozások feloldásához) --
+(identifier) @ref.identifier

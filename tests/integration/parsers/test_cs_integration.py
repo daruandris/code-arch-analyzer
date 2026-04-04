@@ -152,3 +152,31 @@ def test_cs_project_property_references(cs_project_result):
     assert ref_edge.get("target") == attr_id, (
         "Az attribútum hivatkozás nem a DataProcessor Id property-jére mutat!"
     )
+
+
+def test_cs_namespace_deduplication_and_empty_files(cs_project_result):
+    nodes, edges = cs_project_result
+
+    fantom_modules = [n for n in nodes if n["id"] in ("module_root", "module_Global")]
+    assert len(fantom_modules) == 0, (
+        "Létrejött egy fantom root/Global modul az üres fájl miatt!"
+    )
+
+    models_modules = [n for n in nodes if n["id"] == "module_MyCompany.Models"]
+    assert len(models_modules) == 1, (
+        f"Duplikáció a gráfban! {len(models_modules)} darab MyCompany.Models modul jött létre 1 helyett."
+    )
+
+    contains_edges = [
+        e
+        for e in edges
+        if e["label"] == "contains" and e["source"] == "module_MyCompany.Models"
+    ]
+    contained_targets = [e["target"] for e in contains_edges]
+
+    assert "class_MyCompany.Models.IEntity" in contained_targets, (
+        "A Models.cs IEntity osztálya elveszett!"
+    )
+    assert "class_MyCompany.Models.ExtraModel" in contained_targets, (
+        "Az Extra.cs ExtraModel osztálya elveszett!"
+    )

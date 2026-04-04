@@ -91,9 +91,20 @@ class CPPParser(BaseParser):
                             )
                         elif details["type"] in ("method", "attribute"):
                             if class_scope:
-                                details["id"] = (
-                                    f"class_{class_scope}@{details['type']}_{name}"
-                                )
+                                # Ellenőrizzük, hogy valóban osztályban vagyunk-e, vagy csak egy névtérben
+                                scopes = self._get_parent_scopes(node)
+                                is_in_class = any(s["type"] == "class" for s in scopes)
+
+                                if is_in_class:
+                                    details["id"] = (
+                                        f"class_{class_scope}@{details['type']}_{name}"
+                                    )
+                                else:
+                                    # Ha csak namespace-ben van, akkor a namespace modulhoz tartozik
+                                    ns_module_id = f"module_{class_scope}"
+                                    details["id"] = (
+                                        f"{ns_module_id}@{details['type']}_{name}"
+                                    )
                             else:
                                 details["id"] = (
                                     f"{self._module_name}@{details['type']}_{name}"
@@ -120,7 +131,7 @@ class CPPParser(BaseParser):
             return {"name": name, "type": "function"}
         elif tag == "decl.method":
             return {"name": name, "type": "method"}
-        elif tag == "decl.attribute":
+        elif tag in {"decl.attribute", "decl.global_attr"}:
             return {"name": name, "type": "attribute"}
         elif tag == "import.stmt":
             path_node = node.child_by_field_name("path")
@@ -383,6 +394,42 @@ class CPPParser(BaseParser):
                     self._add_unresolved_reference(
                         caller_id, class_id, target_name, receiver_name
                     )
+
+            if "ref.identifier" in match_dict:
+                for node in match_dict["ref.identifier"]:
+                    if self._is_actually_call(node):
+                        continue
+
+                    target_name = node.text.decode("utf8")
+                    caller_id = self._find_enclosing_caller(node)
+
+                    # A: Megkeressük lokálisan, hogy van-e ilyen nevű globális attribútum
+                    local_attr_id = self._find_node_by_name_and_type(
+                        target_name, ("attribute",)
+                    )
+
+                    if local_attr_id:
+                        # Megvan lokálisan, azonnal behúzzuk
+                        edge = (caller_id, local_attr_id, "references")
+                        if edge not in self._graph_edges:
+                            self._graph_edges.append(edge)
+                    else:
+                        class_id = self._find_enclosing_class(node)
+                        if not class_id and caller_id and "@" in caller_id:
+                            prefix = caller_id.split("@")[0]
+                            if prefix.startswith("class_"):
+                                class_id = prefix
+
+                        if class_id:
+                            # Osztályon belül vagyunk: lehet, hogy a szülőtől örökölte, vagy implicit 'this'
+                            self._add_unresolved_reference(
+                                caller_id, class_id, target_name, receiver_name="this"
+                            )
+                        else:
+                            # Globális (fájl vagy névtér) változó hivatkozás, ami vélhetően egy másik fájlból jön
+                            self._add_unresolved_reference(
+                                caller_id, None, target_name, receiver_name=None
+                            )
 
     def _is_actually_call(self, ts_node):
         p = ts_node.parent

@@ -89,3 +89,27 @@ def test_create_node_details_for_abstract_class(cs_parser, raw_cs_parser):
     assert details["type"] == "abstractclass", (
         "Nem ismerte fel az absztrakt osztályt az 'abstract' kulcsszó alapján!"
     )
+
+
+def test_cs_parser_namespace_merging(cs_parser):
+    res1 = cs_parser.analyze_file(
+        "src/Models.cs", "namespace TestProj.Models { class A {} }"
+    )
+    res2 = cs_parser.analyze_file(
+        "tests/Extra.cs", "namespace TestProj.Models { class B {} }"
+    )
+
+    mod1 = next((n for n in res1["nodes"] if n["id"] == "module_TestProj.Models"), None)
+    mod2 = next((n for n in res2["nodes"] if n["id"] == "module_TestProj.Models"), None)
+
+    assert mod1 is not None
+    assert mod2 is not None
+    assert mod1["id"] == "module_TestProj.Models"
+    assert mod1["id"] == mod2["id"], "A parser eltérő ID-kat generált azonos névtérhez!"
+
+
+def test_cs_parser_empty_root_module(cs_parser):
+    res = cs_parser.analyze_file("Empty.cs", "using System;\nusing System.Linq;")
+
+    modules = [n for n in res["nodes"] if n["type"] == "module"]
+    assert len(modules) == 0, f"Fantom modulok jöttek létre egy üres fájlból: {modules}"

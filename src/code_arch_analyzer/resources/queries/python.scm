@@ -35,3 +35,20 @@
 (attribute
   object: (_) @ref.receiver
   attribute: (identifier) @ref.attribute) @ref.expr
+
+; -- Globális (modul-szintű) változók --
+(module
+  (expression_statement
+    (assignment
+      left: [
+        (identifier) @decl.global_attr.name
+        (type (identifier) @decl.global_attr.name)
+      ]
+      right: (_) @val
+      (#not-type? @val "lambda")
+    ) @decl.global_attr
+  )
+)
+
+; -- Sima azonosítók (hivatkozások feloldásához) --
+(identifier) @ref.identifier
