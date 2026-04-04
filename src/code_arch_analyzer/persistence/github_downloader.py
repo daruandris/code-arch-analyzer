@@ -10,7 +10,10 @@ from contextlib import contextmanager
 class GithubDownloader:
     @contextmanager
     def download_repo(self, url: str):
-        match = re.search(r"github\.com/([^/]+)/([^/]+)(?:/tree/([^/]+)/(.*))?", url)
+        match = re.search(
+            r"github\.com/([^/]+)/([^/]+)(?:/(tree|pull)/([^/]+)(?:/(.*))?)?",
+            url,
+        )
         if not match:
             raise ValueError(
                 "Érvénytelen GitHub URL formátum. Példa: https://github.com/user/repo"
@@ -18,13 +21,17 @@ class GithubDownloader:
 
         owner = match.group(1)
         repo = match.group(2)
-        branch = match.group(3)
-        subfolder_path = match.group(4)
-        if branch:
-            api_url = f"https://api.github.com/repos/{owner}/{repo}/zipball/{branch}"
+        mode = match.group(3)   # tree vagy pull
+        ref = match.group(4)    # branch vagy PR szám
+        subfolder_path = match.group(5)
+
+        if mode == "pull":
+            api_url = f"https://api.github.com/repos/{owner}/{repo}/zipball/pull/{ref}/head"
+        elif mode == "tree" and ref:
+            api_url = f"https://api.github.com/repos/{owner}/{repo}/zipball/{ref}"
         else:
             api_url = f"https://api.github.com/repos/{owner}/{repo}/zipball"
-
+            
         with tempfile.TemporaryDirectory() as temp_dir:
             zip_path = os.path.join(temp_dir, "repo.zip")
             extract_dir = os.path.join(temp_dir, "extracted")

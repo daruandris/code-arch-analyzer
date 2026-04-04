@@ -1,6 +1,6 @@
 import igraph as ig
 import math
-from code_arch_analyzer.model.evaluation.config import PARAMS
+from code_arch_analyzer.model.evaluation.config import PARAMS, THRESHOLDS
 from code_arch_analyzer.model.evaluation.graph_utils import (
     get_module_category,
     is_data_class,
@@ -11,6 +11,12 @@ class ScoreCalculator:
     def __init__(self, graph: ig.Graph, alpha: float = 1.0):
         self.graph = graph
         self.alpha = alpha  # Büntetés szorzója (penalizációs faktor)
+        self.rule_weights = {
+            "Rule_SDP": 0.8,
+            "Rule_DIP": 0.6,
+            "Rule_ISP": 0.5,
+            "Rule_LoD": 0.4
+        }
         self._precompute_max_criticality()
 
     def _get_class_vertices(self) -> list:
@@ -109,6 +115,62 @@ class ScoreCalculator:
         v["penalties"] += pen_m
 
         return pen_m
+    
+    def _calculate_metric_penalty_for_node(self, v: ig.Vertex, metric_name: str, threshold: float) -> float:
+        val = v.attributes().get(metric_name, 0.0) or 0.0
+        if val <= threshold or threshold == 0.0:
+            return 0.0
+
+        # Delta M kiszámítása
+        delta_m = (val - threshold) / threshold
+
+        # NOC és DIT mentesül a kritikusság alól
+        if metric_name in ["NOC", "DIT"]:
+            return delta_m
+
+        # Többi metrika esetén szorzunk a kritikussággal
+        x_val = 0.0
+        if v["type"] in ["class", "abstractclass", "interface"]:
+            x_val = self._get_x_class(v)
+        elif v["type"] in ["function", "method"]:
+            x_val = self._get_x_func(v)
+        elif v["type"] == "module":
+            x_val = self._get_x_mod(v)
+
+        return delta_m * (1.0 + self.alpha * x_val)
+    
+    def _calculate_rule_penalty_for_node(self, v: ig.Vertex, rule_name: str) -> float:
+        violations = v.attributes().get("violations", []) or []
+        if rule_name not in violations:
+            return 0.0
+
+        beta = self.rule_weights.get(rule_name, 0.5)
+
+        x_val = 0.0
+        if v["type"] in ["class", "abstractclass", "interface"]:
+            x_val = self._get_x_class(v)
+        elif v["type"] == "module":
+            x_val = self._get_x_mod(v)
+
+        return beta * (1.0 + self.alpha * x_val)
+    
+    def get_global_metric_penalty(self, metric_name: str, threshold: float, node_types: list) -> float:
+        targets = self.graph.vs.select(type_in=node_types)
+        if len(targets) == 0:
+            return 0.0
+
+        total_penalty = sum(self._calculate_metric_penalty_for_node(v, metric_name, threshold) for v in targets)
+        pen_g = (total_penalty / len(targets)) * 100.0
+        return min(100.0, pen_g)
+
+    def get_global_rule_penalty(self, rule_name: str, node_types: list) -> float:
+        targets = self.graph.vs.select(type_in=node_types)
+        if len(targets) == 0:
+            return 0.0
+
+        total_penalty = sum(self._calculate_rule_penalty_for_node(v, rule_name) for v in targets)
+        pen_g = (total_penalty / len(targets)) * 100.0
+        return min(100.0, pen_g)
 
     # =========================================================
     # --- P_ NORMALIZÁLT METRIKÁK (LOKÁLIS ÉS MODULSZINTŰ) ---
@@ -288,3 +350,85 @@ class ScoreCalculator:
     def calculate_p_dl(self) -> float:
         dl_norm = self.graph["DL"] if "DL" in self.graph.attributes() else 0.0
         return dl_norm * 100.0
+
+    # =========================================================
+    # --- VÉGSŐ MINŐSÉGI ATTRIBÚTUMOK (P1 - P7) ---
+    # =========================================================
+
+    def calculate_p1_modularity(self) -> float:
+        p_q = self.calculate_p_q()
+        p_mq = self.calculate_p_mq()
+        p_dl = self.calculate_p_dl()
+        p_clustcost = self.calculate_p_clustcost()
+
+        p1 = 0.35 * max(p_q, p_mq) + 0.35 * p_dl + 0.3 * p_clustcost
+        return max(0.0, min(100.0, p1))
+
+    def calculate_p2_complexity(self) -> float:
+        p_tcc = self.calculate_p_tcc()
+        p_lcom4 = self.calculate_p_lcom4()
+        p_clustcoef = self.calculate_p_clustcoef() # Dokumentumban PTCG-ként jelölve, valószínűleg ClustCoef
+
+        pen_cbo = self.get_global_metric_penalty("CBO", THRESHOLDS["CBO_max"], ["class"])
+        pen_rfc = self.get_global_metric_penalty("RFC", THRESHOLDS["RFC_max"], ["class"])
+        pen_nom = self.get_global_metric_penalty("NOM", THRESHOLDS["NOM_max"], ["class", "interface", "abstractclass"])
+
+        p2 = 0.4 * p_tcc + 0.3 * p_lcom4 + 0.3 * p_clustcoef - 0.4 * pen_cbo - 0.4 * pen_rfc - 0.2 * pen_nom
+        return max(0.0, min(100.0, p2))
+
+    def calculate_p3_understandability(self) -> float:
+        p_d = self.calculate_p_d()
+        p_clustcoef = self.calculate_p_clustcoef()
+
+        pen_dit = self.get_global_metric_penalty("DIT", THRESHOLDS["DIT_max"], ["class"])
+        pen_noc = self.get_global_metric_penalty("NOC", THRESHOLDS["NOC_max"], ["class"])
+
+        p3 = 0.6 * p_d + 0.4 * p_clustcoef - 0.5 * pen_dit - 0.5 * pen_noc
+        return max(0.0, min(100.0, p3))
+
+    def calculate_p4_reusability(self) -> float:
+        p_q = self.calculate_p_q()
+        p_mq = self.calculate_p_mq()
+        p_dl = self.calculate_p_dl()
+        p_clustcost = self.calculate_p_clustcost()
+        p_d = self.calculate_p_d()
+
+        pen_cbo = self.get_global_metric_penalty("CBO", THRESHOLDS["CBO_max"], ["class"])
+        pen_dip = self.get_global_rule_penalty("Rule_DIP", ["class", "module"])
+        pen_isp = self.get_global_rule_penalty("Rule_ISP", ["interface", "abstractclass"])
+
+        p4 = 0.175 * max(p_q, p_mq) + 0.175 * p_dl + 0.15 * p_clustcost + 0.5 * p_d - pen_cbo - pen_dip - (pen_isp * 0.5)
+        return max(0.0, min(100.0, p4))
+
+    def calculate_p5_adaptability(self) -> float:
+        p_degeneracy = self.calculate_p_degeneracy()
+        p_d = self.calculate_p_d()
+        pen_cbo = self.get_global_metric_penalty("CBO", THRESHOLDS["CBO_max"], ["class"])
+
+        p5 = 0.7 * p_degeneracy + 0.3 * p_d - pen_cbo
+        return max(0.0, min(100.0, p5))
+
+    def calculate_p6_testability(self) -> float:
+        p_lcom4 = self.calculate_p_lcom4()
+        p_tcc = self.calculate_p_tcc()
+        pen_lod = self.get_global_rule_penalty("Rule_LoD", ["class"])
+
+        p6 = 0.5 * p_lcom4 + 0.5 * p_tcc - pen_lod
+        return max(0.0, min(100.0, p6))
+
+    def calculate_p7_resilience(self) -> float:
+        p_pc = self.calculate_p_pc()
+        p_degeneracy = self.calculate_p_degeneracy()
+        
+        pen_sdp = self.get_global_rule_penalty("Rule_SDP", ["module"])
+        pen_cbo = self.get_global_metric_penalty("CBO", THRESHOLDS["CBO_max"], ["class"])
+
+        p7_raw = 0.7 * p_pc + 0.3 * p_degeneracy - pen_sdp - pen_cbo
+        p7_raw = max(0.0, min(100.0, p7_raw))
+
+        # ADP szabály megsértésének ellenőrzése (csak a legvégén felez)
+        adp_passed = self.graph["Rule_ADP_passed"] if "Rule_ADP_passed" in self.graph.attributes() else True
+        if not adp_passed:
+            return p7_raw / 2.0
+        
+        return p7_raw
