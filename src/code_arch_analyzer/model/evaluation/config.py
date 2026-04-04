@@ -7,9 +7,9 @@ THRESHOLDS = {
     "RFC_max": 40,
     "ISP_NOM_min": 2,
     "ISP_UR_min": 1 / 3,
-    "ClustCost_max_ratio": 0.3, # A maximálisan elfogadható ClustCost aránya az elméleti maximumhoz képest
-    "SwissArmyKnife_Ca_max": 10, # Maximális afferent coupling interfészeknél
-    "LavaFlow_iterations": 5, # Propagációs lépések száma
+    "ClustCost_max_ratio": 0.3,  # A maximálisan elfogadható ClustCost aránya az elméleti maximumhoz képest
+    "SwissArmyKnife_Ca_max": 10,  # Maximális afferent coupling interfészeknél
+    "LavaFlow_iterations": 5,  # Propagációs lépések száma
 }
 
 PARAMS = {

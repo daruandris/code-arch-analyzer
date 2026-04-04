@@ -15,7 +15,7 @@ class ScoreCalculator:
             "Rule_SDP": 0.8,
             "Rule_DIP": 0.6,
             "Rule_ISP": 0.5,
-            "Rule_LoD": 0.4
+            "Rule_LoD": 0.4,
         }
         self._precompute_max_criticality()
 
@@ -115,8 +115,10 @@ class ScoreCalculator:
         v["penalties"] += pen_m
 
         return pen_m
-    
-    def _calculate_metric_penalty_for_node(self, v: ig.Vertex, metric_name: str, threshold: float) -> float:
+
+    def _calculate_metric_penalty_for_node(
+        self, v: ig.Vertex, metric_name: str, threshold: float
+    ) -> float:
         val = v.attributes().get(metric_name, 0.0) or 0.0
         if val <= threshold or threshold == 0.0:
             return 0.0
@@ -138,7 +140,7 @@ class ScoreCalculator:
             x_val = self._get_x_mod(v)
 
         return delta_m * (1.0 + self.alpha * x_val)
-    
+
     def _calculate_rule_penalty_for_node(self, v: ig.Vertex, rule_name: str) -> float:
         violations = v.attributes().get("violations", []) or []
         if rule_name not in violations:
@@ -153,13 +155,18 @@ class ScoreCalculator:
             x_val = self._get_x_mod(v)
 
         return beta * (1.0 + self.alpha * x_val)
-    
-    def get_global_metric_penalty(self, metric_name: str, threshold: float, node_types: list) -> float:
+
+    def get_global_metric_penalty(
+        self, metric_name: str, threshold: float, node_types: list
+    ) -> float:
         targets = self.graph.vs.select(type_in=node_types)
         if len(targets) == 0:
             return 0.0
 
-        total_penalty = sum(self._calculate_metric_penalty_for_node(v, metric_name, threshold) for v in targets)
+        total_penalty = sum(
+            self._calculate_metric_penalty_for_node(v, metric_name, threshold)
+            for v in targets
+        )
         pen_g = (total_penalty / len(targets)) * 100.0
         return min(100.0, pen_g)
 
@@ -168,7 +175,9 @@ class ScoreCalculator:
         if len(targets) == 0:
             return 0.0
 
-        total_penalty = sum(self._calculate_rule_penalty_for_node(v, rule_name) for v in targets)
+        total_penalty = sum(
+            self._calculate_rule_penalty_for_node(v, rule_name) for v in targets
+        )
         pen_g = (total_penalty / len(targets)) * 100.0
         return min(100.0, pen_g)
 
@@ -229,9 +238,9 @@ class ScoreCalculator:
             )
             for v in valid_classes
         )
-        k=4.5
-        avg = (total_tcc / len(valid_classes))
-        return  (1-math.exp(-k * avg))* 100.0
+        k = 4.5
+        avg = total_tcc / len(valid_classes)
+        return (1 - math.exp(-k * avg)) * 100.0
 
     def calculate_p_d(self) -> float:
         modules = self._get_code_bearing_modules()
@@ -367,21 +376,40 @@ class ScoreCalculator:
     def calculate_p2_complexity(self) -> float:
         p_tcc = self.calculate_p_tcc()
         p_lcom4 = self.calculate_p_lcom4()
-        p_clustcoef = self.calculate_p_clustcoef() # Dokumentumban PTCG-ként jelölve, valószínűleg ClustCoef
+        p_clustcoef = (
+            self.calculate_p_clustcoef()
+        )  # Dokumentumban PTCG-ként jelölve, valószínűleg ClustCoef
 
-        pen_cbo = self.get_global_metric_penalty("CBO", THRESHOLDS["CBO_max"], ["class"])
-        pen_rfc = self.get_global_metric_penalty("RFC", THRESHOLDS["RFC_max"], ["class"])
-        pen_nom = self.get_global_metric_penalty("NOM", THRESHOLDS["NOM_max"], ["class", "interface", "abstractclass"])
+        pen_cbo = self.get_global_metric_penalty(
+            "CBO", THRESHOLDS["CBO_max"], ["class"]
+        )
+        pen_rfc = self.get_global_metric_penalty(
+            "RFC", THRESHOLDS["RFC_max"], ["class"]
+        )
+        pen_nom = self.get_global_metric_penalty(
+            "NOM", THRESHOLDS["NOM_max"], ["class", "interface", "abstractclass"]
+        )
 
-        p2 = 0.4 * p_tcc + 0.3 * p_lcom4 + 0.3 * p_clustcoef - 0.4 * pen_cbo - 0.4 * pen_rfc - 0.2 * pen_nom
+        p2 = (
+            0.4 * p_tcc
+            + 0.3 * p_lcom4
+            + 0.3 * p_clustcoef
+            - 0.4 * pen_cbo
+            - 0.4 * pen_rfc
+            - 0.2 * pen_nom
+        )
         return max(0.0, min(100.0, p2))
 
     def calculate_p3_understandability(self) -> float:
         p_d = self.calculate_p_d()
         p_clustcoef = self.calculate_p_clustcoef()
 
-        pen_dit = self.get_global_metric_penalty("DIT", THRESHOLDS["DIT_max"], ["class"])
-        pen_noc = self.get_global_metric_penalty("NOC", THRESHOLDS["NOC_max"], ["class"])
+        pen_dit = self.get_global_metric_penalty(
+            "DIT", THRESHOLDS["DIT_max"], ["class"]
+        )
+        pen_noc = self.get_global_metric_penalty(
+            "NOC", THRESHOLDS["NOC_max"], ["class"]
+        )
 
         p3 = 0.6 * p_d + 0.4 * p_clustcoef - 0.5 * pen_dit - 0.5 * pen_noc
         return max(0.0, min(100.0, p3))
@@ -393,17 +421,31 @@ class ScoreCalculator:
         p_clustcost = self.calculate_p_clustcost()
         p_d = self.calculate_p_d()
 
-        pen_cbo = self.get_global_metric_penalty("CBO", THRESHOLDS["CBO_max"], ["class"])
+        pen_cbo = self.get_global_metric_penalty(
+            "CBO", THRESHOLDS["CBO_max"], ["class"]
+        )
         pen_dip = self.get_global_rule_penalty("Rule_DIP", ["class", "module"])
-        pen_isp = self.get_global_rule_penalty("Rule_ISP", ["interface", "abstractclass"])
+        pen_isp = self.get_global_rule_penalty(
+            "Rule_ISP", ["interface", "abstractclass"]
+        )
 
-        p4 = 0.175 * max(p_q, p_mq) + 0.175 * p_dl + 0.15 * p_clustcost + 0.5 * p_d - pen_cbo - pen_dip - (pen_isp * 0.5)
+        p4 = (
+            0.175 * max(p_q, p_mq)
+            + 0.175 * p_dl
+            + 0.15 * p_clustcost
+            + 0.5 * p_d
+            - pen_cbo
+            - pen_dip
+            - (pen_isp * 0.5)
+        )
         return max(0.0, min(100.0, p4))
 
     def calculate_p5_adaptability(self) -> float:
         p_degeneracy = self.calculate_p_degeneracy()
         p_d = self.calculate_p_d()
-        pen_cbo = self.get_global_metric_penalty("CBO", THRESHOLDS["CBO_max"], ["class"])
+        pen_cbo = self.get_global_metric_penalty(
+            "CBO", THRESHOLDS["CBO_max"], ["class"]
+        )
 
         p5 = 0.7 * p_degeneracy + 0.3 * p_d - pen_cbo
         return max(0.0, min(100.0, p5))
@@ -419,16 +461,22 @@ class ScoreCalculator:
     def calculate_p7_resilience(self) -> float:
         p_pc = self.calculate_p_pc()
         p_degeneracy = self.calculate_p_degeneracy()
-        
+
         pen_sdp = self.get_global_rule_penalty("Rule_SDP", ["module"])
-        pen_cbo = self.get_global_metric_penalty("CBO", THRESHOLDS["CBO_max"], ["class"])
+        pen_cbo = self.get_global_metric_penalty(
+            "CBO", THRESHOLDS["CBO_max"], ["class"]
+        )
 
         p7_raw = 0.7 * p_pc + 0.3 * p_degeneracy - pen_sdp - pen_cbo
         p7_raw = max(0.0, min(100.0, p7_raw))
 
         # ADP szabály megsértésének ellenőrzése (csak a legvégén felez)
-        adp_passed = self.graph["Rule_ADP_passed"] if "Rule_ADP_passed" in self.graph.attributes() else True
+        adp_passed = (
+            self.graph["Rule_ADP_passed"]
+            if "Rule_ADP_passed" in self.graph.attributes()
+            else True
+        )
         if not adp_passed:
             return p7_raw / 2.0
-        
+
         return p7_raw

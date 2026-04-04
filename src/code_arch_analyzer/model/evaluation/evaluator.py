@@ -6,7 +6,7 @@ from code_arch_analyzer.model.evaluation.metrics.global_metrics import *
 from code_arch_analyzer.model.evaluation.rules.rules import *
 from code_arch_analyzer.model.evaluation.antipatterns.antipatterns import *
 from code_arch_analyzer.model.evaluation.score_calculator import ScoreCalculator
-from code_arch_analyzer.model.evaluation.config import METRIC_TARGET_TYPES
+from code_arch_analyzer.model.evaluation.config import METRIC_TARGET_TYPES, THRESHOLDS
 
 
 class Evaluator:
@@ -57,12 +57,14 @@ class Evaluator:
         self.antipatterns_node = {
             "AntiPattern_TheBlob": TheBlobAntiPattern(self.graph),
             "AntiPattern_LavaFlow": LavaFlowAntiPattern(self.graph),
-            "AntiPattern_SwissArmyKnife": SwissArmyKnifeAntiPattern(self.graph)
+            "AntiPattern_SwissArmyKnife": SwissArmyKnifeAntiPattern(self.graph),
         }
 
         self.antipatterns_global = {
-            "AntiPattern_FunctionalDecomp": FunctionalDecompositionAntiPattern(self.graph),
-            "AntiPattern_Spaghetti": SpaghettiCodeAntiPattern(self.graph)
+            "AntiPattern_FunctionalDecomp": FunctionalDecompositionAntiPattern(
+                self.graph
+            ),
+            "AntiPattern_Spaghetti": SpaghettiCodeAntiPattern(self.graph),
         }
 
     def evaluate(self):
@@ -115,7 +117,8 @@ class Evaluator:
             self.graph[metric_name] = val
 
     def get_frontend_metrics(self) -> dict:
-        from code_arch_analyzer.model.evaluation.config import THRESHOLDS
+
+
         sc = self.score_calculator
 
         # 1. Normalizált alapmetrikák (P_ értékek)
@@ -136,40 +139,68 @@ class Evaluator:
 
         # 2. Strukturális szabályok megfelelősége (True/False)
         rules_status = {
-            rule_name: self.graph[f"{rule_name}_passed"] if f"{rule_name}_passed" in self.graph.attributes() else False
+            rule_name: self.graph[f"{rule_name}_passed"]
+            if f"{rule_name}_passed" in self.graph.attributes()
+            else False
             for rule_name in self.rules
         }
 
         # 3. Globális büntetések (Kritikussággal súlyozott levonások)
         penalties = {
-            "Metric_CBO": sc.get_global_metric_penalty("CBO", THRESHOLDS["CBO_max"], ["class"]),
-            "Metric_RFC": sc.get_global_metric_penalty("RFC", THRESHOLDS["RFC_max"], ["class"]),
-            "Metric_NOM": sc.get_global_metric_penalty("NOM", THRESHOLDS["NOM_max"], ["class", "interface", "abstractclass"]),
-            "Metric_DIT": sc.get_global_metric_penalty("DIT", THRESHOLDS["DIT_max"], ["class"]),
-            "Metric_NOC": sc.get_global_metric_penalty("NOC", THRESHOLDS["NOC_max"], ["class"]),
+            "Metric_CBO": sc.get_global_metric_penalty(
+                "CBO", THRESHOLDS["CBO_max"], ["class"]
+            ),
+            "Metric_RFC": sc.get_global_metric_penalty(
+                "RFC", THRESHOLDS["RFC_max"], ["class"]
+            ),
+            "Metric_NOM": sc.get_global_metric_penalty(
+                "NOM", THRESHOLDS["NOM_max"], ["class", "interface", "abstractclass"]
+            ),
+            "Metric_DIT": sc.get_global_metric_penalty(
+                "DIT", THRESHOLDS["DIT_max"], ["class"]
+            ),
+            "Metric_NOC": sc.get_global_metric_penalty(
+                "NOC", THRESHOLDS["NOC_max"], ["class"]
+            ),
             "Rule_SDP": sc.get_global_rule_penalty("Rule_SDP", ["module"]),
             "Rule_DIP": sc.get_global_rule_penalty("Rule_DIP", ["class", "module"]),
-            "Rule_ISP": sc.get_global_rule_penalty("Rule_ISP", ["interface", "abstractclass"]),
-            "Rule_LoD": sc.get_global_rule_penalty("Rule_LoD", ["class"])
+            "Rule_ISP": sc.get_global_rule_penalty(
+                "Rule_ISP", ["interface", "abstractclass"]
+            ),
+            "Rule_LoD": sc.get_global_rule_penalty("Rule_LoD", ["class"]),
         }
 
         # 4. Antiminták (Globális kockázatok és csomóponti előfordulások)
         # Segédfüggvény a lokális antiminták megszámlálásához
         def count_violations(ap_name: str) -> int:
-            return len([v for v in self.graph.vs if ap_name in (v.attributes().get("violations") or [])])
+            return len(
+                [
+                    v
+                    for v in self.graph.vs
+                    if ap_name in (v.attributes().get("violations") or [])
+                ]
+            )
 
         antipatterns = {
             "Global_FunctionalDecomp": {
-                "violated": self.graph["AntiPattern_FunctionalDecomp_violated"] if "AntiPattern_FunctionalDecomp_violated" in self.graph.attributes() else False,
-                "risk": self.graph["AntiPattern_FunctionalDecomp_risk"] if "AntiPattern_FunctionalDecomp_risk" in self.graph.attributes() else 0.0
+                "violated": self.graph["AntiPattern_FunctionalDecomp_violated"]
+                if "AntiPattern_FunctionalDecomp_violated" in self.graph.attributes()
+                else False,
+                "risk": self.graph["AntiPattern_FunctionalDecomp_risk"]
+                if "AntiPattern_FunctionalDecomp_risk" in self.graph.attributes()
+                else 0.0,
             },
             "Global_Spaghetti": {
-                "violated": self.graph["AntiPattern_Spaghetti_violated"] if "AntiPattern_Spaghetti_violated" in self.graph.attributes() else False,
-                "risk": self.graph["AntiPattern_Spaghetti_risk"] if "AntiPattern_Spaghetti_risk" in self.graph.attributes() else 0.0
+                "violated": self.graph["AntiPattern_Spaghetti_violated"]
+                if "AntiPattern_Spaghetti_violated" in self.graph.attributes()
+                else False,
+                "risk": self.graph["AntiPattern_Spaghetti_risk"]
+                if "AntiPattern_Spaghetti_risk" in self.graph.attributes()
+                else 0.0,
             },
             "Node_TheBlob_Count": count_violations("AntiPattern_TheBlob"),
             "Node_LavaFlow_Count": count_violations("AntiPattern_LavaFlow"),
-            "Node_SwissArmyKnife_Count": count_violations("AntiPattern_SwissArmyKnife")
+            "Node_SwissArmyKnife_Count": count_violations("AntiPattern_SwissArmyKnife"),
         }
 
         # 5. Végső szoftverminőségi attribútumok (P1 - P7)
@@ -180,7 +211,7 @@ class Evaluator:
             "P4_Reusability": sc.calculate_p4_reusability(),
             "P5_Adaptability": sc.calculate_p5_adaptability(),
             "P6_Testability": sc.calculate_p6_testability(),
-            "P7_Resilience": sc.calculate_p7_resilience()
+            "P7_Resilience": sc.calculate_p7_resilience(),
         }
 
         # Mindent egyetlen JSON-kompatibilis struktúrába csomagolunk
@@ -189,7 +220,7 @@ class Evaluator:
             "rules": rules_status,
             "penalties": penalties,
             "antipatterns": antipatterns,
-            "attributes": attributes
+            "attributes": attributes,
         }
 
     def _print_test_results(self):

@@ -251,6 +251,7 @@ class DLMetric(GlobalMetric):
                 return self._get_module_of(e.source)
         return None
 
+
 class QMetric(GlobalMetric):
     def calculate(self) -> float:
         import numpy as np  # ide kell importálni, hogy ne zavarja a multiprocesssingot
