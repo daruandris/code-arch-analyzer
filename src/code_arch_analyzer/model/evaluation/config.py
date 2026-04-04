@@ -32,7 +32,6 @@ METRIC_TARGET_TYPES = {
     "I": {"module"},
     "D": {"module"},
     "Mr": {"module"},
-    "BC": {"module"},
     "ModuleBC": {"module"},
     "ModuleNR": {"module"},
     "Coreness": {"module"},

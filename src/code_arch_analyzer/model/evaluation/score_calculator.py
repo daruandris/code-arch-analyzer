@@ -167,7 +167,9 @@ class ScoreCalculator:
             )
             for v in valid_classes
         )
-        return (total_tcc / len(valid_classes)) * 100.0
+        k=4.5
+        avg = (total_tcc / len(valid_classes))
+        return  (1-math.exp(-k * avg))* 100.0
 
     def calculate_p_d(self) -> float:
         modules = self._get_code_bearing_modules()
@@ -251,10 +253,9 @@ class ScoreCalculator:
         v_mod = len(self._get_code_bearing_modules())
 
         if v_mod == 0:
-            return 0.0
+            return 100.0
 
-        divisor = math.log(v_mod + math.e)
-        return (mq / divisor) * 100.0
+        return (mq / v_mod) * 100.0
 
     def calculate_p_cs(self) -> float:
         cs = self.graph["CS"] if "CS" in self.graph.attributes() else 0.0
@@ -287,9 +288,3 @@ class ScoreCalculator:
     def calculate_p_dl(self) -> float:
         dl_norm = self.graph["DL"] if "DL" in self.graph.attributes() else 0.0
         return dl_norm * 100.0
-
-    def calculate_p_se(self) -> float:
-        se_norm = self.graph["SE"] if "SE" in self.graph.attributes() else 0.0
-        beta = 2.0  # [cite: 364]
-
-        return 100.0 * math.exp(-beta * se_norm)

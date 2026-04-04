@@ -42,7 +42,6 @@ class Evaluator:
             "Cs": CoreSizeMetric(self.graph),
             "Degeneracy": DegeneracyMetric(self.graph),
             "DL": DLMetric(self.graph),
-            "SE": SEMetric(self.graph),
             "Q": QMetric(self.graph),
         }
 
@@ -102,7 +101,6 @@ class Evaluator:
                 "P_Degeneracy": sc.calculate_p_degeneracy(),
                 "P_Q": sc.calculate_p_q(),
                 "P_DL": sc.calculate_p_dl(),
-                "P_SE": sc.calculate_p_se(),
             },
             "rules": {
                 rule_name: self.graph[f"{rule_name}_passed"] for rule_name in self.rules

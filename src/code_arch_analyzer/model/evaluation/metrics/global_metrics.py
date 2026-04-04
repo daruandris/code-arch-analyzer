@@ -251,64 +251,6 @@ class DLMetric(GlobalMetric):
                 return self._get_module_of(e.source)
         return None
 
-
-class SEMetric(GlobalMetric):
-    def calculate(self) -> float:
-        import numpy as np  # ide kell importálni, hogy ne zavarja a multiprocesssingot
-
-        # Irányítatlan moduláris gráf Gundir=(Vmod,Eundir) felépítése
-        modules = [
-            v.index
-            for v in self.graph.vs
-            if v["type"] == "module"
-            and get_module_category(self.graph, v.index) == "code_bearing"
-        ]  # [cite: 246]
-        n = len(modules)
-        if n == 0:
-            return 0.0
-
-        adj_matrix = np.zeros((n, n))
-        mod_to_idx = {m: i for i, m in enumerate(modules)}
-
-        for e in self.graph.es:
-            if e["label"] in [
-                "calls",
-                "references",
-                "inherits",
-                "implements",
-                "imports",
-            ]:
-                src_mod = self._get_module_of(e.source)
-                tgt_mod = self._get_module_of(e.target)
-                if (
-                    src_mod in mod_to_idx
-                    and tgt_mod in mod_to_idx
-                    and src_mod != tgt_mod
-                ):
-                    i, j = mod_to_idx[src_mod], mod_to_idx[tgt_mod]
-                    # Szimmetrikus szomszédsági mátrix
-                    adj_matrix[i, j] = 1.0
-                    adj_matrix[j, i] = 1.0
-
-        # Sajátértékek kiszámítása
-        eigenvalues = np.linalg.eigvals(adj_matrix)
-
-        # SE(G) = sum(|lambda_i|) [cite: 249]
-        se_g = np.sum(np.abs(eigenvalues))
-
-        # SEnorm(G) = SE(G) / |Vmod| [cite: 249]
-        return float(se_g / n)
-
-    def _get_module_of(self, node_id: int) -> int | None:
-        node = self.graph.vs[node_id]
-        if node["type"] == "module":
-            return node_id
-        for e in self.graph.es[self.graph.incident(node_id, mode="in")]:
-            if e["label"] == "contains":
-                return self._get_module_of(e.source)
-        return None
-
-
 class QMetric(GlobalMetric):
     def calculate(self) -> float:
         import numpy as np  # ide kell importálni, hogy ne zavarja a multiprocesssingot
