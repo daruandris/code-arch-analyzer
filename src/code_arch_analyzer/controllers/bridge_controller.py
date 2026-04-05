@@ -1,11 +1,14 @@
 import webview
 
-
 class BridgeController:
     def __init__(self):
         self._window = None
 
-    def save_graph_json(self, json_data):
+    # ==========================================
+    # DIALOG METHODS
+    # ==========================================
+
+    def save_graph_json(self, json_data: str) -> bool:
         if not self._window:
             return False
 
@@ -16,18 +19,20 @@ class BridgeController:
             save_filename="architecture_graph.json",
         )
 
-        if result:
-            save_path = result if isinstance(result, str) else result[0]
-            try:
-                with open(save_path, "w", encoding="utf-8") as f:
-                    f.write(json_data)
-                return True
-            except Exception as e:
-                print(f"Hiba a fájl mentésekor: {e}")
-                return False
-        return False
+        if not result:
+            return False
 
-    def select_folder(self):
+        save_path = result if isinstance(result, str) else result[0]
+        
+        try:
+            with open(save_path, "w", encoding="utf-8") as f:
+                f.write(json_data)
+            return True
+        except Exception as e:
+            print(f"Error saving the file: {e}")
+            return False
+
+    def select_folder(self) -> str | None:
         if not self._window:
             return None
 
@@ -35,6 +40,7 @@ class BridgeController:
             webview.FileDialog.FOLDER, allow_multiple=False
         )
 
-        if result:
-            return result[0] if isinstance(result, tuple) else result
-        return None
+        if not result:
+            return None
+            
+        return result[0] if isinstance(result, tuple) else result
