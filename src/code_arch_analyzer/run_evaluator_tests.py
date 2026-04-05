@@ -25,21 +25,21 @@ def get_random_projects(db_cursor, limit):
     return db_cursor.fetchall()
 
 def get_db_expectations(db_cursor, project_id):
+    # Kivettük az üres architekturális és csatolási metrikákat
     db_cursor.execute("""
         SELECT 
-            COMPLEXITY, 
-            COGNITIVE_COMPLEXITY, 
-            CODE_SMELLS, 
-            BUGS, 
-            VULNERABILITIES,
-            ARCH_VIOLATIONS,
-            SQALE_RATING,
-            RELIABILITY_RATING,
-            AFFERENT_COUPLINGS,
-            EFFERENT_COUPLINGS
-        FROM SONAR_MEASURES 
-        WHERE PROJECT_ID = ? 
-        ORDER BY ANALYSIS_KEY DESC 
+            sm.COMPLEXITY, 
+            sm.COGNITIVE_COMPLEXITY, 
+            sm.CODE_SMELLS, 
+            sm.BUGS, 
+            sm.VULNERABILITIES,
+            sm.SQALE_RATING,
+            sm.RELIABILITY_RATING,
+            sa.REVISION
+        FROM SONAR_MEASURES sm
+        LEFT JOIN SONAR_ANALYSIS sa ON sm.ANALYSIS_KEY = sa.ANALYSIS_KEY AND sm.PROJECT_ID = sa.PROJECT_ID
+        WHERE sm.PROJECT_ID = ? 
+        ORDER BY sm.ANALYSIS_KEY DESC 
         LIMIT 1
     """, (project_id,))
     measures = db_cursor.fetchone()
@@ -55,30 +55,27 @@ def get_db_expectations(db_cursor, project_id):
     top_smells = db_cursor.fetchall()
 
     if not measures:
-        return None
+        return None, None
 
-    return {
+    expectations = {
         "Quality Attributes (Sonar)": {
-            "Maintainability Rating (1=A, 5=E)": measures[6],
-            "Reliability Rating (1=A, 5=E)": measures[7],
-            "Cyclomatic Complexity": measures[0],
-            "Cognitive Complexity": measures[1],
-        },
-        "Architecture & Coupling (Sonar)": {
-            "Architecture Violations": measures[5],
-            "Afferent Couplings (Ca)": measures[8],
-            "Efferent Couplings (Ce)": measures[9],
+            "Maintainability Rating (1=A, 5=E)": measures[5], # SQALE_RATING
+            "Reliability Rating (1=A, 5=E)": measures[6],     # RELIABILITY_RATING
+            "Cyclomatic Complexity": measures[0],             # COMPLEXITY
+            "Cognitive Complexity": measures[1],              # COGNITIVE_COMPLEXITY
         },
         "Code Smells / Anti-patterns (Sonar)": {
-            "Total Code Smells": measures[2],
-            "Total Bugs": measures[3],
+            "Total Code Smells": measures[2],                 # CODE_SMELLS
+            "Total Bugs": measures[3],                        # BUGS
             "Top 5 Specific Smells (Rules)": [f"{r[0]}: {r[1]} db" for r in top_smells]
         }
     }
+    
+    revision_hash = measures[7] # REVISION az utolsó elem
+    return expectations, revision_hash
 
 def main():
     parser = argparse.ArgumentParser(description="Code Architecture Analyzer - DB Auto-Tester")
-    # Csak az n paraméter maradt, alapértelmezetten 1 projektet tesztel
     parser.add_argument("-n", type=int, default=1, help="Hány véletlenszerű projektet teszteljen az adatbázisból (alapértelmezett: 1)")
     args = parser.parse_args()
 
@@ -104,21 +101,33 @@ def main():
     for idx, (proj_id, proj_key, git_link) in enumerate(projects, 1):
         print(f"\n{'='*60}")
         print(f" TESZT {idx}/{args.n}: {proj_key}")
-        print(f" URL: {git_link}")
+        
+        db_expectations, revision_hash = get_db_expectations(cursor, proj_id)
+        
+        # ---------------------------------------------------------
+        # URL felépítése: Alap URL vs. Specifikus Commit URL
+        # ---------------------------------------------------------
+        if revision_hash:
+            exact_git_link = f"{git_link.rstrip('/')}/tree/{revision_hash}"
+            print(f" URL : {exact_git_link}")
+        else:
+            exact_git_link = git_link
+            print(f" URL (Legfrissebb branch): {exact_git_link}")
+            print(" [-] Figyelem: Nem található REVISION az adatbázisban, a legfrissebb kód lesz letöltve!")
+            
         print(f"{'='*60}")
 
-        db_expectations = get_db_expectations(cursor, proj_id)
-        
         captured_metrics = {}
         def test_callback(event):
             nonlocal captured_metrics
             if event.get("type") == "metrics":
                 captured_metrics = event.get("data", {})
 
-        print("\n[+] Elemzés indítása az eszközöddel (AI letiltva)...")
+        #print("\n[+] Elemzés indítása az eszközöddel (AI letiltva)...")
         try:
+            # Itt már az exact_git_link-et adjuk át az elemzőnek
             service.analyze_project(
-                path=git_link,
+                path=exact_git_link,
                 source_type="github",
                 use_ai=False,
                 event_callback=test_callback
@@ -150,7 +159,6 @@ def main():
             print("Nem érkezett metrika az eszköztől.")
 
     conn.close()
-    print("\nTesztelés sikeresen befejeződött.")
 
 if __name__ == "__main__":
     main()

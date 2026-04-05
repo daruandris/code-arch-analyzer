@@ -34,7 +34,7 @@ class AnalyzerService:
     def _report(self, pct: int, msg: str):
         if hasattr(self, "_event_callback") and self._event_callback:
             self._event_callback({"type": "progress", "progress": pct, "message": msg})
-        print(f"[Progress {pct}%] {msg}")
+        #print(f"[Progress {pct}%] {msg}")
 
     def analyze_project(
         self,
