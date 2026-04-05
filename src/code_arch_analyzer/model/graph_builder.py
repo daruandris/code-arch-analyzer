@@ -42,6 +42,14 @@ class GraphBuilder:
             self._graph.vs[v_idx]["type"] = node_type
             for k, v in kwargs.items():
                 self._graph.vs[v_idx][k] = v
+    
+    def update_node(self, node_id: str, **kwargs) -> None:
+        if node_id not in self._node_indices:
+            raise ValueError(f"Csomópont frissítése sikertelen, a node nem található: {node_id}")
+            
+        v_idx = self._node_indices[node_id]
+        for k, v in kwargs.items():
+            self._graph.vs[v_idx][k] = v
 
     def add_edge(self, src: str, trg: str, label: str, weight: int = 1) -> None:
         if label not in VALID_EDGE_TYPES:

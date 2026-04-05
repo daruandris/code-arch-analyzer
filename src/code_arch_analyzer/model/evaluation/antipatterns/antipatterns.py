@@ -52,57 +52,137 @@ class TheBlobAntiPattern(BaseAntiPattern):
 class LavaFlowAntiPattern(BaseAntiPattern):
     def detect(self) -> list[int]:
         violations = []
-        targets = self.graph.vs.select(type_in=["function", "method", "class"])
+        
+        targets = self.graph.vs.select(
+            type_in=["function", "method", "class", "abstractclass", "interface"]
+        )
+
+        # 1. Belépési pontok "lecsorgatása" a tartalmazási fán
+        safe_nodes = set()
+        queue = [v.index for v in self.graph.vs if v.attributes().get("is_entry_point", False)]
+        while queue:
+            curr = queue.pop(0)
+            safe_nodes.add(curr)
+            for edge_id in self.graph.incident(curr, mode="out"):
+                e = self.graph.es[edge_id]
+                if e["label"] == "contains":
+                    if e.target not in safe_nodes:
+                        queue.append(e.target)
+
+        # 2. L halmaz kiegészítése (öröklés és implementálás bevonása)
+        use_edge_labels = {
+            "calls", 
+            "references", 
+            "internal_api_call", 
+            "interop_call", 
+            "process_spawn", 
+            "message_exchange",
+            "inherits",   
+            "implements"  
+        }
+        
+        # 3. Framework metódusok védelme
+        framework_methods = {"__init__", "constructor", "main", "toString", "__str__", "render", "setup", "teardown"}
+
+        # --- 4. POLIMORFIZMUS VÉDELEM ELŐKÉSZÍTÉSE ---
+        # Először kigyűjtjük, hogy melyik osztálynak/interfésznek milyen nevű metódusai vannak
+        class_methods = {}
+        for cls in self.graph.vs.select(type_in=["class", "abstractclass", "interface"]):
+            methods = set()
+            for edge_id in self.graph.incident(cls.index, mode="out"):
+                e = self.graph.es[edge_id]
+                if e["label"] == "contains":
+                    child = self.graph.vs[e.target]
+                    if child["type"] in ("method", "function"):
+                        m_name = child.attributes().get("name")
+                        if m_name:
+                            methods.add(m_name)
+            class_methods[cls.index] = methods
 
         # Kezdeti állapot
         for v in targets:
-            in_deg = self.graph.degree(
-                v.index, mode="in"
-            )  # Leegyszerűsítve az InDegUse-t
-            # Heurisztika: 'main' nevezetűeket ne büntessük egyből
-            is_entry = v["name"] == "main" if "name" in v.attributes() else False
-            v["AntiPattern_LavaFlow_Risk"] = (
-                1.0 if in_deg == 0 and not is_entry else 0.0
-            )
+            in_edges = self.graph.incident(v.index, mode="in")
+            in_deg_use = sum(1 for e in in_edges if self.graph.es[e]["label"] in use_edge_labels)
+            
+            is_entry = (v.index in safe_nodes)
+            v_name = v.attributes().get("name")
+            is_framework_hook = (v_name in framework_methods)
+            
+            # --- Polimorfizmus vizsgálat (Hierarchikus felderítés) ---
+            is_polymorphic = False
+            if v["type"] in ("method", "function") and v_name:
+                for edge_id in in_edges:
+                    e = self.graph.es[edge_id]
+                    if e["label"] == "contains":
+                        parent_cls_idx = e.source
+                        
+                        # BFS bejárás felfelé az ősosztályok/interfészek felé
+                        anc_queue = [parent_cls_idx]
+                        visited_anc = {parent_cls_idx}
+                        
+                        while anc_queue and not is_polymorphic:
+                            curr_anc = anc_queue.pop(0)
+                            for p_edge_id in self.graph.incident(curr_anc, mode="out"):
+                                p_e = self.graph.es[p_edge_id]
+                                if p_e["label"] in ("inherits", "implements"):
+                                    ancestor_idx = p_e.target
+                                    if ancestor_idx not in visited_anc:
+                                        visited_anc.add(ancestor_idx)
+                                        anc_queue.append(ancestor_idx)
+                                        # Ha az ősnek van ilyen nevű metódusa, akkor ez felülírás!
+                                        if ancestor_idx in class_methods and v_name in class_methods[ancestor_idx]:
+                                            is_polymorphic = True
+                                            break
+                    if is_polymorphic:
+                        break
+
+            # Kockázat beállítása a védőhálók figyelembevételével
+            if in_deg_use == 0 and not is_entry and not is_framework_hook and not is_polymorphic:
+                v["AntiPattern_LavaFlow_Risk"] = 1.0
+            else:
+                v["AntiPattern_LavaFlow_Risk"] = 0.0
 
         # Terjedés vizsgálata (Iteratív megközelítés)
-        iterations = THRESHOLDS.get("LavaFlow_iterations", 5)
-        for _ in range(iterations):
+        max_iterations = THRESHOLDS.get("LavaFlow_iterations", 100)
+        
+        for _ in range(max_iterations):
+            changed = False
             new_risks = {}
+
             for w in targets:
                 in_edges = self.graph.incident(w.index, mode="in")
-                if not in_edges:
+                in_deg_use = sum(1 for e in in_edges if self.graph.es[e]["label"] in use_edge_labels)
+                
+                if in_deg_use == 0:
                     continue
-
-                risk_sum = 0
+                
+                risk_sum = 0.0
                 for edge_id in in_edges:
                     e = self.graph.es[edge_id]
                     if e["label"] == "calls":
                         u = self.graph.vs[e.source]
-                        risk_sum += (
-                            u.attributes().get("AntiPattern_LavaFlow_Risk", 0.0) or 0.0
-                        )
+                        risk_sum += u.attributes().get("AntiPattern_LavaFlow_Risk", 0.0) or 0.0
 
-                in_deg_use = len(
-                    [
-                        e
-                        for e in in_edges
-                        if self.graph.es[e]["label"] in ["calls", "references"]
-                    ]
-                )
-                if in_deg_use > 0:
-                    new_risks[w.index] = min(1.0, risk_sum / in_deg_use)
+                new_risk = min(1.0, risk_sum / in_deg_use)
+                current_risk = w.attributes().get("AntiPattern_LavaFlow_Risk", 0.0) or 0.0
+                
+                if abs(new_risk - current_risk) > 1e-5:
+                    new_risks[w.index] = new_risk
+                    changed = True
 
             # Frissítés
             for idx, r in new_risks.items():
                 self.graph.vs[idx]["AntiPattern_LavaFlow_Risk"] = r
 
+            if not changed:
+                break
+
+        # Szelekció (Kritikus kockázat R >= 0.7)
         for v in targets:
-            if v["AntiPattern_LavaFlow_Risk"] >= 0.7:
+            if (v.attributes().get("AntiPattern_LavaFlow_Risk", 0.0) or 0.0) >= 0.7:
                 violations.append(v.index)
 
         return violations
-
 
 class FunctionalDecompositionAntiPattern(BaseAntiPattern):
     def detect(self) -> dict:

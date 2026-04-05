@@ -83,24 +83,34 @@ class AIManager:
         try:
             data = json.loads(raw_json)
             edges = data.get("edges", [])
+            entry_points = data.get("entry_points", [])
 
-            if not edges:
-                print("[AI MANAGER] Az LLM nem talált új architekturális élt.")
+            if not edges and not entry_points:
+                print("[AI MANAGER] Az LLM nem talált új architekturális élt vagy belépési pontot.")
                 return
 
-            print(
-                f"[AI MANAGER] Sikeresen detektálva {len(edges)} darab szemantikai él!"
-            )
+            if edges:
+                print(f"[AI MANAGER] Sikeresen detektálva {len(edges)} darab szemantikai él!")
+                for edge in edges:
+                    src = edge.get("source_id")
+                    trg = edge.get("target_id")
+                    edge_type = edge.get("type")
+                    reason = edge.get("reason", "No reason provided")
 
-            for edge in edges:
-                src = edge.get("source_id")
-                trg = edge.get("target_id")
-                edge_type = edge.get("type")
-                reason = edge.get("reason", "No reason provided")
+                    if src and trg and edge_type:
+                        graph_builder.add_edge(src, trg, edge_type, weight=1)
+                        print(f"  + [{edge_type}] {src} -> {trg} (Indok: {reason})")
 
-                if src and trg and edge_type:
-                    graph_builder.add_edge(src, trg, edge_type, weight=1)
-                    print(f"  + [{edge_type}] {src} -> {trg} (Indok: {reason})")
+            if entry_points:
+                print(f"[AI MANAGER] Sikeresen detektálva {len(entry_points)} darab belépési pont!")
+                for ep in entry_points:
+                    node_id = ep.get("node_id")
+                    reason = ep.get("reason", "No reason provided")
+                    
+                    if node_id:
+                        # Frissítjük a csomópontot a gráfban
+                        graph_builder.update_node(node_id, is_entry_point=True)
+                        print(f"  * [Belépési pont] {node_id} (Indok: {reason})")
 
         except json.JSONDecodeError as e:
             print(f"[HIBA] Az AI válasza nem volt valid JSON. Részletek: {e!s}")
