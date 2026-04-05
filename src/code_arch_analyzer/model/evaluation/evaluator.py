@@ -72,7 +72,6 @@ class Evaluator:
         self._calculate_global_metrics()
         self._evaluate_rules()
         self._evaluate_antipatterns()
-        self._print_test_results()
 
     def _evaluate_rules(self):
         for rule_name, rule_instance in self.rules.items():
@@ -222,50 +221,3 @@ class Evaluator:
             "antipatterns": antipatterns,
             "attributes": attributes,
         }
-
-    def _print_test_results(self):
-        print("\n--- [ ÉRTÉKELÉS EREDMÉNYEI (TESZT) ] ---")
-
-        sc = self.score_calculator
-
-        # Függvényszintű
-        print(
-            f"P_ClustCoef    (Függvények átlagos kohéziója) : {sc.calculate_p_clustcoef():.2f}%"
-        )
-
-        # Osztályszintű (Határérték alapú)
-        # Osztályszintű (Kohézió)
-        print(
-            f"P_LCOM4         (Tökéletesen kohézív oszt.)    : {sc.calculate_p_lcom4():.2f}%"
-        )
-        print(
-            f"P_TCC           (Átlagos attribútum megosztás) : {sc.calculate_p_tcc():.2f}%"
-        )
-
-        # Modulszintű
-        print(
-            f"P_D             (Fő szekvenciától való táv.)   : {sc.calculate_p_d():.2f}%"
-        )
-        print(
-            f"P_Mr            (Moduláris arány)              : {sc.calculate_p_mr():.2f}%"
-        )
-
-        # globális
-        print(
-            f"P_PC            (Propagációs védettség)        : {sc.calculate_p_pc():.2f}%"
-        )
-        print(
-            f"P_ClustCcost    (Függőségek költséghatékonysága): {sc.calculate_p_clustcost():.2f}%"
-        )
-        print(
-            f"P_MQ            (Modulok minősége)             : {sc.calculate_p_mq():.2f}%"
-        )
-
-        print("----------------------------------------\n")
-
-        print("\n--- [ SZABÁLYOK ] ---")
-        for rule_name in self.rules:
-            passed = self.graph[f"{rule_name}_passed"]
-            status = "MEGFELELT" if passed else "MEGSÉRTVE"
-            print(f"{rule_name.ljust(25)} : {status}")
-        print("----------------------------------------\n")
