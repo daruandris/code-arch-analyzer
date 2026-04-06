@@ -5,6 +5,7 @@ class PathResolver:
     def __init__(self, supported_extensions: list, file_system):
         self.supported_extensions = supported_extensions
         self._file_system = file_system
+        self._resolution_cache = {}
 
     # ==========================================
     # MAIN RESOLUTION
@@ -15,6 +16,11 @@ class PathResolver:
         """
         Attempts to resolve an import string to a relative path within the project root.
         """
+        # Gyorsítótár ellenőrzése
+        cache_key = (current_dir, import_source)
+        if cache_key in self._resolution_cache:
+            return self._resolution_cache[cache_key]
+
         proj_root_norm = self._file_system.normpath(project_root_path)
 
         base_paths_to_check = self._generate_base_paths(
@@ -23,13 +29,16 @@ class PathResolver:
 
         full_path = self._find_existing_file(base_paths_to_check)
 
+        result = None
         if full_path:
             full_path_norm = self._file_system.normpath(full_path)
             if full_path_norm.startswith(proj_root_norm):
                 rel_path = self._file_system.relpath(full_path_norm, proj_root_norm)
-                return rel_path.replace("\\", "/")
+                result = rel_path.replace("\\", "/")
 
-        return None
+        # Eredmény mentése a gyorsítótárba
+        self._resolution_cache[cache_key] = result
+        return result
 
     # ==========================================
     # PATH GENERATION

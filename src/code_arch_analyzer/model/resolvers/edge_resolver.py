@@ -12,6 +12,7 @@ class EdgeResolver:
         self._file_system = file_system
         self.supported_extensions = SUPPORTED_EXTENSIONS
         self._resolution_map = {}
+        self._module_imports_map = {}
         self._external_modules = {}
         self._external_items = {}
         self._path_resolver = PathResolver(self.supported_extensions, self._file_system)
@@ -50,58 +51,45 @@ class EdgeResolver:
             n["id"] for n in graph_builder.iter_nodes() if n.get("type") == "import"
         }
 
+        # Gráf egyszeri szkennelése a releváns élekért
+        unresolved_calls = []
+        unresolved_attrs = []
+        inheritances = []
+
+        for src, trg, label, weight in graph_builder.iter_edges():
+            if label in ("implements", "inherits") and trg in import_node_ids:
+                inheritances.append((src, trg, label, weight))
+            elif label == "calls" and trg.startswith("UNRESOLVED_"):
+                unresolved_calls.append((src, trg, label, weight))
+            elif label == "references" and trg.startswith("UNRESOLVED_ATTR"):
+                unresolved_attrs.append((src, trg, label, weight))
+
         edges_to_delete = set()
         edges_to_add = set()
 
-        self._process_inheritance_phase(
-            graph_builder, ctx, import_node_ids, edges_to_delete
-        )
-        self._process_all_edges_phase(
-            graph_builder, ctx, import_node_ids, edges_to_delete, edges_to_add
-        )
+        # Fázis 1: Öröklődés
+        for src, trg, label, weight in inheritances:
+            new_targets = self._find_real_heritage_sources(trg, src, ctx, label)
+            if new_targets:
+                edges_to_delete.add((src, trg, label))
+                for new_trg in new_targets:
+                    ctx.implements_map.setdefault(src, []).append(new_trg)
+                    edges_to_add.add((src, new_trg, label, weight))
+
+        # Fázis 2: Hívások és Referenciák
+        for src, trg, label, weight in unresolved_calls:
+            edges_to_delete.add((src, trg, label))
+            resolved_target = self._resolve_call(trg, ctx, src)
+            target = resolved_target if resolved_target else trg
+            edges_to_add.add((src, target, "calls", weight))
+
+        for src, trg, label, weight in unresolved_attrs:
+            edges_to_delete.add((src, trg, label))
+            resolved_target = self._resolve_attr(trg, ctx, caller_id=src)
+            target = resolved_target if resolved_target else trg
+            edges_to_add.add((src, target, "references", weight))
 
         graph_builder.apply_edge_changes(list(edges_to_delete), list(edges_to_add))
-
-    def _process_inheritance_phase(
-        self, graph_builder, ctx, import_node_ids, edges_to_delete
-    ):
-        """Phase 1: Pre-resolves inheritance and interface implementations to update the lookup context."""
-        for src, trg, label, _ in graph_builder.iter_edges():
-            if label in ("implements", "inherits") and trg in import_node_ids:
-                new_targets = self._find_real_heritage_sources(trg, src, ctx, label)
-                if new_targets:
-                    edges_to_delete.add((src, trg, label))
-                    for new_trg in new_targets:
-                        ctx.implements_map.setdefault(src, []).append(new_trg)
-
-    def _process_all_edges_phase(
-        self, graph_builder, ctx, import_node_ids, edges_to_delete, edges_to_add
-    ):
-        """Phase 2: Final resolution of all dynamic edges (calls, references, and remaining inheritances)."""
-        for src, trg, label, weight in graph_builder.iter_edges():
-            # A) Resolve inheritance/implements
-            if label in ("implements", "inherits") and trg in import_node_ids:
-                new_targets = self._find_real_heritage_sources(trg, src, ctx, label)
-                if new_targets:
-                    for new_trg in new_targets:
-                        edges_to_add.add((src, new_trg, label, weight))
-                continue
-
-            # B) Resolve method/function calls
-            elif label == "calls" and trg.startswith("UNRESOLVED_"):
-                edges_to_delete.add((src, trg, label))
-                resolved_target = self._resolve_call(trg, ctx, src)
-                target = resolved_target if resolved_target else trg
-                edges_to_add.add((src, target, "calls", weight))
-
-            # C) Resolve attribute references
-            elif label == "references" and trg.startswith("UNRESOLVED_ATTR"):
-                edges_to_delete.add((src, trg, label))
-                resolved_target = self._resolve_attr(trg, ctx, caller_id=src)
-                target = resolved_target if resolved_target else trg
-                edges_to_add.add((src, target, "references", weight))
-
-            # D) Normal edges: Do nothing
 
     # ==========================================
     # CALL & REFERENCE RESOLUTION
@@ -176,15 +164,12 @@ class EdgeResolver:
         """Gathers potential receiver nodes based on imports, namespaces, or file extensions."""
         candidates = []
 
-        # 1. Try to resolve receiver based on imports (handles aliases and modules)
+        # 1. O(1) import feloldás
         if caller_id and "@" in caller_id:
             module_id = caller_id.split("@")[0]
-            for imp_node_id, resolved_names in self._resolution_map.items():
-                if (
-                    imp_node_id.startswith(f"{module_id}@")
-                    and receiver_name in resolved_names
-                ):
-                    candidates.append(resolved_names[receiver_name])
+            mod_imports = self._module_imports_map.get(module_id, {})
+            if receiver_name in mod_imports:
+                candidates.append(mod_imports[receiver_name])
 
         # 2. Check global namespace
         if not candidates:
@@ -273,7 +258,7 @@ class EdgeResolver:
         if caller_id:
             for c_id in valid_candidates:
                 class_id = ctx.parent_map.get(c_id)
-                if class_id and class_id in ctx.contains_map.get(caller_id, []):
+                if class_id and class_id in ctx.contains_map.get(caller_id, set()):
                     return c_id
 
             caller_class_id = ctx.parent_map.get(caller_id)
@@ -302,12 +287,9 @@ class EdgeResolver:
 
         if caller_id and "@" in caller_id:
             module_id = caller_id.split("@")[0]
-            for imp_node_id, resolved_names in self._resolution_map.items():
-                if (
-                    imp_node_id.startswith(f"{module_id}@")
-                    and target_name in resolved_names
-                ):
-                    return resolved_names[target_name]
+            mod_imports = self._module_imports_map.get(module_id, {})
+            if target_name in mod_imports:
+                return mod_imports[target_name]
 
         for lookup in (ctx.func_lookup, ctx.method_lookup):
             candidates = lookup.get(target_name, [])
@@ -363,38 +345,42 @@ class EdgeResolver:
     ):
         target_exports = export_registry[target_rel_path]
         linked_specific_item = False
+        source_module_id = imp["source_module_id"]
 
         for name in imp.get("names", []):
             if name in target_exports:
                 target_id = target_exports[name]
-                graph_builder.add_edge(imp["source_module_id"], target_id, "imports")
+                graph_builder.add_edge(source_module_id, target_id, "imports")
                 self._resolution_map.setdefault(imp["node_id"], {})[name] = target_id
+                self._module_imports_map.setdefault(source_module_id, {})[name] = target_id
                 linked_specific_item = True
 
         if not linked_specific_item:
-            graph_builder.add_edge(imp["source_module_id"], target_rel_path, "imports")
+            graph_builder.add_edge(source_module_id, target_rel_path, "imports")
             mod_name = imp.get("name")
             if mod_name:
-                self._resolution_map.setdefault(imp["node_id"], {})[mod_name] = (
-                    target_rel_path
-                )
+                self._resolution_map.setdefault(imp["node_id"], {})[mod_name] = target_rel_path
+                self._module_imports_map.setdefault(source_module_id, {})[mod_name] = target_rel_path
 
     def _handle_external_import(self, imp, graph_builder):
         lib_name = imp["source"]
         mod_id = self._get_or_create_ext_module(lib_name, graph_builder)
+        source_module_id = imp["source_module_id"]
 
         if imp.get("names"):
             for name in imp["names"]:
                 item_id = self._get_or_create_ext_item(
                     lib_name, name, mod_id, graph_builder
                 )
-                graph_builder.add_edge(imp["source_module_id"], item_id, "imports")
+                graph_builder.add_edge(source_module_id, item_id, "imports")
                 self._resolution_map.setdefault(imp["node_id"], {})[name] = item_id
+                self._module_imports_map.setdefault(source_module_id, {})[name] = item_id
         else:
-            graph_builder.add_edge(imp["source_module_id"], mod_id, "imports")
+            graph_builder.add_edge(source_module_id, mod_id, "imports")
             mod_name = imp.get("name")
             if mod_name:
                 self._resolution_map.setdefault(imp["node_id"], {})[mod_name] = mod_id
+                self._module_imports_map.setdefault(source_module_id, {})[mod_name] = mod_id
 
     # ==========================================
     # EXTERNAL ITEMS & UTILITIES

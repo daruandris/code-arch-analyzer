@@ -50,7 +50,7 @@ class GraphLookupContext:
         """Phase 2: Iterate edges to build structural maps (contains, implements)."""
         for src, trg, label, _ in edge_iterator:
             if label == "contains":
-                self.contains_map.setdefault(src, []).append(trg)
+                self.contains_map.setdefault(src, set()).add(trg)
                 self.parent_map[trg] = src
 
                 child_node = self.node_lookup.get(trg)
