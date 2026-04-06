@@ -209,4 +209,5 @@ DEFAULT_EXCLUDES = [
     "testutils",
     "*-test",
     "*-test-*",
+    "*-modules",
 ]

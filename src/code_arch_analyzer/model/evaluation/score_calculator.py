@@ -62,6 +62,31 @@ class ScoreCalculator:
             [v.attributes().get("Coreness", 0.0) or 0.0 for v in modules], default=0.0
         )
 
+    def _calculate_scaled_score(
+        self, components: list[tuple[float, float]], penalty: float = 0.0
+    ) -> float | None:
+        """
+        Dinamikusan felskálázza a súlyokat, ha valamelyik metrika hiányzik (None).
+        components: (eredeti_súly, metrika_értéke) párosok listája.
+        """
+        # Csak azokat tartjuk meg, ahol van kiszámolt adat
+        valid_components = [(w, v) for w, v in components if v is not None]
+
+        # Ha egyetlen részmetrika sincs, az adott minőségi attribútum sem értelmezhető
+        if not valid_components:
+            return None
+
+        total_weight = sum(w for w, v in valid_components)
+        if total_weight == 0.0:
+            return None
+
+        # Visszaskálázott értékek összege
+        scaled_score = sum((w / total_weight) * v for w, v in valid_components)
+
+        # Büntetések levonása
+        final_score = scaled_score - penalty
+        return max(0.0, min(100.0, final_score))
+
     # --- KRITIKUSSÁG (X) SZÁMÍTÁSA ---
 
     def _get_x_func(self, v: ig.Vertex) -> float:
@@ -184,20 +209,24 @@ class ScoreCalculator:
     # =========================================================
     # --- P_ NORMALIZÁLT METRIKÁK (LOKÁLIS ÉS MODULSZINTŰ) ---
     # =========================================================
-    def calculate_p_clustcoef(self) -> float:
+    def calculate_p_clustcoef(self) -> float | None:
         valid_funcs = [
             v
             for v in self.graph.vs
             if v["type"] in ["function", "method"]
-            and v.attributes().get("FO", 0.0) >= 2.0
+            and (v.attributes().get("FO") or 0.0) >= 2.0
         ]
 
         if not valid_funcs:
-            return 100.0
+            return None
 
-        total_cc = sum(v.attributes().get("ClustCoef", 0.0) or 0.0 for v in valid_funcs)
-        avg_cc = total_cc / len(valid_funcs)
+        cc_values = [v.attributes().get("ClustCoef") for v in valid_funcs]
+        valid_cc = [val for val in cc_values if val is not None]
 
+        if not valid_cc:
+            return None
+
+        avg_cc = sum(valid_cc) / len(valid_cc)
         return (1.0 - avg_cc) * 100.0
 
     def calculate_p_lcom4(self) -> float:
@@ -210,109 +239,92 @@ class ScoreCalculator:
         ]
 
         if not valid_classes:
-            return 100.0
+            return None
 
         total_score = 0.0
+        valid_count = 0
+
         for v in valid_classes:
-            lcom4 = max(1.0, v.attributes().get("LCOM4", 1.0))
+            lcom4_val = v.attributes().get("LCOM4")
+
+            # Kihagyjuk azokat az osztályokat, amiknek nincs metódusa (None lett az LCOM4)
+            if lcom4_val is None:
+                continue
+
+            lcom4 = max(1.0, lcom4_val)
             score = 100.0 * math.exp(-gamma * (lcom4 - 1.0))
             total_score += score
+            valid_count += 1
 
-        return total_score / len(valid_classes)
+        if valid_count == 0:
+            return None
+
+        return total_score / valid_count
 
     def calculate_p_tcc(self) -> float:
         valid_classes = [
             v
             for v in self._get_class_vertices()
-            if v.attributes().get("NOM", 0.0) >= 2.0
+            if (v.attributes().get("NOM") or 0.0) >= 2.0
         ]
 
         if not valid_classes:
-            return 100.0
+            return None
 
-        total_tcc = sum(
-            (
-                v.attributes().get("TCC")
-                if v.attributes().get("TCC") is not None
-                else 0.0
-            )
-            for v in valid_classes
-        )
+        tcc_values = [v.attributes().get("TCC") for v in valid_classes]
+        valid_tcc = [val for val in tcc_values if val is not None]
+
+        if not valid_tcc:
+            return None
+
         k = 4.5
-        avg = total_tcc / len(valid_classes)
+        avg = sum(valid_tcc) / len(valid_tcc)
         return (1 - math.exp(-k * avg)) * 100.0
 
     def calculate_p_d(self) -> float:
         modules = self._get_code_bearing_modules()
-        valid_modules = []
 
-        for m in modules:
-            class_count = sum(
-                1
-                for edge_id in self.graph.incident(m.index, mode="out")
-                if self.graph.es[edge_id]["label"] == "contains"
-                and self.graph.vs[self.graph.es[edge_id].target]["type"]
-                in ["class", "abstractclass", "interface"]
-            )
-            if class_count > 0:
-                valid_modules.append(m)
+        # Csak azokat a modulokat vesszük figyelembe, amelyeknek van értelmes D értéke
+        valid_d_values = [
+            v.attributes().get("D")
+            for v in modules
+            if v.attributes().get("D") is not None
+        ]
 
-        if not valid_modules:
-            return 100.0
+        if not valid_d_values:
+            return None
 
-        avg_d = sum(v.attributes().get("D", 0.0) for v in modules) / len(modules)
+        avg_d = sum(valid_d_values) / len(valid_d_values)
         return (1.0 - avg_d) * 100.0
-
-    def calculate_p_mr(self) -> float:
-        modules = self._get_code_bearing_modules()
-        if not modules:
-            return 100.0
-
-        kopt = 0.8  # [cite: 356]
-        total_score = 0.0
-        valid_count = 0
-
-        for v in modules:
-            mr = v.attributes().get("Mr", 0.0)
-            if mr == -1.0:  # Végtelen (nincs külső csatolás)
-                total_score += 100.0
-                valid_count += 1
-            elif mr >= 0:
-                total_score += 100.0 * (1.0 - math.exp(-kopt * mr))
-                valid_count += 1
-
-        if valid_count == 0:
-            return 100.0
-        return total_score / valid_count
 
     # ==================================
     # --- GLOBÁLIS METRIKÁK (P_G) ---
     # ==================================
 
     def calculate_p_pc(self) -> float:
-        pc = self.graph["PC"] if "PC" in self.graph.attributes() else 0.0
+        pc = self.graph["PC"] if "PC" in self.graph.attributes() else None
+        if pc is None:
+            return None
         return (1.0 - pc) * 100.0
 
     def calculate_p_clustcost(self) -> float:
-        clc = self.graph["ClustCost"] if "ClustCost" in self.graph.attributes() else 0.0
+        clc = (
+            self.graph["ClustCost"] if "ClustCost" in self.graph.attributes() else None
+        )
+        if clc is None:
+            return None
 
-        # Összes függvény/metódus a projektben
         v_func_total = len(
             [v for v in self.graph.vs if v["type"] in ["function", "method"]]
         )
+        e_call_unique = len(
+            set((e.source, e.target) for e in self.graph.es.select(label="calls"))
+        )
 
-        # Egyedi hívások megszámlálása
-        unique_calls = set()
-        for e in self.graph.es.select(label="calls"):
-            unique_calls.add((e.source, e.target))
-        e_call_unique = len(unique_calls)
-
-        # Ha nincs hívás, vagy nincs függvény -> Tökéletes költség (100%)
         if e_call_unique == 0 or v_func_total == 0:
-            return 100.0
+            return None
 
         lam = PARAMS.get("lambda_cost", 2)
-        # Az elméleti legrosszabb eset (minden hívás modulon kívüli) a viszonyítási alap
         max_possible_cost = e_call_unique * (v_func_total**lam)
 
         ratio = clc / max_possible_cost if max_possible_cost > 0 else 0.0
@@ -320,45 +332,39 @@ class ScoreCalculator:
         return max(0.0, min(100.0, score))
 
     def calculate_p_mq(self) -> float:
-        mq = self.graph["MQ"] if "MQ" in self.graph.attributes() else 0.0
-        v_mod = len(self._get_code_bearing_modules())
+        mq = self.graph["MQ"] if "MQ" in self.graph.attributes() else None
+        if mq is None:
+            return None
 
-        if v_mod == 0:
-            return 100.0
+        v_mod = len(self._get_code_bearing_modules())
+        if v_mod <= 1:
+            return None
 
         return (mq / v_mod) * 100.0
 
-    def calculate_p_cs(self) -> float:
-        cs = self.graph["CS"] if "CS" in self.graph.attributes() else 0.0
-        return max(0.0, (1.0 - cs) * 100.0)
-
     def calculate_p_degeneracy(self) -> float:
         deg = (
-            self.graph["Degeneracy"] if "Degeneracy" in self.graph.attributes() else 0.0
+            self.graph["Degeneracy"]
+            if "Degeneracy" in self.graph.attributes()
+            else None
         )
+        if deg is None:
+            return None
         v_mod = len(self._get_code_bearing_modules())
         delta = 1.0  # Hangolható
 
-        if v_mod == 0:
-            return 100.0
+        if v_mod <= 1:
+            return None
+
         return 100.0 * math.exp(-delta * (deg / v_mod))
 
     def calculate_p_q(self) -> float:
-        logical_units = [
-            v
-            for v in self.graph.vs
-            if v["type"] in ["class", "abstractclass", "function"]
-        ]
-        if not logical_units:
-            return 100.0
-        q = self.graph["Q"] if "Q" in self.graph.attributes() else 0.0
+        q = self.graph["Q"] if "Q" in self.graph.attributes() else None
+        if q is None:
+            return None
+
         alpha = 10.0
-
         return 100.0 * (1.0 / (1.0 + math.exp(-alpha * (q - 0.15))))
-
-    def calculate_p_dl(self) -> float:
-        dl_norm = self.graph["DL"] if "DL" in self.graph.attributes() else 0.0
-        return dl_norm * 100.0
 
     # =========================================================
     # --- VÉGSŐ MINŐSÉGI ATTRIBÚTUMOK (P1 - P7) ---
@@ -367,18 +373,15 @@ class ScoreCalculator:
     def calculate_p1_modularity(self) -> float:
         p_q = self.calculate_p_q()
         p_mq = self.calculate_p_mq()
-        p_dl = self.calculate_p_dl()
         p_clustcost = self.calculate_p_clustcost()
 
-        p1 = 0.35 * max(p_q, p_mq) + 0.35 * p_dl + 0.3 * p_clustcost
-        return max(0.0, min(100.0, p1))
+        components = [(0.35, p_q), (0.35, p_mq), (0.30, p_clustcost)]
+        return self._calculate_scaled_score(components)
 
-    def calculate_p2_complexity(self) -> float:
+    def calculate_p2_complexity(self) -> float | None:
         p_tcc = self.calculate_p_tcc()
         p_lcom4 = self.calculate_p_lcom4()
-        p_clustcoef = (
-            self.calculate_p_clustcoef()
-        )  # Dokumentumban PTCG-ként jelölve, valószínűleg ClustCoef
+        p_clustcoef = self.calculate_p_clustcoef()
 
         pen_cbo = self.get_global_metric_penalty(
             "CBO", THRESHOLDS["CBO_max"], ["class"]
@@ -390,17 +393,12 @@ class ScoreCalculator:
             "NOM", THRESHOLDS["NOM_max"], ["class", "interface", "abstractclass"]
         )
 
-        p2 = (
-            0.4 * p_tcc
-            + 0.3 * p_lcom4
-            + 0.3 * p_clustcoef
-            - 0.4 * pen_cbo
-            - 0.4 * pen_rfc
-            - 0.2 * pen_nom
-        )
-        return max(0.0, min(100.0, p2))
+        components = [(0.4, p_tcc), (0.3, p_lcom4), (0.3, p_clustcoef)]
+        total_penalty = 0.4 * pen_cbo + 0.4 * pen_rfc + 0.2 * pen_nom
 
-    def calculate_p3_understandability(self) -> float:
+        return self._calculate_scaled_score(components, penalty=total_penalty)
+
+    def calculate_p3_understandability(self) -> float | None:
         p_d = self.calculate_p_d()
         p_clustcoef = self.calculate_p_clustcoef()
 
@@ -411,13 +409,14 @@ class ScoreCalculator:
             "NOC", THRESHOLDS["NOC_max"], ["class"]
         )
 
-        p3 = 0.6 * p_d + 0.4 * p_clustcoef - 0.5 * pen_dit - 0.5 * pen_noc
-        return max(0.0, min(100.0, p3))
+        components = [(0.6, p_d), (0.4, p_clustcoef)]
+        total_penalty = 0.5 * pen_dit + 0.5 * pen_noc
 
-    def calculate_p4_reusability(self) -> float:
+        return self._calculate_scaled_score(components, penalty=total_penalty)
+
+    def calculate_p4_reusability(self) -> float | None:
         p_q = self.calculate_p_q()
         p_mq = self.calculate_p_mq()
-        p_dl = self.calculate_p_dl()
         p_clustcost = self.calculate_p_clustcost()
         p_d = self.calculate_p_d()
 
@@ -429,36 +428,33 @@ class ScoreCalculator:
             "Rule_ISP", ["interface", "abstractclass"]
         )
 
-        p4 = (
-            0.175 * max(p_q, p_mq)
-            + 0.175 * p_dl
-            + 0.15 * p_clustcost
-            + 0.5 * p_d
-            - pen_cbo
-            - pen_dip
-            - (pen_isp * 0.5)
-        )
-        return max(0.0, min(100.0, p4))
+        components = [(0.175, p_q), (0.175, p_mq), (0.15, p_clustcost), (0.5, p_d)]
+        total_penalty = pen_cbo + pen_dip + (pen_isp * 0.5)
 
-    def calculate_p5_adaptability(self) -> float:
+        return self._calculate_scaled_score(components, penalty=total_penalty)
+
+    def calculate_p5_adaptability(self) -> float | None:
         p_degeneracy = self.calculate_p_degeneracy()
         p_d = self.calculate_p_d()
         pen_cbo = self.get_global_metric_penalty(
             "CBO", THRESHOLDS["CBO_max"], ["class"]
         )
 
-        p5 = 0.7 * p_degeneracy + 0.3 * p_d - pen_cbo
-        return max(0.0, min(100.0, p5))
+        components = [(0.7, p_degeneracy), (0.3, p_d)]
+        total_penalty = pen_cbo
+
+        return self._calculate_scaled_score(components, penalty=total_penalty)
 
     def calculate_p6_testability(self) -> float:
         p_lcom4 = self.calculate_p_lcom4()
         p_tcc = self.calculate_p_tcc()
         pen_lod = self.get_global_rule_penalty("Rule_LoD", ["class"])
 
-        p6 = 0.5 * p_lcom4 + 0.5 * p_tcc - pen_lod
-        return max(0.0, min(100.0, p6))
+        components = [(0.5, p_lcom4), (0.5, p_tcc)]
 
-    def calculate_p7_resilience(self) -> float:
+        return self._calculate_scaled_score(components, penalty=pen_lod)
+
+    def calculate_p7_resilience(self) -> float | None:
         p_pc = self.calculate_p_pc()
         p_degeneracy = self.calculate_p_degeneracy()
 
@@ -467,8 +463,14 @@ class ScoreCalculator:
             "CBO", THRESHOLDS["CBO_max"], ["class"]
         )
 
-        p7_raw = 0.7 * p_pc + 0.3 * p_degeneracy - pen_sdp - pen_cbo
-        p7_raw = max(0.0, min(100.0, p7_raw))
+        components = [(0.7, p_pc), (0.3, p_degeneracy)]
+        total_penalty = pen_sdp + pen_cbo
+
+        p7_raw = self._calculate_scaled_score(components, penalty=total_penalty)
+
+        # Ha a _calculate_scaled_score None-t adott vissza, nem tudjuk tovább vizsgálni
+        if p7_raw is None:
+            return None
 
         # ADP szabály megsértésének ellenőrzése (csak a legvégén felez)
         adp_passed = (

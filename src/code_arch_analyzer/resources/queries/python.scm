@@ -1,28 +1,27 @@
-; -- Osztályok --
+; -- Class --
 (class_definition
   name: (identifier) @decl.class.name) @decl.class
 
-; -- Függvények és Metódusok --
+; -- Methods and functions --
 (function_definition
   name: (identifier) @decl.function.name) @decl.function
 
-; -- Attribútumok (Példány- és osztályváltozók) --
+; -- Attribute --
 (assignment
   left: (attribute
     attribute: (identifier) @decl.attribute.name) @decl.attribute)
 
-; -- Importok --
+; -- Import --
 (import_statement) @import.stmt
 (import_from_statement) @import.from_stmt
 
-; -- Hívások (Függvény és metódushívások) --
+; -- Calls --
 (call
   function: [
     (identifier) @call.target
     (attribute attribute: (identifier) @call.target)
   ]) @call.expr
 
-; -- Dekorátorok hívásként --
 (decorator
   [
     (identifier) @call.target
@@ -31,12 +30,12 @@
     (call function: (attribute attribute: (identifier) @call.target))
   ]) @call.decorator
 
-; -- Hivatkozások (Attribútumok olvasása) --
+; -- References --
 (attribute
   object: (_) @ref.receiver
   attribute: (identifier) @ref.attribute) @ref.expr
 
-; -- Globális (modul-szintű) változók --
+; -- Global variables --
 (module
   (expression_statement
     (assignment
@@ -50,5 +49,5 @@
   )
 )
 
-; -- Sima azonosítók (hivatkozások feloldásához) --
+; -- basic identifiers for resolving references --
 (identifier) @ref.identifier

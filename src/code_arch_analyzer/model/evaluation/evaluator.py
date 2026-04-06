@@ -31,7 +31,6 @@ class Evaluator:
             # I és D szigorúan Ca, Ce és A után!
             "I": InstabilityMetric(self.graph),
             "D": DistanceMetric(self.graph),
-            "Mr": MrMetric(self.graph),
             "ModuleBC": ModuleBCMetric(self.graph),
             "ModuleNR": ModuleNRMetric(self.graph),
             "Coreness": CorenessMetric(self.graph),
@@ -40,9 +39,7 @@ class Evaluator:
             "PC": PCMetric(self.graph),
             "ClustCost": ClustCostMetric(self.graph),
             "MQ": MQMetric(self.graph),
-            "Cs": CoreSizeMetric(self.graph),
             "Degeneracy": DegeneracyMetric(self.graph),
-            "DL": DLMetric(self.graph),
             "Q": QMetric(self.graph),
         }
 
@@ -117,7 +114,6 @@ class Evaluator:
 
     def get_frontend_metrics(self) -> dict:
 
-
         sc = self.score_calculator
 
         # 1. Normalizált alapmetrikák (P_ értékek)
@@ -126,14 +122,11 @@ class Evaluator:
             "P_LCOM4": sc.calculate_p_lcom4(),
             "P_TCC": sc.calculate_p_tcc(),
             "P_D": sc.calculate_p_d(),
-            "P_Mr": sc.calculate_p_mr(),
             "P_PC": sc.calculate_p_pc(),
             "P_ClustCost": sc.calculate_p_clustcost(),
             "P_MQ": sc.calculate_p_mq(),
-            "P_CS": sc.calculate_p_cs(),
             "P_Degeneracy": sc.calculate_p_degeneracy(),
             "P_Q": sc.calculate_p_q(),
-            "P_DL": sc.calculate_p_dl(),
         }
 
         # 2. Strukturális szabályok megfelelősége (True/False)

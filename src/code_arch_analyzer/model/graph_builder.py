@@ -11,7 +11,7 @@ class GraphBuilder:
     # ==========================================
     # INIT & INTERNAL UTILS
     # ==========================================
-    
+
     def __init__(self):
         self._graph = ig.Graph(directed=True)
         self._node_indices: Dict[str, int] = {}
@@ -61,11 +61,11 @@ class GraphBuilder:
             self._graph.vs[v_idx]["type"] = node_type
             for k, v in kwargs.items():
                 self._graph.vs[v_idx][k] = v
-    
+
     def update_node(self, node_id: str, **kwargs) -> None:
         if node_id not in self._node_indices:
             raise ValueError(f"Failed to update node, node not found: {node_id}")
-            
+
         v_idx = self._node_indices[node_id]
         for k, v in kwargs.items():
             self._graph.vs[v_idx][k] = v
@@ -108,10 +108,15 @@ class GraphBuilder:
         trg_idx = self._node_indices[trg]
 
         out_edges = self._graph.incident(src_idx, mode="out")
-        
+
         existing_eid = next(
-            (eid for eid in out_edges if self._graph.es[eid].target == trg_idx and self._graph.es[eid]["label"] == label),
-            None
+            (
+                eid
+                for eid in out_edges
+                if self._graph.es[eid].target == trg_idx
+                and self._graph.es[eid]["label"] == label
+            ),
+            None,
         )
 
         if existing_eid is not None:
@@ -184,22 +189,29 @@ class GraphBuilder:
         import_node_indices = {v.index for v in self._graph.vs if v["type"] == "import"}
 
         for v in self._graph.vs:
-            if v.index not in import_node_indices and not v["id"].startswith("UNRESOLVED_"):
+            if v.index not in import_node_indices and not v["id"].startswith(
+                "UNRESOLVED_"
+            ):
                 data = {k: val for k, val in v.attributes().items() if val is not None}
                 data.setdefault("label", data.get("name", str(data.get("id"))))
                 elements.append({"data": data})
 
         for i, e in enumerate(self._graph.es):
-            if e.source not in import_node_indices and e.target not in import_node_indices:
-                elements.append({
-                    "data": {
-                        "id": f"e{i}",
-                        "source": self._graph.vs[e.source]["id"],
-                        "target": self._graph.vs[e.target]["id"],
-                        "label": e["label"],
-                        "weight": e["weight"],
+            if (
+                e.source not in import_node_indices
+                and e.target not in import_node_indices
+            ):
+                elements.append(
+                    {
+                        "data": {
+                            "id": f"e{i}",
+                            "source": self._graph.vs[e.source]["id"],
+                            "target": self._graph.vs[e.target]["id"],
+                            "label": e["label"],
+                            "weight": e["weight"],
+                        }
                     }
-                })
+                )
 
         return {"elements": elements}
 
@@ -210,7 +222,9 @@ class GraphBuilder:
 
         # Stream nodes
         for v in self._graph.vs:
-            if v.index not in import_node_indices and not v["id"].startswith("UNRESOLVED_"):
+            if v.index not in import_node_indices and not v["id"].startswith(
+                "UNRESOLVED_"
+            ):
                 data = {k: val for k, val in v.attributes().items() if val is not None}
                 data.setdefault("label", data.get("name", str(data.get("id"))))
                 batch.append({"data": data})
@@ -221,16 +235,21 @@ class GraphBuilder:
 
         # Stream edges
         for i, e in enumerate(self._graph.es):
-            if e.source not in import_node_indices and e.target not in import_node_indices:
-                batch.append({
-                    "data": {
-                        "id": f"e{i}",
-                        "source": self._graph.vs[e.source]["id"],
-                        "target": self._graph.vs[e.target]["id"],
-                        "label": e["label"],
-                        "weight": e["weight"],
+            if (
+                e.source not in import_node_indices
+                and e.target not in import_node_indices
+            ):
+                batch.append(
+                    {
+                        "data": {
+                            "id": f"e{i}",
+                            "source": self._graph.vs[e.source]["id"],
+                            "target": self._graph.vs[e.target]["id"],
+                            "label": e["label"],
+                            "weight": e["weight"],
+                        }
                     }
-                })
+                )
 
                 if len(batch) >= batch_size:
                     yield {"elements": batch}
@@ -259,7 +278,9 @@ class GraphBuilder:
 
                 out_edges = self._graph.incident(v, mode="out")
                 contains_edges = [
-                    e_idx for e_idx in out_edges if self._graph.es[e_idx]["label"] == "contains"
+                    e_idx
+                    for e_idx in out_edges
+                    if self._graph.es[e_idx]["label"] == "contains"
                 ]
 
                 # Merge if the module contains exactly one child element
@@ -275,7 +296,9 @@ class GraphBuilder:
             if not merged_something:
                 break
 
-    def _merge_passthrough_module(self, parent_node: ig.Vertex, child_node: ig.Vertex) -> None:
+    def _merge_passthrough_module(
+        self, parent_node: ig.Vertex, child_node: ig.Vertex
+    ) -> None:
         """Handles the rewiring and naming logic for merging a passthrough module."""
         parent_attrs = parent_node.attributes()
         child_attrs = child_node.attributes()

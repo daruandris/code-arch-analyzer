@@ -3,6 +3,9 @@ from code_arch_analyzer.model.constants import LANGUAGE_EXTENSIONS
 
 
 class BaseParser(ABC):
+    # ==========================================
+    # INIT & MAIN PIPELINE
+    # ==========================================
     def __init__(self, file_system):
         self._file_system = file_system
         self._language = None
@@ -13,7 +16,8 @@ class BaseParser(ABC):
         self._graph_edges = []
         self._collected_nodes = []
 
-    def analyze_file(self, path: str, code: str) -> dict:
+    def analyze_file(self, path: str, code: str) -> dict | None:
+        """Main entry point to parse a file and extract its architectural elements."""
         if not self._language or not self._parser or not code:
             return None
 
@@ -25,42 +29,36 @@ class BaseParser(ABC):
         try:
             source_bytes = code.encode("utf-8")
         except Exception as e:
-            print(f"Hiba a kódolásakor ({path}): {e}")
-            raise RuntimeError(f"Hiba a kódolásakor ({path}): {e}") from e
+            print(f"Error encoding code for file ({path}): {e}")
+            raise RuntimeError(f"Error encoding code for file ({path}): {e}") from e
 
         tree = self._parser.parse(source_bytes)
         self._extract_data(tree)
 
-        ext = (
-            "." + path.rsplit(".", maxsplit=1)[-1].lower() if "." in path else "unknown"
-        )
-        node_language = "unknown"
-        for lang, exts in LANGUAGE_EXTENSIONS.items():
-            if ext in exts:
-                node_language = lang
-                break
-
-        final_nodes = []
-        for n in self._graph_nodes:
-            node_copy = n.copy()
-            if "ts_node" in node_copy:
-                del node_copy["ts_node"]
-            node_copy["language"] = node_language
-            final_nodes.append(node_copy)
+        node_language = self._determine_language(path)
+        final_nodes = self._clean_final_nodes(node_language)
 
         return {"nodes": final_nodes, "edges": self._graph_edges}
 
-    def _load_query(self, filename: str) -> str:
-        current_dir = self._file_system.dirname(__file__)
-        query_path = self._file_system.join_path(
-            current_dir, "..", "..", "resources", "queries", filename
+    def _determine_language(self, path: str) -> str:
+        ext = (
+            "." + path.rsplit(".", maxsplit=1)[-1].lower() if "." in path else "unknown"
         )
+        for lang, exts in LANGUAGE_EXTENSIONS.items():
+            if ext in exts:
+                return lang
+        return "unknown"
 
-        query_content = self._file_system.read_file(query_path)
-        if not query_content:
-            print(f"Figyelem: Nem található vagy üres a lekérdezés: {filename}")
-            raise ValueError(f"Nem található vagy üres a lekérdezés: {filename}")
-        return query_content
+    def _clean_final_nodes(self, node_language: str) -> list[dict]:
+        """Removes the raw tree-sitter node references and applies language tags."""
+        final_nodes = []
+        for n in self._graph_nodes:
+            node_copy = n.copy()
+            # Elegantly remove the ts_node if it exists without throwing KeyError
+            node_copy.pop("ts_node", None)
+            node_copy["language"] = node_language
+            final_nodes.append(node_copy)
+        return final_nodes
 
     def _extract_data(self, tree):
         self._process_nodes(tree)
@@ -70,6 +68,9 @@ class BaseParser(ABC):
         self._process_calls(tree)
         self._process_references(tree)
 
+    # ==========================================
+    # ABSTRACT DEFINITIONS & HOOKS
+    # ==========================================
     def _custom_pre_edges(self):
         pass
 
@@ -95,18 +96,33 @@ class BaseParser(ABC):
     def post_process(self, graph_builder):
         pass
 
-    def _find_node_by_name_and_type(self, name: str, valid_types: tuple):
+    # ==========================================
+    # HELPER METHODS
+    # ==========================================
+    def _load_query(self, filename: str) -> str:
+        current_dir = self._file_system.dirname(__file__)
+        query_path = self._file_system.join_path(
+            current_dir, "..", "..", "resources", "queries", filename
+        )
+
+        query_content = self._file_system.read_file(query_path)
+        if not query_content:
+            print(f"[WARNING] Query file not found or empty: {filename}")
+            raise ValueError(f"Query file not found or empty: {filename}")
+        return query_content
+
+    def _find_node_by_name_and_type(self, name: str, valid_types: tuple) -> str | None:
         for node in self._collected_nodes:
             if node.get("name") == name and node.get("type") in valid_types:
                 return node["id"]
         return None
 
-    def _find_target_by_name(self, name: str):
+    def _find_target_by_name(self, name: str) -> str | None:
         return self._find_node_by_name_and_type(
             name, ("function", "method", "class", "attribute")
         )
 
-    def _ensure_external_node(self, name: str, extra_nodes: list):
+    def _ensure_external_node(self, name: str, extra_nodes: list) -> str:
         ext_id = f"ext_item_{name}"
         exists = any(n["id"] == ext_id for n in self._graph_nodes) or any(
             n["id"] == ext_id for n in extra_nodes
@@ -122,7 +138,7 @@ class BaseParser(ABC):
             )
         return ext_id
 
-    def _find_graph_parent(self, node: dict):
+    def _find_graph_parent(self, node: dict) -> dict | None:
         current = node.get("ts_node").parent if node.get("ts_node") else None
         while current:
             for candidate in self._collected_nodes:
@@ -132,7 +148,10 @@ class BaseParser(ABC):
             current = current.parent
         return None
 
-    def _find_enclosing_caller(self, ts_node):
+    def _find_enclosing_node_by_types(
+        self, ts_node, valid_types: tuple, default_return=None
+    ) -> str | None:
+        """Generic method to walk up the AST and find the first matching node type."""
         current = ts_node.parent
         while current:
             for candidate in self._collected_nodes:
@@ -140,25 +159,21 @@ class BaseParser(ABC):
                 if (
                     c_node
                     and c_node.id == current.id
-                    and candidate.get("type") in ("function", "method", "class")
+                    and candidate.get("type") in valid_types
                 ):
                     return candidate["id"]
             current = current.parent
-        return self._module_name
+        return default_return
 
-    def _find_enclosing_class(self, ts_node):
-        current = ts_node.parent
-        while current:
-            for candidate in self._collected_nodes:
-                c_node = candidate.get("ts_node")
-                if (
-                    c_node
-                    and c_node.id == current.id
-                    and candidate.get("type") in ("class", "abstractclass", "interface")
-                ):
-                    return candidate["id"]
-            current = current.parent
-        return None
+    def _find_enclosing_caller(self, ts_node) -> str:
+        return self._find_enclosing_node_by_types(
+            ts_node, ("function", "method", "class"), default_return=self._module_name
+        )
+
+    def _find_enclosing_class(self, ts_node) -> str | None:
+        return self._find_enclosing_node_by_types(
+            ts_node, ("class", "abstractclass", "interface")
+        )
 
     def _is_known_attribute(self, class_id: str, attr_name: str) -> bool:
         expected_id = f"{class_id}@attribute_{attr_name}"
@@ -190,8 +205,7 @@ class BaseParser(ABC):
             else:
                 target_id = f"UNRESOLVED_FUNC:{target_name}:UNKNOWN:{arg_str}"
 
-        edge = (caller_id, target_id, "calls")
-        self._graph_edges.append(edge)
+        self._graph_edges.append((caller_id, target_id, "calls"))
 
     def _add_unresolved_reference(
         self, caller_id: str, class_id: str, target_name: str, receiver_name: str
@@ -200,10 +214,11 @@ class BaseParser(ABC):
         is_local = class_id and self._is_known_attribute(class_id, target_name)
 
         if receiver_name in self_keywords:
-            if is_local:
-                target_id = f"{class_id}@attribute_{target_name}"
-            else:
-                target_id = f"UNRESOLVED_ATTR:{target_name}:{class_id}"
+            target_id = (
+                f"{class_id}@attribute_{target_name}"
+                if is_local
+                else f"UNRESOLVED_ATTR:{target_name}:{class_id}"
+            )
         elif receiver_name:
             target_id = f"UNRESOLVED_ATTR:{target_name}:{receiver_name}"
         else:
@@ -219,7 +234,7 @@ class BaseParser(ABC):
         separator: str,
         prefix: str = "",
         start_parent_id: str | None = None,
-    ) -> str:
+    ) -> str | None:
         if not parts:
             return start_parent_id
 
@@ -227,20 +242,15 @@ class BaseParser(ABC):
         current_path = ""
 
         for part in parts:
-            if current_path:
-                current_path += separator + part
-            else:
-                current_path = part
-
+            current_path = f"{current_path}{separator}{part}" if current_path else part
             node_id = f"{prefix}{current_path}"
-            node_name = current_path
 
             exists = any(n["id"] == node_id for n in self._collected_nodes)
             if not exists:
                 self._collected_nodes.append(
                     {
                         "id": node_id,
-                        "name": node_name,
+                        "name": current_path,
                         "label": part,
                         "type": "module",
                         "is_exported": True,

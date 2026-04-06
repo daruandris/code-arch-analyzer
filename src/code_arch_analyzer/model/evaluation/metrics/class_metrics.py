@@ -185,7 +185,7 @@ class LCOM4Metric(NodeMetricWithInheritance):
                     methods.append(e.target)
 
         if not methods:
-            return 0.0
+            return None
 
         attributes = self._get_all_attributes(vertex_id)
 
@@ -294,7 +294,8 @@ class ClassBCMetric(NodeMetric):
             for v in self.graph.vs
             if v["type"] in ["class", "abstractclass", "interface"]
         ]
-        if not classes:
+        if len(classes) <= 2:  # <= 2 osztály esetén nincs közvetítő (Betweenness)
+            self._bc_cache = {c: None for c in classes}  # 0.0 helyett None
             return
 
         g_class_dep = ig.Graph(directed=True)

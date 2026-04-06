@@ -428,11 +428,11 @@ class App {
         if (subText) subText.innerText = message;
         
         if (titleText) {
-            if (percent < 5) titleText.innerText = "Letöltés és előkészítés...";
-            else if (percent < 50) titleText.innerText = "Kód beolvasása és elemzése...";
-            else if (percent < 70) titleText.innerText = "Összefüggések keresése...";
-            else if (percent < 85) titleText.innerText = "Metrikák és minőségvizsgálat...";
-            else titleText.innerText = "Gráf elrendezése és kirajzolása...";
+            if (percent < 5) titleText.innerText = "Downloading and preparing...";
+            else if (percent < 50) titleText.innerText = "Reading and parsing code...";
+            else if (percent < 70) titleText.innerText = "Finding relationships...";
+            else if (percent <= 85) titleText.innerText = "Metrics and quality analysis...";
+            else titleText.innerText = "Arranging and rendering graph...";
         }
     }
 
@@ -444,45 +444,61 @@ class App {
 
         // 1. Szoftverminőségi Attribútumok (P1-P7)
         html += `<div class="col-md-12 mb-2">
-                    <h6 class="fw-bold text-primary border-bottom pb-2">Szoftverminőségi Attribútumok (P1-P7)</h6>
+                    <h6 class="fw-bold text-primary border-bottom pb-2">Quality attributes (P1-P7)</h6>
                     <div class="row">`;
         for (const [key, val] of Object.entries(metrics.attributes || {})) {
-            const colorClass = val >= 80 ? "text-success fw-bold" : (val < 50 ? "text-danger fw-bold" : "text-warning fw-bold");
-            html += `<div class="col-md-4 mb-1"><span>${key.replace('_', ' ')}:</span> <span class="${colorClass} float-end">${val.toFixed(2)}%</span></div>`;
+            let displayVal = "-";
+            let colorClass = "text-muted fw-bold"; // Alapértelmezett, ha null
+
+            if (val !== null && val !== undefined) {
+                displayVal = `${val.toFixed(2)}%`;
+                colorClass = val >= 80 ? "text-success fw-bold" : (val < 50 ? "text-danger fw-bold" : "text-warning fw-bold");
+            }
+
+            html += `<div class="col-md-4 mb-1"><span>${key.replace('_', ' ')}:</span> <span class="${colorClass} float-end">${displayVal}</span></div>`;
         }
         html += `</div></div>`;
 
         // 2. Alapmetrikák (P_)
         html += `<div class="col-md-6">
-                    <h6 class="fw-bold text-secondary border-bottom pb-2">Alapmetrikák (P_)</h6>
+                    <h6 class="fw-bold text-secondary border-bottom pb-2">Normalized metrics (P_)</h6>
                     <ul class="list-unstyled">`;
         for (const [key, val] of Object.entries(metrics.percentages || {})) {
-            const colorClass = val >= 80 ? "text-success" : (val < 50 ? "text-danger" : "text-warning");
-            html += `<li><strong>${key}:</strong> <span class="${colorClass} float-end">${val.toFixed(2)}%</span></li>`;
+            let displayVal = "-";
+            let colorClass = "text-muted";
+
+            if (val !== null && val !== undefined) {
+                displayVal = `${val.toFixed(2)}%`;
+                colorClass = val >= 80 ? "text-success" : (val < 50 ? "text-danger" : "text-warning");
+            }
+
+            html += `<li><strong>${key}:</strong> <span class="${colorClass} float-end">${displayVal}</span></li>`;
         }
         html += `</ul></div>`;
 
         // 3. Szabályok és Antiminták
         html += `<div class="col-md-6">
-                    <h6 class="fw-bold text-secondary border-bottom pb-2">Szabályok és Antiminták</h6>
+                    <h6 class="fw-bold text-secondary border-bottom pb-2">Rules and antipatterns</h6>
                     <ul class="list-unstyled">`;
         for (const [rule, passed] of Object.entries(metrics.rules || {})) {
             const icon = passed ? '✅' : '❌';
             const colorClass = passed ? 'text-success' : 'text-danger';
-            const statusText = passed ? 'MEGFELELT' : 'MEGSÉRTVE';
+            const statusText = passed ? 'PASSED' : 'VIOLATED';
             html += `<li>${icon} <strong>${rule.replace('Rule_', '')}:</strong> <span class="${colorClass} float-end">${statusText}</span></li>`;
         }
         
-        html += `<li class="mt-3 text-muted fw-bold border-bottom mb-1">Globális Antiminták:</li>`;
+        html += `<li class="mt-3 text-muted fw-bold border-bottom mb-1">Global antipatterns:</li>`;
         for (const [ap, data] of Object.entries(metrics.antipatterns || {})) {
             if (ap.startsWith("Global_")) {
+                // Biztosítjuk, hogy a risk számként viselkedjen, még ha null is (bár az ap logikánál beállítottuk alapértelmezett 0.0-ra)
+                const riskVal = data.risk != null ? data.risk : 0.0;
                 const icon = data.violated ? '⚠️' : '✅';
                 const colorClass = data.violated ? 'text-danger fw-bold' : 'text-success';
-                html += `<li>${icon} <strong>${ap.replace('Global_', '')}:</strong> <span class="${colorClass} float-end">Kockázat: ${(data.risk * 100).toFixed(1)}%</span></li>`;
+                html += `<li>${icon} <strong>${ap.replace('Global_', '')}:</strong> <span class="${colorClass} float-end">Kockázat: ${(riskVal * 100).toFixed(1)}%</span></li>`;
             }
         }
         
-        html += `<li class="mt-3 text-muted fw-bold border-bottom mb-1">Csomóponti Antiminták (Érintett elemek):</li>`;
+        html += `<li class="mt-3 text-muted fw-bold border-bottom mb-1">Node antipatterns:</li>`;
         for (const [ap, count] of Object.entries(metrics.antipatterns || {})) {
             if (ap.startsWith("Node_")) {
                 const colorClass = count > 0 ? 'text-warning fw-bold' : 'text-success';
@@ -493,11 +509,12 @@ class App {
 
         // 4. Büntetések (Penalties)
         html += `<div class="col-md-12 mt-2">
-                    <h6 class="fw-bold text-secondary border-bottom pb-2">Alkalmazott Globális Büntetések</h6>
+                    <h6 class="fw-bold text-secondary border-bottom pb-2">Global penalties used in the equation</h6>
                     <div class="row">`;
         for (const [key, val] of Object.entries(metrics.penalties || {})) {
-            if (val > 0) {
-                html += `<div class="col-md-4 mb-1 text-danger"><span>${key.replace('Metric_', '').replace('Rule_', '')}:</span> <span class="float-end">-${val.toFixed(2)}%</span></div>`;
+            const safeVal = val !== null && val !== undefined ? val : 0.0;
+            if (safeVal > 0) {
+                html += `<div class="col-md-4 mb-1 text-danger"><span>${key.replace('Metric_', '').replace('Rule_', '')}:</span> <span class="float-end">-${safeVal.toFixed(2)}%</span></div>`;
             } else {
                 html += `<div class="col-md-4 mb-1 text-muted"><span>${key.replace('Metric_', '').replace('Rule_', '')}:</span> <span class="float-end">0.00%</span></div>`;
             }

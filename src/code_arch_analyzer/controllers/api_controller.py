@@ -11,6 +11,7 @@ api_bp = Blueprint("api", __name__)
 # HELPER METHODS
 # ==========================================
 
+
 def _extract_analysis_config(data: dict) -> dict:
     """Extracts and formats the configuration from the raw request payload."""
     return {
@@ -21,7 +22,7 @@ def _extract_analysis_config(data: dict) -> dict:
         "use_ai": data.get("use_ai", False),
         "ai_provider": data.get("ai_provider", "gemini"),
         "ai_model": data.get("ai_model", "gemini-2.5-flash"),
-        "ai_api_key": data.get("ai_api_key", "")
+        "ai_api_key": data.get("ai_api_key", ""),
     }
 
 
@@ -56,7 +57,7 @@ def _analyze_worker(q: queue.Queue, config: dict):
             ai_api_key=config["ai_api_key"],
             event_callback=q.put,
         )
-        
+
         _process_analysis_result(result, q)
 
     except Exception as e:
@@ -77,6 +78,7 @@ def _generate_response(q: queue.Queue):
 # ROUTES
 # ==========================================
 
+
 @api_bp.route("/default-excludes", methods=["GET"])
 def get_default_excludes():
     return jsonify({"excludes": AnalyzerService.get_default_excludes()})
@@ -93,9 +95,6 @@ def analyze():
     q = queue.Queue()
 
     # Start analysis in a separate thread to allow real-time streaming of the response
-    threading.Thread(
-        target=_analyze_worker,
-        args=(q, config)
-    ).start()
-    
+    threading.Thread(target=_analyze_worker, args=(q, config)).start()
+
     return Response(_generate_response(q), mimetype="application/x-ndjson")

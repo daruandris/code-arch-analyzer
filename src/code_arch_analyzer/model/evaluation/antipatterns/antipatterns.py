@@ -52,42 +52,56 @@ class TheBlobAntiPattern(BaseAntiPattern):
 class LavaFlowAntiPattern(BaseAntiPattern):
     def detect(self) -> list[int]:
         violations = []
-        
+
         targets = self.graph.vs.select(
             type_in=["function", "method", "class", "abstractclass", "interface"]
         )
 
         # 1. Belépési pontok "lecsorgatása" a tartalmazási fán
         safe_nodes = set()
-        queue = [v.index for v in self.graph.vs if v.attributes().get("is_entry_point", False)]
+        queue = [
+            v.index
+            for v in self.graph.vs
+            if v.attributes().get("is_entry_point", False)
+        ]
         while queue:
             curr = queue.pop(0)
             safe_nodes.add(curr)
             for edge_id in self.graph.incident(curr, mode="out"):
                 e = self.graph.es[edge_id]
-                if e["label"] == "contains":
-                    if e.target not in safe_nodes:
-                        queue.append(e.target)
+                if e["label"] == "contains" and  e.target not in safe_nodes:
+                    queue.append(e.target)
 
         # 2. L halmaz kiegészítése (öröklés és implementálás bevonása)
         use_edge_labels = {
-            "calls", 
-            "references", 
-            "internal_api_call", 
-            "interop_call", 
-            "process_spawn", 
+            "calls",
+            "references",
+            "internal_api_call",
+            "interop_call",
+            "process_spawn",
             "message_exchange",
-            "inherits",   
-            "implements"  
+            "inherits",
+            "implements",
         }
-        
+
         # 3. Framework metódusok védelme
-        framework_methods = {"__init__", "constructor", "main", "toString", "__str__", "render", "setup", "teardown"}
+        framework_methods = {
+            "__init__",
+            "constructor",
+            "main",
+            "toString",
+            "__str__",
+            "render",
+            "setup",
+            "teardown",
+        }
 
         # --- 4. POLIMORFIZMUS VÉDELEM ELŐKÉSZÍTÉSE ---
         # Először kigyűjtjük, hogy melyik osztálynak/interfésznek milyen nevű metódusai vannak
         class_methods = {}
-        for cls in self.graph.vs.select(type_in=["class", "abstractclass", "interface"]):
+        for cls in self.graph.vs.select(
+            type_in=["class", "abstractclass", "interface"]
+        ):
             methods = set()
             for edge_id in self.graph.incident(cls.index, mode="out"):
                 e = self.graph.es[edge_id]
@@ -102,12 +116,14 @@ class LavaFlowAntiPattern(BaseAntiPattern):
         # Kezdeti állapot
         for v in targets:
             in_edges = self.graph.incident(v.index, mode="in")
-            in_deg_use = sum(1 for e in in_edges if self.graph.es[e]["label"] in use_edge_labels)
-            
-            is_entry = (v.index in safe_nodes)
+            in_deg_use = sum(
+                1 for e in in_edges if self.graph.es[e]["label"] in use_edge_labels
+            )
+
+            is_entry = v.index in safe_nodes
             v_name = v.attributes().get("name")
-            is_framework_hook = (v_name in framework_methods)
-            
+            is_framework_hook = v_name in framework_methods
+
             # --- Polimorfizmus vizsgálat (Hierarchikus felderítés) ---
             is_polymorphic = False
             if v["type"] in ("method", "function") and v_name:
@@ -115,11 +131,11 @@ class LavaFlowAntiPattern(BaseAntiPattern):
                     e = self.graph.es[edge_id]
                     if e["label"] == "contains":
                         parent_cls_idx = e.source
-                        
+
                         # BFS bejárás felfelé az ősosztályok/interfészek felé
                         anc_queue = [parent_cls_idx]
                         visited_anc = {parent_cls_idx}
-                        
+
                         while anc_queue and not is_polymorphic:
                             curr_anc = anc_queue.pop(0)
                             for p_edge_id in self.graph.incident(curr_anc, mode="out"):
@@ -130,42 +146,56 @@ class LavaFlowAntiPattern(BaseAntiPattern):
                                         visited_anc.add(ancestor_idx)
                                         anc_queue.append(ancestor_idx)
                                         # Ha az ősnek van ilyen nevű metódusa, akkor ez felülírás!
-                                        if ancestor_idx in class_methods and v_name in class_methods[ancestor_idx]:
+                                        if (
+                                            ancestor_idx in class_methods
+                                            and v_name in class_methods[ancestor_idx]
+                                        ):
                                             is_polymorphic = True
                                             break
                     if is_polymorphic:
                         break
 
             # Kockázat beállítása a védőhálók figyelembevételével
-            if in_deg_use == 0 and not is_entry and not is_framework_hook and not is_polymorphic:
+            if (
+                in_deg_use == 0
+                and not is_entry
+                and not is_framework_hook
+                and not is_polymorphic
+            ):
                 v["AntiPattern_LavaFlow_Risk"] = 1.0
             else:
                 v["AntiPattern_LavaFlow_Risk"] = 0.0
 
         # Terjedés vizsgálata (Iteratív megközelítés)
         max_iterations = THRESHOLDS.get("LavaFlow_iterations", 100)
-        
+
         for _ in range(max_iterations):
             changed = False
             new_risks = {}
 
             for w in targets:
                 in_edges = self.graph.incident(w.index, mode="in")
-                in_deg_use = sum(1 for e in in_edges if self.graph.es[e]["label"] in use_edge_labels)
-                
+                in_deg_use = sum(
+                    1 for e in in_edges if self.graph.es[e]["label"] in use_edge_labels
+                )
+
                 if in_deg_use == 0:
                     continue
-                
+
                 risk_sum = 0.0
                 for edge_id in in_edges:
                     e = self.graph.es[edge_id]
                     if e["label"] == "calls":
                         u = self.graph.vs[e.source]
-                        risk_sum += u.attributes().get("AntiPattern_LavaFlow_Risk", 0.0) or 0.0
+                        risk_sum += (
+                            u.attributes().get("AntiPattern_LavaFlow_Risk", 0.0) or 0.0
+                        )
 
                 new_risk = min(1.0, risk_sum / in_deg_use)
-                current_risk = w.attributes().get("AntiPattern_LavaFlow_Risk", 0.0) or 0.0
-                
+                current_risk = (
+                    w.attributes().get("AntiPattern_LavaFlow_Risk", 0.0) or 0.0
+                )
+
                 if abs(new_risk - current_risk) > 1e-5:
                     new_risks[w.index] = new_risk
                     changed = True
@@ -183,6 +213,7 @@ class LavaFlowAntiPattern(BaseAntiPattern):
                 violations.append(v.index)
 
         return violations
+
 
 class FunctionalDecompositionAntiPattern(BaseAntiPattern):
     def detect(self) -> dict:
@@ -221,10 +252,12 @@ class SpaghettiCodeAntiPattern(BaseAntiPattern):
         v_class = self.graph.vs.select(type_in=["class"])
         v_func = self.graph.vs.select(type_in=["function", "method"])
 
-        pc = self.graph["PC"] if "PC" in self.graph.attributes() else 0.0
-        clust_cost = (
+        raw_pc = self.graph["PC"] if "PC" in self.graph.attributes() else 0.0
+        pc = raw_pc if raw_pc is not None else 0.0
+        raw_cc = (
             self.graph["ClustCost"] if "ClustCost" in self.graph.attributes() else 0.0
         )
+        clust_cost = raw_cc if raw_cc is not None else 0.0
 
         # Heurisztika a Threshold_ClustCost-ra: egyedi hívások száma alapján
         unique_calls = len(
@@ -254,7 +287,7 @@ class SpaghettiCodeAntiPattern(BaseAntiPattern):
         )  # [cite: 334]
 
         r_g = 0.4 * s_macro + 0.3 * s_micro + 0.3 * s_cycles  # [cite: 335]
-        self.graph["AntiPattern_Spaghetti_Risk"] = r_g
+        self.graph["AntiPattern_Spaghetti_risk"] = r_g
 
         return {"violated": r_g >= 0.7, "risk": r_g}
 

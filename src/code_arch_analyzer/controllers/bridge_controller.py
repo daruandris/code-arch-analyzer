@@ -1,5 +1,6 @@
 import webview
 
+
 class BridgeController:
     def __init__(self):
         self._window = None
@@ -23,7 +24,7 @@ class BridgeController:
             return False
 
         save_path = result if isinstance(result, str) else result[0]
-        
+
         try:
             with open(save_path, "w", encoding="utf-8") as f:
                 f.write(json_data)
@@ -42,5 +43,5 @@ class BridgeController:
 
         if not result:
             return None
-            
+
         return result[0] if isinstance(result, tuple) else result

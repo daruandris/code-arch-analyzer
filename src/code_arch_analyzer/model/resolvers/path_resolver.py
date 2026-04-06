@@ -16,7 +16,7 @@ class PathResolver:
         Attempts to resolve an import string to a relative path within the project root.
         """
         proj_root_norm = self._file_system.normpath(project_root_path)
-        
+
         base_paths_to_check = self._generate_base_paths(
             current_dir, import_source, proj_root_norm
         )
@@ -28,7 +28,7 @@ class PathResolver:
             if full_path_norm.startswith(proj_root_norm):
                 rel_path = self._file_system.relpath(full_path_norm, proj_root_norm)
                 return rel_path.replace("\\", "/")
-                
+
         return None
 
     # ==========================================
@@ -66,7 +66,7 @@ class PathResolver:
     # ==========================================
     def _find_existing_file(self, base_paths: list[str]) -> str | None:
         """
-        Iterates through the generated base paths and attempts to find an exact file, 
+        Iterates through the generated base paths and attempts to find an exact file,
         a file with a supported extension, or a directory acting as a module.
         Returns the first match.
         """
@@ -74,19 +74,19 @@ class PathResolver:
             # 1. Check for exact match
             if self._file_system.is_file(base_path):
                 return base_path
-                
+
             # 2. Check with supported extensions
             for ext in self.supported_extensions:
                 candidate = base_path + ext
                 if self._file_system.is_file(candidate):
                     return candidate
-                    
+
             # 3. Check if it's a directory containing __init__ or index files
             if self._file_system.is_dir(base_path):
                 dir_match = self._check_directory_for_module(base_path)
                 if dir_match:
                     return dir_match
-                    
+
         return None
 
     def _check_directory_for_module(self, base_path: str) -> str | None:
@@ -95,9 +95,9 @@ class PathResolver:
             candidate_init = self._file_system.join_path(base_path, f"__init__{ext}")
             if self._file_system.is_file(candidate_init):
                 return candidate_init
-                
+
             candidate_index = self._file_system.join_path(base_path, f"index{ext}")
             if self._file_system.is_file(candidate_index):
                 return candidate_index
-                
+
         return None

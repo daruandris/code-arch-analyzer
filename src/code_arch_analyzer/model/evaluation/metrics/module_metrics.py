@@ -3,9 +3,47 @@ from code_arch_analyzer.model.evaluation.metrics.base_metric import NodeMetric
 from code_arch_analyzer.model.evaluation.graph_utils import get_module_category
 from code_arch_analyzer.model.evaluation.config import PARAMS
 
+# ==========================================
+# UTILITIES
+# ==========================================
+
+
+def _get_class_of_node(graph: ig.Graph, node_id: int) -> int | None:
+    """Recursively traces up 'contains' edges to find the enclosing class of a node."""
+    node = graph.vs[node_id]
+    if node["type"] in ("class", "abstractclass", "interface"):
+        return node_id
+
+    for edge_id in graph.incident(node_id, mode="in"):
+        e = graph.es[edge_id]
+        if e["label"] == "contains":
+            return _get_class_of_node(graph, e.source)
+
+    return None
+
+
+def _get_module_of_node(graph: ig.Graph, node_id: int) -> int | None:
+    """Recursively traces up 'contains' edges to find the enclosing module of a node."""
+    node = graph.vs[node_id]
+    if node["type"] == "module":
+        return node_id
+
+    for edge_id in graph.incident(node_id, mode="in"):
+        e = graph.es[edge_id]
+        if e["label"] == "contains":
+            return _get_module_of_node(graph, e.source)
+
+    return None
+
+
+# ==========================================
+# BASE MODULE METRIC
+# ==========================================
+
 
 class ModuleMetricBase(NodeMetric):
     def _get_module_classes(self, module_id: int) -> set[int]:
+        """Collects all class, abstract class, and interface vertices within a module."""
         classes = set()
         queue = [module_id]
         visited = {module_id}
@@ -20,151 +58,13 @@ class ModuleMetricBase(NodeMetric):
                         visited.add(target)
                         queue.append(target)
                         target_type = self.graph.vs[target]["type"]
-                        if target_type in ["class", "abstractclass", "interface"]:
+                        if target_type in ("class", "abstractclass", "interface"):
                             classes.add(target)
+
         return classes
 
-
-class CaMetric(ModuleMetricBase):
-    def _get_class_of(self, node_id: int) -> int | None:
-        node = self.graph.vs[node_id]
-        if node["type"] in ["class", "abstractclass", "interface"]:
-            return node_id
-        for edge_id in self.graph.incident(node_id, mode="in"):
-            e = self.graph.es[edge_id]
-            if e["label"] == "contains":
-                return self._get_class_of(e.source)
-        return None
-
-    def calculate(self, vertex_id: int) -> float:
-        v = self.graph.vs[vertex_id]
-        if v["type"] != "module":
-            return None
-
-        v_m = {vertex_id}
-        queue = [vertex_id]
-        while queue:
-            curr = queue.pop(0)
-            for edge_id in self.graph.incident(curr, mode="out"):
-                e = self.graph.es[edge_id]
-                if e["label"] == "contains" and e.target not in v_m:
-                    v_m.add(e.target)
-                    queue.append(e.target)
-
-        external_dependents = set()
-
-        for node_id in v_m:
-            for edge_id in self.graph.incident(node_id, mode="in"):
-                e = self.graph.es[edge_id]
-                if e["label"] != "contains":
-                    source_id = e.source
-
-                    # Ha a függőséget okozó elem nincs benne a mi modulunkban
-                    if source_id not in v_m:
-                        source_class_id = self._get_class_of(source_id)
-                        if source_class_id is not None:
-                            external_dependents.add(source_class_id)
-
-        return float(len(external_dependents))
-
-
-class CeMetric(ModuleMetricBase):
-    def _get_class_of(self, node_id: int) -> int | None:
-        node = self.graph.vs[node_id]
-        if node["type"] in ["class", "abstractclass", "interface"]:
-            return node_id
-        for edge_id in self.graph.incident(node_id, mode="in"):
-            e = self.graph.es[edge_id]
-            if e["label"] == "contains":
-                return self._get_class_of(e.source)
-        return None
-
-    def calculate(self, vertex_id: int) -> float:
-        v = self.graph.vs[vertex_id]
-        if v["type"] != "module":
-            return None
-
-        # Itt ne csak az osztályokat, hanem a modul TELJES tartalmát lekérjük
-        v_m = {vertex_id}
-        queue = [vertex_id]
-        while queue:
-            curr = queue.pop(0)
-            for edge_id in self.graph.incident(curr, mode="out"):
-                e = self.graph.es[edge_id]
-                if e["label"] == "contains" and e.target not in v_m:
-                    v_m.add(e.target)
-                    queue.append(e.target)
-
-        external_dependencies = set()
-
-        for node_id in v_m:
-            for edge_id in self.graph.incident(node_id, mode="out"):
-                e = self.graph.es[edge_id]
-                if e["label"] != "contains":
-                    target_id = e.target
-
-                    # Ha a célpont nincs benne a mi modulunkban
-                    if target_id not in v_m:
-                        target_class_id = self._get_class_of(target_id)
-                        if target_class_id is not None:
-                            external_dependencies.add(target_class_id)
-
-        return float(len(external_dependencies))
-
-
-class InstabilityMetric(ModuleMetricBase):
-    def calculate(self, vertex_id: int) -> float:
-        v = self.graph.vs[vertex_id]
-        if v["type"] != "module":
-            return None
-
-        ca = v.attributes().get("Ca", 0.0)
-        ce = v.attributes().get("Ce", 0.0)
-
-        total = ca + ce
-        if total > 0:
-            return float(ce / total)
-        return 0.0
-
-
-class AbstractnessMetric(ModuleMetricBase):
-    def calculate(self, vertex_id: int) -> float:
-        v = self.graph.vs[vertex_id]
-        if v["type"] != "module":
-            return None
-
-        c_m = self._get_module_classes(vertex_id)
-        total_classes = len(c_m)
-
-        if total_classes == 0:
-            return 0.0
-
-        abstract_count = sum(
-            1
-            for cid in c_m
-            if self.graph.vs[cid]["type"] in ["abstractclass", "interface"]
-        )
-
-        return float(abstract_count / total_classes)
-
-
-class DistanceMetric(ModuleMetricBase):
-    def calculate(self, vertex_id: int) -> float:
-        v = self.graph.vs[vertex_id]
-        if v["type"] != "module":
-            return None
-
-        if get_module_category(self.graph, vertex_id) != "code_bearing":
-            return None
-
-        a = v.attributes().get("A", 0.0)
-        i = v.attributes().get("I", 0.0)
-
-        return float(abs(a + i - 1.0))
-
-
-class MrMetric(ModuleMetricBase):
-    def _get_v_m(self, module_id: int) -> set[int]:
+    def _get_module_nodes(self, module_id: int) -> set[int]:
+        """Collects all nodes contained transitively within a module."""
         v_m = {module_id}
         queue = [module_id]
         while queue:
@@ -176,38 +76,116 @@ class MrMetric(ModuleMetricBase):
                     queue.append(e.target)
         return v_m
 
-    def calculate(self, vertex_id: int) -> float:
+
+# ==========================================
+# SIMPLE MODULE METRICS
+# ==========================================
+
+
+class CaMetric(ModuleMetricBase):
+    def calculate(self, vertex_id: int) -> float | None:
         v = self.graph.vs[vertex_id]
         if v["type"] != "module":
             return None
 
-        if get_module_category(self.graph, vertex_id) != "code_bearing":
-            return None
-
-        v_m = self._get_v_m(vertex_id)
-        coh_edges = set()
-        coup_edges = set()
+        v_m = self._get_module_nodes(vertex_id)
+        external_dependents = set()
 
         for node_id in v_m:
-            for edge_id in self.graph.incident(node_id, mode="all"):
+            for edge_id in self.graph.incident(node_id, mode="in"):
                 e = self.graph.es[edge_id]
-                if e["label"] == "contains":
-                    continue
+                if e["label"] != "contains":
+                    source_id = e.source
 
-                src = e.source
-                tgt = e.target
+                    # If the source of the dependency is outside our module
+                    if source_id not in v_m:
+                        source_class_id = _get_class_of_node(self.graph, source_id)
+                        if source_class_id is not None:
+                            external_dependents.add(source_class_id)
 
-                if src in v_m and tgt in v_m:
-                    coh_edges.add(edge_id)
-                elif src in v_m or tgt in v_m:
-                    coup_edges.add(edge_id)
+        return float(len(external_dependents))
 
-        coh = len(coh_edges)
-        coup = len(coup_edges)
 
-        if coup > 0:
-            return float(coh / coup)
-        return -1.0
+class CeMetric(ModuleMetricBase):
+    def calculate(self, vertex_id: int) -> float | None:
+        v = self.graph.vs[vertex_id]
+        if v["type"] != "module":
+            return None
+
+        v_m = self._get_module_nodes(vertex_id)
+        external_dependencies = set()
+
+        for node_id in v_m:
+            for edge_id in self.graph.incident(node_id, mode="out"):
+                e = self.graph.es[edge_id]
+                if e["label"] != "contains":
+                    target_id = e.target
+
+                    # If the target of the dependency is outside our module
+                    if target_id not in v_m:
+                        target_class_id = _get_class_of_node(self.graph, target_id)
+                        if target_class_id is not None:
+                            external_dependencies.add(target_class_id)
+
+        return float(len(external_dependencies))
+
+
+class InstabilityMetric(ModuleMetricBase):
+    def calculate(self, vertex_id: int) -> float | None:
+        v = self.graph.vs[vertex_id]
+        if v["type"] != "module":
+            return None
+
+        ca = v.attributes().get("Ca", 0.0)
+        ce = v.attributes().get("Ce", 0.0)
+
+        total = ca + ce
+        if total == 0:
+            return None
+        return float(ce / total)
+
+
+class AbstractnessMetric(ModuleMetricBase):
+    def calculate(self, vertex_id: int) -> float | None:
+        v = self.graph.vs[vertex_id]
+        if v["type"] != "module":
+            return None
+
+        c_m = self._get_module_classes(vertex_id)
+        total_classes = len(c_m)
+
+        if total_classes == 0:
+            return None
+
+        abstract_count = sum(
+            1
+            for cid in c_m
+            if self.graph.vs[cid]["type"] in ("abstractclass", "interface")
+        )
+
+        return float(abstract_count / total_classes)
+
+
+class DistanceMetric(ModuleMetricBase):
+    def calculate(self, vertex_id: int) -> float | None:
+        v = self.graph.vs[vertex_id]
+        if (
+            v["type"] != "module"
+            or get_module_category(self.graph, vertex_id) != "code_bearing"
+        ):
+            return None
+
+        a = v.attributes().get("A")
+        i = v.attributes().get("I")
+        if a is None or i is None:
+            return None
+
+        return float(abs(a + i - 1.0))
+
+
+# ==========================================
+# GRAPH-BASED (CACHED) MODULE METRICS
+# ==========================================
 
 
 class ModuleBCMetric(ModuleMetricBase):
@@ -215,46 +193,31 @@ class ModuleBCMetric(ModuleMetricBase):
         super().__init__(graph)
         self._bc_cache = None
 
-    def _get_module_content(self, module_id: int) -> set[int]:
-        content = set()
-        queue = [module_id]
-        visited = {module_id}
-        while queue:
-            curr = queue.pop(0)
-            for edge_id in self.graph.incident(curr, mode="out"):
-                e = self.graph.es[edge_id]
-                if e["label"] == "contains":
-                    target = e.target
-                    if target not in visited:
-                        visited.add(target)
-                        queue.append(target)
-                        content.add(target)
-        return content
-
     def _build_cache(self):
-        self._bc_cache = {}
         leaf_modules = [
             v.index
             for v in self.graph.vs
             if v["type"] == "module"
             and get_module_category(self.graph, v.index) == "code_bearing"
         ]
+
         if not leaf_modules:
+            self._bc_cache = {}
             return
 
         g_mod_dep = ig.Graph(directed=True)
         g_mod_dep.add_vertices(len(leaf_modules))
         mod_to_idx = {m: i for i, m in enumerate(leaf_modules)}
-        node_to_mod = {}
 
-        for m in leaf_modules:
-            for node in self._get_module_content(m):
-                node_to_mod[node] = m
+        # Map nodes directly to their modules
+        node_to_mod = {
+            node: m for m in leaf_modules for node in self._get_module_nodes(m)
+        }
 
         edge_weights = {}
         target_labels = {"calls", "references", "inherits", "implements"}
 
-        # Tényleges tartalom közötti függőségek keresése
+        # Search for dependencies between actual module contents
         for src_node, src_mod in node_to_mod.items():
             for edge_id in self.graph.incident(src_node, mode="out"):
                 e = self.graph.es[edge_id]
@@ -267,13 +230,14 @@ class ModuleBCMetric(ModuleMetricBase):
                             edge_weights[pair] = edge_weights.get(pair, 0.0) + 1.0
 
         edges = list(edge_weights.keys())
-        # Távolság inverz súlyozással (több kapcsolat = kisebb távolság)
+        # Inverse weighting (more connections = shorter distance)
         weights = [1.0 / w for w in edge_weights.values()]
 
         g_mod_dep.add_edges(edges)
 
         n = len(leaf_modules)
         norm_factor = max(1.0, float((n - 1) * (n - 2)))
+        self._bc_cache = {}
 
         if edges:
             bc_values = g_mod_dep.betweenness(weights=weights, directed=True)
@@ -291,9 +255,7 @@ class ModuleBCMetric(ModuleMetricBase):
         if self._bc_cache is None:
             self._build_cache()
 
-        if vertex_id in self._bc_cache:
-            return self._bc_cache[vertex_id]
-        return None
+        return self._bc_cache.get(vertex_id, 0.0)
 
 
 class ModuleNRMetric(ModuleMetricBase):
@@ -301,25 +263,16 @@ class ModuleNRMetric(ModuleMetricBase):
         super().__init__(graph)
         self._nr_cache = None
 
-    def _get_module_of(self, node_id: int) -> int | None:
-        # Felgöngyölíti az éleket a modulig
-        node = self.graph.vs[node_id]
-        if node["type"] == "module":
-            return node_id
-        for e in self.graph.es[self.graph.incident(node_id, mode="in")]:
-            if e["label"] == "contains":
-                return self._get_module_of(e.source)
-        return None
-
     def _build_cache(self):
-        self._nr_cache = {}
-        # Csak valós kódot tartalmazó modulok!
+        # Only consider modules that bear code
         modules = [
             v.index
             for v in self.graph.vs
             if get_module_category(self.graph, v.index) == "code_bearing"
         ]
+
         if not modules:
+            self._nr_cache = {}
             return
 
         g_imp = ig.Graph(directed=True)
@@ -328,22 +281,25 @@ class ModuleNRMetric(ModuleMetricBase):
 
         edges = []
         for e in self.graph.es.select(label="imports"):
-            src_mod = self._get_module_of(e.source)
-            tgt_mod = self._get_module_of(e.target)
+            src_mod = _get_module_of_node(self.graph, e.source)
+            tgt_mod = _get_module_of_node(self.graph, e.target)
             if src_mod in mod_to_idx and tgt_mod in mod_to_idx and src_mod != tgt_mod:
                 edges.append((mod_to_idx[src_mod], mod_to_idx[tgt_mod]))
 
         g_imp.add_edges(edges)
-        pr_values = g_imp.pagerank(damping=PARAMS.get("node_rank_damping", 0.85))
 
-        for i, m in enumerate(modules):
-            self._nr_cache[m] = float(pr_values[i])
+        damping = PARAMS.get("node_rank_damping", 0.85)
+        pr_values = g_imp.pagerank(damping=damping)
+
+        self._nr_cache = {m: float(pr_values[i]) for i, m in enumerate(modules)}
 
     def calculate(self, vertex_id: int) -> float | None:
         if get_module_category(self.graph, vertex_id) != "code_bearing":
             return None
+
         if self._nr_cache is None:
             self._build_cache()
+
         return self._nr_cache.get(vertex_id, 0.0)
 
 
@@ -352,23 +308,15 @@ class CorenessMetric(ModuleMetricBase):
         super().__init__(graph)
         self._coreness_cache = None
 
-    def _get_module_of(self, node_id: int) -> int | None:
-        node = self.graph.vs[node_id]
-        if node["type"] == "module":
-            return node_id
-        for e in self.graph.es[self.graph.incident(node_id, mode="in")]:
-            if e["label"] == "contains":
-                return self._get_module_of(e.source)
-        return None
-
     def _build_cache(self):
-        self._coreness_cache = {}
         modules = [
             v.index
             for v in self.graph.vs
             if get_module_category(self.graph, v.index) == "code_bearing"
         ]
+
         if not modules:
+            self._coreness_cache = {}
             return
 
         g_undir = ig.Graph(directed=False)
@@ -376,17 +324,18 @@ class CorenessMetric(ModuleMetricBase):
         mod_to_idx = {m: i for i, m in enumerate(modules)}
 
         edges = set()
-        # Minden érdemi kapcsolatot (hívás, referencia, öröklés, implementálás) felgöngyölítünk
+        # Roll up all meaningful relations (calls, references, inherits, implements)
         for e in self.graph.es:
-            if e["label"] in ["calls", "references", "inherits", "implements"]:
-                src_mod = self._get_module_of(e.source)
-                tgt_mod = self._get_module_of(e.target)
+            if e["label"] in ("calls", "references", "inherits", "implements"):
+                src_mod = _get_module_of_node(self.graph, e.source)
+                tgt_mod = _get_module_of_node(self.graph, e.target)
+
                 if (
                     src_mod in mod_to_idx
                     and tgt_mod in mod_to_idx
                     and src_mod != tgt_mod
                 ):
-                    # Irányítatlan él beszúrása
+                    # Insert undirected edge (order doesn't matter for k-core)
                     u, w = (
                         min(mod_to_idx[src_mod], mod_to_idx[tgt_mod]),
                         max(mod_to_idx[src_mod], mod_to_idx[tgt_mod]),
@@ -395,15 +344,18 @@ class CorenessMetric(ModuleMetricBase):
 
         g_undir.add_edges(list(edges))
 
-        # Az igraph beépített k-core algoritmusa tökéletes ide
+        # igraph's built in k-core algorithm
         coreness_values = g_undir.coreness()
 
-        for i, m in enumerate(modules):
-            self._coreness_cache[m] = float(coreness_values[i])
+        self._coreness_cache = {
+            m: float(coreness_values[i]) for i, m in enumerate(modules)
+        }
 
     def calculate(self, vertex_id: int) -> float | None:
         if get_module_category(self.graph, vertex_id) != "code_bearing":
             return None
+
         if self._coreness_cache is None:
             self._build_cache()
+
         return self._coreness_cache.get(vertex_id, 0.0)

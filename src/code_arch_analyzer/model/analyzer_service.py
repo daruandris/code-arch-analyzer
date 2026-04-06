@@ -13,6 +13,7 @@ from code_arch_analyzer.persistence.github_downloader import GithubDownloader
 # WORKER METHODS
 # ==========================================
 
+
 def _parse_file_worker(full_path: str, base_path: str, ext: str) -> dict | None:
     fs = FileSystem()
     factory = ParserFactory(fs)
@@ -88,19 +89,27 @@ class AnalyzerService:
                 with downloader.download_repo(path) as repo_path:
                     self._report(5, "GitHub repo downloaded. Preparing analysis...")
                     return self._run_analysis(
-                        repo_path, include, exclude, use_ai, 
-                        ai_provider, ai_model, ai_api_key
+                        repo_path,
+                        include,
+                        exclude,
+                        use_ai,
+                        ai_provider,
+                        ai_model,
+                        ai_api_key,
                     )
             except Exception as e:
-                raise RuntimeError(f"Failed to download or extract GitHub repo: {e!s}") from e
+                raise RuntimeError(
+                    f"Failed to download or extract GitHub repo: {e!s}"
+                ) from e
         else:
             if not self._file_system.is_dir(path):
-                raise ValueError(f"The specified local directory does not exist or is inaccessible: {path}")
-            
+                raise ValueError(
+                    f"The specified local directory does not exist or is inaccessible: {path}"
+                )
+
             self._report(5, "Scanning local files...")
             return self._run_analysis(
-                path, include, exclude, use_ai, 
-                ai_provider, ai_model, ai_api_key
+                path, include, exclude, use_ai, ai_provider, ai_model, ai_api_key
             )
 
     # ==========================================
@@ -108,8 +117,14 @@ class AnalyzerService:
     # ==========================================
 
     def _run_analysis(
-        self, path: str, include: list, exclude: list,
-        use_ai: bool, ai_provider: str, ai_model: str, ai_api_key: str
+        self,
+        path: str,
+        include: list,
+        exclude: list,
+        use_ai: bool,
+        ai_provider: str,
+        ai_model: str,
+        ai_api_key: str,
     ) -> dict:
         """
         Orchestrates the main steps of the code analysis pipeline.
@@ -122,7 +137,9 @@ class AnalyzerService:
         self._resolve_edges(path)
 
         # Phase 3 (55-70%): AI Semantic Analysis
-        self._run_ai_analysis(path, include, exclude, use_ai, ai_provider, ai_model, ai_api_key)
+        self._run_ai_analysis(
+            path, include, exclude, use_ai, ai_provider, ai_model, ai_api_key
+        )
 
         # Phase 4 (70-80%): Architectural evaluation
         self._evaluate_metrics()
@@ -138,16 +155,24 @@ class AnalyzerService:
             )
             for parser in self._parser_factory.get_unique_parsers():
                 parser.post_process(self._graph_builder)
-                
+
             self._graph_builder.collapse_passthrough_modules()
             self._report(55, "Static graph edges successfully connected.")
 
         except Exception as e:
-            raise RuntimeError(f"Post-processing of references or parsers failed: {e!s}") from e
+            raise RuntimeError(
+                f"Post-processing of references or parsers failed: {e!s}"
+            ) from e
 
     def _run_ai_analysis(
-        self, path: str, include: list, exclude: list,
-        use_ai: bool, ai_provider: str, ai_model: str, ai_api_key: str
+        self,
+        path: str,
+        include: list,
+        exclude: list,
+        use_ai: bool,
+        ai_provider: str,
+        ai_model: str,
+        ai_api_key: str,
     ):
         if not use_ai:
             self._report(70, "AI analysis disabled. Skipping step.")
@@ -169,7 +194,7 @@ class AnalyzerService:
                 self._graph_builder, path, include, exclude
             )
             self._report(70, "AI analysis completed successfully.")
-            
+
         except Exception as e:
             raise RuntimeError(f"AI-based edge detection failed: {e!s}") from e
 
@@ -179,14 +204,18 @@ class AnalyzerService:
         evaluator.evaluate()
 
         if hasattr(self, "_event_callback") and self._event_callback:
-            self._event_callback({"type": "metrics", "data": evaluator.get_frontend_metrics()})
+            self._event_callback(
+                {"type": "metrics", "data": evaluator.get_frontend_metrics()}
+            )
 
     def _generate_graph_stream(self) -> dict:
         self._report(85, "Generating Graph JSON for transfer...")
         try:
             return self._graph_builder.build_graph_stream(batch_size=2000)
         except Exception as e:
-            raise RuntimeError(f"Failed to convert graph to cytoscape format: {e!s}") from e
+            raise RuntimeError(
+                f"Failed to convert graph to cytoscape format: {e!s}"
+            ) from e
 
     # ==========================================
     # GRAPH PROCESSING
@@ -204,14 +233,16 @@ class AnalyzerService:
                 self.export_registry.setdefault(rel_path, {})[node["name"]] = node["id"]
 
             if node["type"] == "import":
-                self.pending_imports.append({
-                    "node_id": node["id"],
-                    "source_module_id": node.get("module_id", rel_path),
-                    "dir_path": dir_path,
-                    "source": node.get("import_source"),
-                    "names": node.get("imported_names", []),
-                    "name": node.get("name"),
-                })
+                self.pending_imports.append(
+                    {
+                        "node_id": node["id"],
+                        "source_module_id": node.get("module_id", rel_path),
+                        "dir_path": dir_path,
+                        "source": node.get("import_source"),
+                        "names": node.get("imported_names", []),
+                        "name": node.get("name"),
+                    }
+                )
 
         for source, target, label in result.get("edges", []):
             self._graph_builder.add_edge(source, target, label)
@@ -222,7 +253,9 @@ class AnalyzerService:
 
     def _scan_and_parse(self, path: str, include: list, exclude: list):
         try:
-            files_to_scan = list(self._file_system.scan_directory(path, include, exclude))
+            files_to_scan = list(
+                self._file_system.scan_directory(path, include, exclude)
+            )
         except Exception as e:
             raise RuntimeError(f"Failed to scan directory: {e!s}") from e
 
@@ -237,12 +270,11 @@ class AnalyzerService:
             self._parse_asynchronously(files_to_scan, path, total_files)
 
     def _parse_synchronously(self, files_to_scan: list, path: str, total_files: int):
-        processed = 0
-        for full_path in files_to_scan:
+        for processed, full_path in enumerate(files_to_scan, start=1):
             ext = self._file_system.get_extension(full_path)
             result = _parse_file_worker(full_path, path, ext)
-            processed += 1
             self._process_parsed_result(result, processed, total_files)
+
 
     def _parse_asynchronously(self, files_to_scan: list, path: str, total_files: int):
         with ProcessPoolExecutor(max_workers=self.max_workers) as executor:
@@ -252,12 +284,12 @@ class AnalyzerService:
                 future = executor.submit(_parse_file_worker, full_path, path, ext)
                 future_to_file[future] = full_path
 
-            processed = 0
-            for future in as_completed(future_to_file):
-                processed += 1
+            for processed, future in enumerate(as_completed(future_to_file), start=1):
                 self._process_parsed_result(future.result(), processed, total_files)
 
-    def _process_parsed_result(self, result: dict | None, processed: int, total_files: int):
+    def _process_parsed_result(
+        self, result: dict | None, processed: int, total_files: int
+    ):
         """
         Handles progress reporting and registers the parsed data into the graph.
         Shared between synchronous and asynchronous parsing.
@@ -268,11 +300,15 @@ class AnalyzerService:
 
         if not result:
             return
-            
+
         if "error" in result:
-            raise RuntimeError(f"Failed to parse '{result['rel_path']}': {result['error']}")
+            raise RuntimeError(
+                f"Failed to parse '{result['rel_path']}': {result['error']}"
+            )
 
         try:
             self._register_result(result)
         except Exception as e:
-            raise RuntimeError(f"Error registering graph elements for files: {e!s}") from e
+            raise RuntimeError(
+                f"Error registering graph elements for files: {e!s}"
+            ) from e

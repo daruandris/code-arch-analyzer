@@ -4,6 +4,9 @@ from code_arch_analyzer.model.parsers.base_parser import BaseParser
 
 
 class PYParser(BaseParser):
+    # ==========================================
+    # INIT
+    # ==========================================
     def __init__(self, file_system):
         super().__init__(file_system)
         self._language = Language(tspython.language())
@@ -20,17 +23,19 @@ class PYParser(BaseParser):
             "abstractmethod",
         }
 
+    # ==========================================
+    # NODE PROCESSING
+    # ==========================================
     def _process_nodes(self, tree):
         if not self._query:
             return
+
         self._imported_names = set()
-        query_cursor = QueryCursor(self._query)
-        matches = query_cursor.matches(tree.root_node)
-        processed_ids = set()
 
         parts = self._module_name.split("/")
         self._module_name = self._build_module_hierarchy(parts, separator="/")
 
+        # Register the module itself
         self._collected_nodes.append(
             {
                 "id": self._module_name,
@@ -40,6 +45,13 @@ class PYParser(BaseParser):
                 "ts_node": tree.root_node,
             }
         )
+
+        query_cursor = QueryCursor(self._query)
+        matches = query_cursor.matches(tree.root_node)
+        self._handle_matched_nodes(matches)
+
+    def _handle_matched_nodes(self, matches):
+        processed_ids = set()
 
         for _, match_dict in matches:
             for tag, nodes in match_dict.items():
@@ -55,34 +67,40 @@ class PYParser(BaseParser):
                         continue
 
                     details = self._create_node_details(tag, node, match_dict)
-                    if details:
-                        if details["type"] == "attribute":
-                            class_id = self._find_enclosing_class(node)
-                            node_id = (
-                                f"{class_id}@attribute_{details['name']}"
-                                if class_id
-                                else f"{self._module_name}@attribute_{details['name']}"
-                            )
-                        else:
-                            node_id = f"{self._module_name}@{node.id}"
+                    if not details:
+                        continue
 
-                        if any(n["id"] == node_id for n in self._collected_nodes):
-                            continue
+                    # Determine node ID based on context
+                    if details["type"] == "attribute":
+                        class_id = self._find_enclosing_class(node)
+                        node_id = (
+                            f"{class_id}@attribute_{details['name']}"
+                            if class_id
+                            else f"{self._module_name}@attribute_{details['name']}"
+                        )
+                    else:
+                        node_id = f"{self._module_name}@{node.id}"
 
-                        processed_ids.add(node.id)
-                        details["id"] = node_id
-                        details["ts_node"] = node
-                        details.setdefault("is_exported", True)
+                    # Prevent duplicates
+                    if any(n["id"] == node_id for n in self._collected_nodes):
+                        continue
 
-                        if details["type"] in ("class", "abstractclass", "interface"):
-                            details["heritage"] = self._extract_heritage(node)
-                            details["type"] = self._determine_class_type(
-                                node, details["heritage"]
-                            )
+                    processed_ids.add(node.id)
+                    details["id"] = node_id
+                    details["ts_node"] = node
+                    details.setdefault("is_exported", True)
 
-                        self._collected_nodes.append(details)
+                    if details["type"] in ("class", "abstractclass", "interface"):
+                        details["heritage"] = self._extract_heritage(node)
+                        details["type"] = self._determine_class_type(
+                            node, details["heritage"]
+                        )
 
-    def _create_node_details(self, tag, node: Node, match_dict: dict):
+                    self._collected_nodes.append(details)
+
+    def _create_node_details(
+        self, tag: str, node: Node, match_dict: dict
+    ) -> dict | None:
         if tag == "decl.class":
             name_node = match_dict.get("decl.class.name", [None])[0]
             name = name_node.text.decode("utf8") if name_node else "UnknownClass"
@@ -109,77 +127,78 @@ class PYParser(BaseParser):
 
         return None
 
-    def _extract_import(self, node: Node):
+    # ==========================================
+    # IMPORT EXTRACTION
+    # ==========================================
+    def _extract_import(self, node: Node) -> dict | None:
         if node.type == "import_statement":
-            names = []
-            for child in node.children:
-                if child.type == "dotted_name":
-                    names.append(child.text.decode("utf8"))
-                elif child.type == "aliased_import":
-                    orig = child.child_by_field_name("name")
-                    if orig:
-                        names.append(orig.text.decode("utf8"))
-            if not names:
-                return None
-
-            source_path = names[0].replace(".", "/")
-
-            return {
-                "name": names[0],
-                "type": "import",
-                "import_source": source_path,
-                "imported_names": [],
-            }
-
+            return self._extract_regular_import(node)
         elif node.type == "import_from_statement":
-            module_name_node = node.child_by_field_name("module_name")
-            raw_source = (
-                module_name_node.text.decode("utf8") if module_name_node else ""
-            )
+            return self._extract_from_import(node)
+        return None
 
-            leading_dots = len(raw_source) - len(raw_source.lstrip("."))
-            rest_of_source = raw_source.lstrip(".")
+    def _extract_regular_import(self, node: Node) -> dict | None:
+        names = []
+        for child in node.children:
+            if child.type == "dotted_name":
+                names.append(child.text.decode("utf8"))
+            elif child.type == "aliased_import":
+                orig = child.child_by_field_name("name")
+                if orig:
+                    names.append(orig.text.decode("utf8"))
 
-            if leading_dots > 0:
-                if leading_dots == 1:
-                    source_path = "./" + rest_of_source.replace(".", "/")
-                else:
-                    source_path = "../" * (leading_dots - 1) + rest_of_source.replace(
-                        ".", "/"
-                    )
+        if not names:
+            return None
+
+        source_path = names[0].replace(".", "/")
+        return {
+            "name": names[0],
+            "type": "import",
+            "import_source": source_path,
+            "imported_names": [],
+        }
+
+    def _extract_from_import(self, node: Node) -> dict:
+        module_name_node = node.child_by_field_name("module_name")
+        raw_source = module_name_node.text.decode("utf8") if module_name_node else ""
+
+        leading_dots = len(raw_source) - len(raw_source.lstrip("."))
+        rest_of_source = raw_source.lstrip(".")
+
+        # Handle relative imports
+        if leading_dots > 0:
+            if leading_dots == 1:
+                source_path = "./" + rest_of_source.replace(".", "/")
             else:
-                source_path = rest_of_source.replace(".", "/")
+                source_path = "../" * (leading_dots - 1) + rest_of_source.replace(
+                    ".", "/"
+                )
+        else:
+            source_path = rest_of_source.replace(".", "/")
 
-            if not source_path:
-                source_path = "unknown"
+        if not source_path:
+            source_path = "unknown"
 
-            names = []
-            for child in node.children:
-                if child.type == "dotted_name" and child != module_name_node:
-                    names.append(child.text.decode("utf8"))
-                elif child.type == "aliased_import":
-                    orig = child.child_by_field_name("name")
-                    if orig:
-                        names.append(orig.text.decode("utf8"))
+        names = []
+        for child in node.children:
+            if child.type == "dotted_name" and child != module_name_node:
+                names.append(child.text.decode("utf8"))
+            elif child.type == "aliased_import":
+                orig = child.child_by_field_name("name")
+                if orig:
+                    names.append(orig.text.decode("utf8"))
 
-            return {
-                "name": f"{raw_source}>" + ",".join(names),
-                "type": "import",
-                "import_source": source_path,
-                "imported_names": names,
-            }
-        return None
+        return {
+            "name": f"{raw_source}>" + ",".join(names),
+            "type": "import",
+            "import_source": source_path,
+            "imported_names": names,
+        }
 
-    def _find_import_by_name(self, name: str):
-        for node in self._collected_nodes:
-            if node.get("type") == "import":
-                if name in node.get("imported_names", []):
-                    return node["id"]
-                if node.get("import_source") == name:
-                    return node["id"]
-        return None
-
-    def _extract_heritage(self, node: Node):
+    # ==========================================
+    # HERITAGE & CLASS TYPING
+    # ==========================================
+    def _extract_heritage(self, node: Node) -> list:
         heritage = []
         args_node = node.child_by_field_name("superclasses")
         if args_node:
@@ -188,7 +207,7 @@ class PYParser(BaseParser):
                     heritage.append(("inherits", child.text.decode("utf8")))
         return heritage
 
-    def _determine_class_type(self, node: Node, heritage: list):
+    def _determine_class_type(self, node: Node, heritage: list) -> str:
         base_names = [h[1] for h in heritage]
 
         if "Protocol" in base_names or "typing.Protocol" in base_names:
@@ -208,7 +227,6 @@ class PYParser(BaseParser):
 
             if child.type == "function_definition":
                 func_node = child
-
             elif child.type == "decorated_definition":
                 for dec_child in child.children:
                     if dec_child.type == "decorator":
@@ -220,18 +238,7 @@ class PYParser(BaseParser):
 
             if func_node:
                 has_methods = True
-                func_body = func_node.child_by_field_name("body")
-
-                is_empty = False
-                if func_body:
-                    body_text = func_body.text.decode("utf8").strip()
-                    if (
-                        body_text in ("pass", "...")
-                        or "raise NotImplementedError" in body_text
-                    ):
-                        is_empty = True
-
-                if not is_empty:
+                if not self._check_if_method_is_empty(func_node):
                     all_methods_empty = False
 
         if has_methods and all_methods_empty:
@@ -242,6 +249,18 @@ class PYParser(BaseParser):
 
         return "class"
 
+    def _check_if_method_is_empty(self, func_node: Node) -> bool:
+        """Checks if a python method consists entirely of 'pass', '...', or 'raise NotImplementedError'."""
+        func_body = func_node.child_by_field_name("body")
+        if not func_body:
+            return False
+
+        body_text = func_body.text.decode("utf8").strip()
+        return body_text in ("pass", "...") or "raise NotImplementedError" in body_text
+
+    # ==========================================
+    # EDGE BUILDING
+    # ==========================================
     def _build_edges(self):
         extra_nodes = []
         for node in self._collected_nodes:
@@ -265,11 +284,11 @@ class PYParser(BaseParser):
 
                     if not target_id:
                         target_id = self._find_import_by_name(heritage_name)
-
                     if not target_id:
                         target_id = self._ensure_external_node(
                             heritage_name, extra_nodes
                         )
+
                     self._graph_edges.append((node["id"], target_id, rel_type))
 
             self._graph_edges.append((parent_id, node["id"], "contains"))
@@ -277,9 +296,13 @@ class PYParser(BaseParser):
 
         self._graph_nodes.extend(extra_nodes)
 
+    # ==========================================
+    # CALLS & REFERENCES
+    # ==========================================
     def _process_calls(self, tree):
         if not self._query:
             return
+
         query_cursor = QueryCursor(self._query)
         matches = query_cursor.matches(tree.root_node)
 
@@ -337,7 +360,7 @@ class PYParser(BaseParser):
 
         self._graph_edges.append((caller_id, target_id, "calls"))
 
-    def _get_decorator_caller_id(self, decorator_node: Node):
+    def _get_decorator_caller_id(self, decorator_node: Node) -> str | None:
         parent = decorator_node.parent
         if parent and parent.type == "decorated_definition":
             for child in parent.children:
@@ -353,6 +376,7 @@ class PYParser(BaseParser):
     def _process_references(self, tree):
         if not self._query:
             return
+
         query_cursor = QueryCursor(self._query)
         matches = query_cursor.matches(tree.root_node)
 
@@ -371,9 +395,10 @@ class PYParser(BaseParser):
                     self._add_unresolved_reference(
                         caller_id, class_id, target_name, receiver
                     )
+
             if "ref.identifier" in match_dict:
                 for node in match_dict["ref.identifier"]:
-                    # Kihagyjuk, ha ezt az azonosítót épp meghívják (függvényhívás)
+                    # Skip if this identifier is actively being called (function call)
                     if (
                         node.parent
                         and node.parent.type == "call"
@@ -384,7 +409,7 @@ class PYParser(BaseParser):
                     target_name = node.text.decode("utf8")
                     caller_id = self._find_enclosing_caller(node)
 
-                    # A: Megvan-e a modul lokális globális változói között?
+                    # A: Is it among the local global variables of the module?
                     local_attr_id = self._find_node_by_name_and_type(
                         target_name, ("attribute",)
                     )
@@ -394,13 +419,16 @@ class PYParser(BaseParser):
                         if edge not in self._graph_edges:
                             self._graph_edges.append(edge)
 
-                    # B: Vagy esetleg importált név?
+                    # B: Or maybe it's an imported name?
                     elif target_name in getattr(self, "_imported_names", set()):
                         self._add_unresolved_reference(
                             caller_id, None, target_name, receiver_name=None
                         )
 
-    def _find_class_by_name(self, name: str):
+    # ==========================================
+    # UTILITIES
+    # ==========================================
+    def _find_class_by_name(self, name: str) -> str | None:
         base_name = name.rsplit(".", maxsplit=1)[-1]
         for node in self._collected_nodes:
             if node.get("name") == base_name and node.get("type") in (
@@ -411,7 +439,16 @@ class PYParser(BaseParser):
                 return node["id"]
         return None
 
-    def _is_method(self, node: Node):
+    def _find_import_by_name(self, name: str) -> str | None:
+        for node in self._collected_nodes:
+            if node.get("type") == "import":
+                if name in node.get("imported_names", []):
+                    return node["id"]
+                if node.get("import_source") == name:
+                    return node["id"]
+        return None
+
+    def _is_method(self, node: Node) -> bool:
         if not node:
             return False
 
@@ -422,4 +459,5 @@ class PYParser(BaseParser):
             if curr.type == "function_definition":
                 return False
             curr = curr.parent
+
         return False

@@ -38,7 +38,7 @@ class GraphLookupContext:
 
             if n_name:
                 self.name_to_id.setdefault(n_name, []).append(n_id)
-                
+
                 if n_type == "method":
                     self.method_lookup.setdefault(n_name, []).append(n_id)
                 elif n_type == "function":
@@ -56,11 +56,13 @@ class GraphLookupContext:
                 child_node = self.node_lookup.get(trg)
                 if child_node:
                     c_type, c_name = child_node.get("type"), child_node.get("name")
-                    
+
                     if c_type == "method":
-                        self.class_methods.setdefault(src, {}).setdefault(c_name, []).append(child_node)
+                        self.class_methods.setdefault(src, {}).setdefault(
+                            c_name, []
+                        ).append(child_node)
                     elif c_type == "attribute":
                         self.class_attrs.setdefault(src, {})[c_name] = trg
-                        
+
             elif label in ("implements", "inherits"):
                 self.implements_map.setdefault(src, []).append(trg)

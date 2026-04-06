@@ -84,12 +84,12 @@ export class GraphManager {
             // Szabálysértések megjelenítése
             if (data.violations && data.violations.length > 0) {
                 contentHtml += `<hr style="border-color: #555; margin: 6px 0;">
-                <strong style="color: #FF4D4D;">Szabálysértések:</strong><br>
+                <strong style="color: #FF4D4D;">Rule violations:</strong><br>
                 <span style="color: #FF8A8A;">${data.violations.join('<br>')}</span>`;
             } else if (metricsHtml) {
                 // Ha vannak metrikái, de nincs szabálysértés, az jó hír
                 contentHtml += `<hr style="border-color: #555; margin: 6px 0;">
-                <span style="color: #4CAF50;">✅ Nem sért architekturális szabályt.</span>`;
+                <span style="color: #4CAF50;">✅ Does not violate any rule.</span>`;
             }
 
             contentHtml += `</div>`;

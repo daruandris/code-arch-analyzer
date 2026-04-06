@@ -15,6 +15,17 @@ THRESHOLDS = {
 PARAMS = {
     "lambda_cost": 2,
     "node_rank_damping": 0.85,
+    "rule_weights": {
+        "Rule_SDP": 0.8,
+        "Rule_DIP": 0.6,
+        "Rule_ISP": 0.5,
+        "Rule_LoD": 0.4,
+    },
+    "mod_weights": (0.4, 0.4, 0.2),  # w1, w2, w3 a modul kritikussághoz
+    "lcom4_gamma": 0.5,
+    "tcc_k": 4.5,
+    "degeneracy_delta": 1.0,
+    "q_alpha": 10.0,
 }
 
 METRIC_TARGET_TYPES = {
@@ -34,7 +45,6 @@ METRIC_TARGET_TYPES = {
     "A": {"module"},
     "I": {"module"},
     "D": {"module"},
-    "Mr": {"module"},
     "ModuleBC": {"module"},
     "ModuleNR": {"module"},
     "Coreness": {"module"},
