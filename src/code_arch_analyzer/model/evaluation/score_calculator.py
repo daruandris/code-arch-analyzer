@@ -1,6 +1,7 @@
 import igraph as ig
 import math
 from code_arch_analyzer.model.evaluation.config import PARAMS, THRESHOLDS
+from code_arch_analyzer.model.evaluation.graph_index import get_graph_index
 from code_arch_analyzer.model.evaluation.graph_utils import (
     get_module_category,
     is_data_class,
@@ -17,50 +18,71 @@ class ScoreCalculator:
             "Rule_ISP": 0.5,
             "Rule_LoD": 0.4,
         }
-        self._precompute_max_criticality()
+        self.max_nr_func = 0.0
+        self.max_bc_class = 0.0
+        self.max_nr_mod = 0.0
+        self.max_bc_mod = 0.0
+        self.max_coreness = 0.0
+        self._criticality_cache_dirty = True
 
     def _get_class_vertices(self) -> list:
+        index = get_graph_index(self.graph)
         return [
-            v
-            for v in self.graph.vs
-            if v["type"] in ["class", "abstractclass", "interface"]
+            self.graph.vs[vertex_id]
+            for vertex_id in index.get_vertices_of_types(("class", "abstractclass", "interface"))
         ]
 
     def _get_code_bearing_modules(self) -> list:
-        # Csak a tényleges kódot tartalmazó modulok kigyűjtése [cite: 349]
+        index = get_graph_index(self.graph)
         return [
-            v
-            for v in self.graph.vs
-            if v["type"] == "module"
-            and get_module_category(self.graph, v.index) == "code_bearing"
+            self.graph.vs[vertex_id]
+            for vertex_id in index.vertices_by_type.get("module", [])
+            if get_module_category(self.graph, vertex_id) == "code_bearing"
         ]
 
+    @staticmethod
+    def _first_present_attr(v: ig.Vertex, *names: str, default=0.0):
+        attrs = v.attributes()
+        for name in names:
+            if name in attrs:
+                value = attrs.get(name)
+                return default if value is None else value
+        return default
+
+    def mark_criticality_cache_dirty(self):
+        self._criticality_cache_dirty = True
+
+    def refresh_criticality_cache(self):
+        self._precompute_max_criticality()
+
+    def _ensure_criticality_cache(self):
+        if self._criticality_cache_dirty:
+            self._precompute_max_criticality()
+
     def _precompute_max_criticality(self):
+        index = get_graph_index(self.graph)
+        func_ids = index.get_vertices_of_types(("function", "method"))
+        class_vertices = self._get_class_vertices()
+        modules = [self.graph.vs[vertex_id] for vertex_id in index.vertices_by_type.get("module", [])]
+
         self.max_nr_func = max(
-            [
-                v.attributes().get("NodeRank", 0.0) or 0.0
-                for v in self.graph.vs
-                if v["type"] in ["function", "method"]
-            ],
+            [self._first_present_attr(self.graph.vs[vertex_id], "FunctionNR", "NodeRank", default=0.0) for vertex_id in func_ids],
             default=0.0,
         )
         self.max_bc_class = max(
-            [
-                v.attributes().get("ClassBC", 0.0) or 0.0
-                for v in self._get_class_vertices()
-            ],
+            [self._first_present_attr(v, "ClassBC", default=0.0) for v in class_vertices],
             default=0.0,
         )
-        modules = [v for v in self.graph.vs if v["type"] == "module"]
         self.max_nr_mod = max(
-            [v.attributes().get("NodeRank", 0.0) or 0.0 for v in modules], default=0.0
+            [self._first_present_attr(v, "ModuleNR", "NodeRank", default=0.0) for v in modules], default=0.0
         )
         self.max_bc_mod = max(
-            [v.attributes().get("BC", 0.0) or 0.0 for v in modules], default=0.0
+            [self._first_present_attr(v, "ModuleBC", "BC", default=0.0) for v in modules], default=0.0
         )
         self.max_coreness = max(
-            [v.attributes().get("Coreness", 0.0) or 0.0 for v in modules], default=0.0
+            [self._first_present_attr(v, "Coreness", default=0.0) for v in modules], default=0.0
         )
+        self._criticality_cache_dirty = False
 
     def _calculate_scaled_score(
         self, components: list[tuple[float, float]], penalty: float = 0.0
@@ -90,22 +112,25 @@ class ScoreCalculator:
     # --- KRITIKUSSÁG (X) SZÁMÍTÁSA ---
 
     def _get_x_func(self, v: ig.Vertex) -> float:
-        nr = v.attributes().get("NodeRank", 0.0) or 0.0
+        self._ensure_criticality_cache()
+        nr = self._first_present_attr(v, "FunctionNR", "NodeRank", default=0.0)
         if self.max_nr_func <= 0.0:
             return 0.0
         return math.log(1.0 + nr) / math.log(1.0 + self.max_nr_func)
 
     def _get_x_class(self, v: ig.Vertex) -> float:
-        bc = v.attributes().get("ClassBC", 0.0) or 0.0
+        self._ensure_criticality_cache()
+        bc = self._first_present_attr(v, "ClassBC", default=0.0)
         if self.max_bc_class <= 0.0:
             return 0.0
         return math.log(1.0 + bc) / math.log(1.0 + self.max_bc_class)
 
     def _get_x_mod(self, v: ig.Vertex) -> float:
+        self._ensure_criticality_cache()
         w1, w2, w3 = 0.4, 0.4, 0.2  # [cite: 371]
-        nr = v.attributes().get("NodeRank", 0.0) or 0.0
-        bc = v.attributes().get("BC", 0.0) or 0.0
-        core = v.attributes().get("Coreness", 0.0) or 0.0
+        nr = self._first_present_attr(v, "ModuleNR", "NodeRank", default=0.0)
+        bc = self._first_present_attr(v, "ModuleBC", "BC", default=0.0)
+        core = self._first_present_attr(v, "Coreness", default=0.0)
 
         t1 = (
             (math.log(1.0 + nr) / math.log(1.0 + self.max_nr_mod))
@@ -184,37 +209,42 @@ class ScoreCalculator:
     def get_global_metric_penalty(
         self, metric_name: str, threshold: float, node_types: list
     ) -> float:
-        targets = self.graph.vs.select(type_in=node_types)
-        if len(targets) == 0:
+        index = get_graph_index(self.graph)
+        target_ids = index.get_vertices_of_types(tuple(node_types))
+        if len(target_ids) == 0:
             return 0.0
 
         total_penalty = sum(
-            self._calculate_metric_penalty_for_node(v, metric_name, threshold)
-            for v in targets
+            self._calculate_metric_penalty_for_node(
+                self.graph.vs[vertex_id], metric_name, threshold
+            )
+            for vertex_id in target_ids
         )
-        pen_g = (total_penalty / len(targets)) * 100.0
+        pen_g = (total_penalty / len(target_ids)) * 100.0
         return min(100.0, pen_g)
 
     def get_global_rule_penalty(self, rule_name: str, node_types: list) -> float:
-        targets = self.graph.vs.select(type_in=node_types)
-        if len(targets) == 0:
+        index = get_graph_index(self.graph)
+        target_ids = index.get_vertices_of_types(tuple(node_types))
+        if len(target_ids) == 0:
             return 0.0
 
         total_penalty = sum(
-            self._calculate_rule_penalty_for_node(v, rule_name) for v in targets
+            self._calculate_rule_penalty_for_node(self.graph.vs[vertex_id], rule_name)
+            for vertex_id in target_ids
         )
-        pen_g = (total_penalty / len(targets)) * 100.0
+        pen_g = (total_penalty / len(target_ids)) * 100.0
         return min(100.0, pen_g)
 
     # =========================================================
     # --- P_ NORMALIZÁLT METRIKÁK (LOKÁLIS ÉS MODULSZINTŰ) ---
     # =========================================================
     def calculate_p_clustcoef(self) -> float | None:
+        index = get_graph_index(self.graph)
         valid_funcs = [
-            v
-            for v in self.graph.vs
-            if v["type"] in ["function", "method"]
-            and (v.attributes().get("FO") or 0.0) >= 2.0
+            self.graph.vs[vertex_id]
+            for vertex_id in index.get_vertices_of_types(("function", "method"))
+            if (self.graph.vs[vertex_id].attributes().get("FO") or 0.0) >= 2.0
         ]
 
         if not valid_funcs:
@@ -314,11 +344,13 @@ class ScoreCalculator:
         if clc is None:
             return None
 
-        v_func_total = len(
-            [v for v in self.graph.vs if v["type"] in ["function", "method"]]
-        )
+        index = get_graph_index(self.graph)
+        v_func_total = len(index.get_vertices_of_types(("function", "method")))
         e_call_unique = len(
-            set((e.source, e.target) for e in self.graph.es.select(label="calls"))
+            {
+                (index.edge_sources[edge_id], index.edge_targets[edge_id])
+                for edge_id in index.edge_ids_by_label.get("calls", ())
+            }
         )
 
         if e_call_unique == 0 or v_func_total == 0:

@@ -1,6 +1,8 @@
-from code_arch_analyzer.model.evaluation.rules.base_rules import BaseRule
 from code_arch_analyzer.model.evaluation.config import THRESHOLDS
+from code_arch_analyzer.model.evaluation.graph_index import get_graph_index
+from code_arch_analyzer.model.evaluation.rules.base_rules import BaseRule
 import igraph as ig
+
 
 # ==========================================
 # UTILITIES
@@ -9,27 +11,12 @@ import igraph as ig
 
 def _get_class_of_node(graph: ig.Graph, node_index: int) -> int | None:
     """Finds the enclosing class, abstractclass, or interface of a given node."""
-    node = graph.vs[node_index]
-    if node["type"] in ("class", "abstractclass", "interface"):
-        return node_index
-
-    # If it's a method or attribute, walk up the containment edge
-    for e in graph.es.select(_target=node_index, label="contains"):
-        parent = graph.vs[e.source]
-        if parent["type"] in ("class", "abstractclass", "interface"):
-            return parent.index
-    return None
+    return get_graph_index(graph).get_enclosing_class(node_index)
 
 
 def _get_module_of_node(graph: ig.Graph, node_index: int) -> int | None:
     """Recursively walks up the 'contains' edges to find the enclosing module."""
-    node = graph.vs[node_index]
-    if node["type"] == "module":
-        return node_index
-
-    for e in graph.es.select(_target=node_index, label="contains"):
-        return _get_module_of_node(graph, e.source)
-    return None
+    return get_graph_index(graph).get_enclosing_module(node_index)
 
 
 # ==========================================
@@ -43,25 +30,33 @@ class ADPRule(BaseRule):
 
     def get_violations(self) -> list[int]:
         """Acyclic Dependencies Principle: No cyclic dependencies should exist between modules."""
-        modules = self.graph.vs.select(type="module")
-        subgraph = self.graph.subgraph_edges(
-            self.graph.es.select(
-                label="imports", _source_in=modules, _target_in=modules
-            ),
-            delete_vertices=False,
-        )
+        index = get_graph_index(self.graph)
+        modules = index.vertices_by_type.get("module", [])
+        if len(modules) <= 1:
+            return []
 
-        if not subgraph.is_dag():
-            # Basic cycle detection: extracting nodes participating in the cycle
-            # Note: iGraph's is_dag() doesn't return the cycle itself, but feedback_arc_set helps locate bad edges.
-            feedback_arcs = subgraph.feedback_arc_set()
-            violating_nodes = set()
-            for edge_id in feedback_arcs:
-                edge = subgraph.es[edge_id]
-                violating_nodes.update((edge.source, edge.target))
-            return list(violating_nodes)
+        module_to_local = {module_id: i for i, module_id in enumerate(modules)}
+        module_graph = ig.Graph(directed=True)
+        module_graph.add_vertices(len(modules))
 
-        return []
+        import_edges = [
+            (module_to_local[index.edge_sources[edge_id]], module_to_local[index.edge_targets[edge_id]])
+            for edge_id in index.edge_ids_by_label.get("imports", ())
+            if index.vertex_types[index.edge_sources[edge_id]] == "module"
+            and index.vertex_types[index.edge_targets[edge_id]] == "module"
+        ]
+        if import_edges:
+            module_graph.add_edges(import_edges)
+
+        if module_graph.is_dag():
+            return []
+
+        violating_nodes = set()
+        for edge_id in module_graph.feedback_arc_set():
+            edge = module_graph.es[edge_id]
+            violating_nodes.add(modules[edge.source])
+            violating_nodes.add(modules[edge.target])
+        return list(violating_nodes)
 
 
 class SDPRule(BaseRule):
@@ -70,18 +65,20 @@ class SDPRule(BaseRule):
 
     def get_violations(self) -> list[int]:
         """Stable Dependencies Principle: Depend in the direction of stability."""
+        index = get_graph_index(self.graph)
         violations = set()
-        imports_edges = self.graph.es.select(label="imports")
 
-        for edge in imports_edges:
-            u, v = self.graph.vs[edge.source], self.graph.vs[edge.target]
+        for edge_id in index.edge_ids_by_label.get("imports", ()):
+            src = index.edge_sources[edge_id]
+            tgt = index.edge_targets[edge_id]
+            if index.vertex_types[src] != "module" or index.vertex_types[tgt] != "module":
+                continue
 
-            if u["type"] == "module" and v["type"] == "module":
-                i_u, i_v = u.attributes().get("I"), v.attributes().get("I")
-
-                # If the source is more stable (lower I) than the target, it violates the rule
-                if i_u is not None and i_v is not None and i_u < i_v:
-                    violations.add(u.index)
+            u = self.graph.vs[src]
+            v = self.graph.vs[tgt]
+            i_u, i_v = u.attributes().get("I"), v.attributes().get("I")
+            if i_u is not None and i_v is not None and i_u < i_v:
+                violations.add(src)
 
         return list(violations)
 
@@ -92,35 +89,37 @@ class DIPRule(BaseRule):
 
     def get_violations(self) -> list[int]:
         """Dependency Inversion Principle: High-level modules should not depend on low-level modules. Both should depend on abstractions."""
+        index = get_graph_index(self.graph)
         violations = set()
-        dependency_edges = self.graph.es.select(label_in=("calls", "references"))
 
-        for edge in dependency_edges:
-            violation_node = self._check_dip_violation(edge)
-            if violation_node is not None:
-                violations.add(violation_node)
+        for label in ("calls", "references"):
+            for edge_id in index.edge_ids_by_label.get(label, ()):
+                violation_node = self._check_dip_violation(edge_id)
+                if violation_node is not None:
+                    violations.add(violation_node)
 
         return list(violations)
 
-    def _check_dip_violation(self, edge: ig.Edge) -> int | None:
-        c_u_idx = _get_class_of_node(self.graph, edge.source)
-        c_v_idx = _get_class_of_node(self.graph, edge.target)
+    def _check_dip_violation(self, edge_id: int) -> int | None:
+        index = get_graph_index(self.graph)
+        src = index.edge_sources[edge_id]
+        tgt = index.edge_targets[edge_id]
 
-        # Skip if endpoints don't belong to a class or if it's an intra-class call
+        c_u_idx = index.get_enclosing_class(src)
+        c_v_idx = index.get_enclosing_class(tgt)
+
         if c_u_idx is None or c_v_idx is None or c_u_idx == c_v_idx:
             return None
 
-        c_u, c_v = self.graph.vs[c_u_idx], self.graph.vs[c_v_idx]
+        c_u = self.graph.vs[c_u_idx]
+        c_v = self.graph.vs[c_v_idx]
 
-        # Principle B: Abstractions should not depend on concrete implementations
         if c_u["type"] in ("interface", "abstractclass") and c_v["type"] == "class":
             return c_u_idx
 
-        # Principle A: High level should not depend on concrete low level
-        mod_u_idx = _get_module_of_node(self.graph, c_u_idx)
-        mod_v_idx = _get_module_of_node(self.graph, c_v_idx)
+        mod_u_idx = index.get_enclosing_module(c_u_idx)
+        mod_v_idx = index.get_enclosing_module(c_v_idx)
 
-        # If they cross module boundaries and depend on an active concrete class
         if (
             mod_u_idx is not None
             and mod_v_idx is not None
@@ -134,10 +133,11 @@ class DIPRule(BaseRule):
 
     def _is_active_class(self, class_index: int) -> bool:
         """False-positive filter: Identify DTOs. If it has at least one method with FO > 0, it's active."""
+        index = get_graph_index(self.graph)
         return any(
-            self.graph.vs[e.target]["type"] == "method"
-            and self.graph.vs[e.target].attributes().get("FO", 0) > 0
-            for e in self.graph.es.select(_source=class_index, label="contains")
+            index.vertex_types[child_id] == "method"
+            and (self.graph.vs[child_id].attributes().get("FO", 0) or 0) > 0
+            for child_id in index.contains_children[class_index]
         )
 
 
@@ -147,82 +147,92 @@ class ISPRule(BaseRule):
 
     def get_violations(self) -> list[int]:
         """Interface Segregation Principle: Clients should not be forced to depend upon interfaces they do not use."""
+        index = get_graph_index(self.graph)
         violations = set()
         theta_nom = THRESHOLDS.get("ISP_NOM_min", 2)
         theta_ur = THRESHOLDS.get("ISP_UR_min", 1 / 3)
 
-        interfaces = self.graph.vs.select(type_in=("interface", "abstractclass"))
-
-        for i_node in interfaces:
-            if i_node.attributes().get("NOM", 0) < theta_nom:
+        interfaces = index.get_vertices_of_types(("interface", "abstractclass"))
+        for interface_id in interfaces:
+            interface_v = self.graph.vs[interface_id]
+            if (interface_v.attributes().get("NOM", 0) or 0) < theta_nom:
                 continue
 
-            if self._check_isp_for_interface(i_node, theta_ur):
-                violations.add(i_node.index)
+            if self._check_isp_for_interface(interface_id, theta_ur):
+                violations.add(interface_id)
 
         return list(violations)
 
-    def _check_isp_for_interface(self, i_node: ig.Vertex, theta_ur: float) -> bool:
+    def _check_isp_for_interface(self, interface_id: int, theta_ur: float) -> bool:
+        index = get_graph_index(self.graph)
         implementors = [
-            self.graph.vs[e.source]
-            for e in self.graph.es.select(
-                _target=i_node.index, label_in=("implements", "inherits")
-            )
-            if self.graph.vs[e.source]["type"] == "class"
+            src_id
+            for src_id in index.get_in_neighbors(interface_id, "implements")
+            if index.vertex_types[src_id] == "class"
         ]
+        for src_id in index.get_in_neighbors(interface_id, "inherits"):
+            if index.vertex_types[src_id] == "class":
+                implementors.append(src_id)
 
         i_methods = [
-            self.graph.vs[e.target]
-            for e in self.graph.es.select(_source=i_node.index, label="contains")
-            if self.graph.vs[e.target]["type"] == "method"
+            child_id
+            for child_id in index.contains_children[interface_id]
+            if index.vertex_types[child_id] == "method"
         ]
 
         m_exp_i_len = len(i_methods)
         if m_exp_i_len == 0:
             return False
 
-        for c_node in implementors:
+        for class_id in implementors:
             c_methods = [
-                self.graph.vs[e.target]
-                for e in self.graph.es.select(_source=c_node.index, label="contains")
-                if self.graph.vs[e.target]["type"] == "method"
+                child_id
+                for child_id in index.contains_children[class_id]
+                if index.vertex_types[child_id] == "method"
             ]
 
             used_methods_count = self._count_used_methods(c_methods, i_methods)
             ur = used_methods_count / m_exp_i_len
-
-            # A single non-compliant client is enough to fail the interface
             if ur < theta_ur:
                 return True
 
         return False
 
-    def _count_used_methods(self, c_methods: list, i_methods: list) -> int:
+    def _count_used_methods(self, c_methods: list[int], i_methods: list[int]) -> int:
+        index = get_graph_index(self.graph)
         used_count = 0
-        i_method_indices = {m.index for m in i_methods}
+        i_method_indices = set(i_methods)
         i_method_names = {
-            m.attributes().get("name") for m in i_methods if m.attributes().get("name")
+            self.graph.vs[method_id].attributes().get("name")
+            for method_id in i_methods
+            if self.graph.vs[method_id].attributes().get("name")
         }
 
-        for c_m in c_methods:
-            active_edges = self.graph.es.select(
-                _source=c_m.index, label_in=("calls", "references")
-            )
-
-            # Only count meaningful implementations (FO > 0)
-            if len(active_edges) > 0:
-                out_edges = self.graph.es.select(
-                    _source=c_m.index,
-                    _target_in=i_method_indices,
-                    label_in=("implements", "inherits"),
+        for c_m_idx in c_methods:
+            active_edges = index.out_edge_ids_by_label[c_m_idx].get("calls", [])
+            if not active_edges:
+                active_edges = index.out_edge_ids_by_label[c_m_idx].get("references", [])
+            else:
+                active_edges = active_edges + index.out_edge_ids_by_label[c_m_idx].get(
+                    "references", []
                 )
 
-                if len(out_edges) > 0:
-                    used_count += 1
-                elif (
-                    c_m.attributes().get("name") in i_method_names
-                ):  # Fallback: name-based resolution
-                    used_count += 1
+            if not active_edges:
+                continue
+
+            direct_resolution = False
+            for label in ("implements", "inherits"):
+                for target_id in index.get_out_neighbors(c_m_idx, label):
+                    if target_id in i_method_indices:
+                        direct_resolution = True
+                        break
+                if direct_resolution:
+                    break
+
+            if direct_resolution:
+                used_count += 1
+            elif self.graph.vs[c_m_idx].attributes().get("name") in i_method_names:
+                used_count += 1
 
         return used_count
 
@@ -233,15 +243,13 @@ class LoDRule(BaseRule):
 
     def get_violations(self) -> list[int]:
         """Law of Demeter: A module should not know about the innards of the objects it manipulates."""
+        index = get_graph_index(self.graph)
         violations = set()
-        classes = self.graph.vs.select(type="class")
+        classes = index.vertices_by_type.get("class", [])
 
-        for c_node in classes:
-            c_idx = c_node.index
+        for c_idx in classes:
             sigma_c = self._get_sigma_c(c_idx)
-
             friends = self._build_friends_set(sigma_c)
-
             if self._check_method_calls(c_idx, sigma_c, friends):
                 violations.add(c_idx)
 
@@ -249,36 +257,34 @@ class LoDRule(BaseRule):
 
     def _get_sigma_c(self, class_index: int) -> set[int]:
         """Gets all direct child elements contained within the class."""
+        index = get_graph_index(self.graph)
         sigma = {class_index}
-        sigma.update(
-            e.target
-            for e in self.graph.es.select(_source=class_index, label="contains")
-        )
+        sigma.update(index.contains_children[class_index])
         return sigma
 
     def _build_friends_set(self, sigma_c: set[int]) -> set[int]:
         """Builds the set of 'friend' classes that are allowed to be communicated with."""
+        index = get_graph_index(self.graph)
         friends = set()
 
         for node_idx in sigma_c:
-            for e_id in self.graph.incident(node_idx, mode="all"):
-                e = self.graph.es[e_id]
+            for edge_id in index.all_edge_ids[node_idx]:
+                label = index.edge_labels[edge_id]
+                if label in ("calls", "contains"):
+                    continue
 
-                # Skip containment and explicit calls for friend discovery
-                if e["label"] not in ("calls", "contains"):
-                    other_idx = e.target if e.source == node_idx else e.source
-                    if other_idx not in sigma_c:
-                        other_v = self.graph.vs[other_idx]
+                other_idx = index.get_other_endpoint(edge_id, node_idx)
+                if other_idx in sigma_c:
+                    continue
 
-                        other_class_idx = (
-                            _get_class_of_node(self.graph, other_idx)
-                            if other_v["type"]
-                            not in ("class", "abstractclass", "interface")
-                            else other_idx
-                        )
-
-                        if other_class_idx is not None:
-                            friends.add(other_class_idx)
+                other_type = index.vertex_types[other_idx]
+                other_class_idx = (
+                    other_idx
+                    if other_type in ("class", "abstractclass", "interface")
+                    else index.get_enclosing_class(other_idx)
+                )
+                if other_class_idx is not None:
+                    friends.add(other_class_idx)
 
         return friends
 
@@ -286,14 +292,12 @@ class LoDRule(BaseRule):
         self, c_idx: int, sigma_c: set[int], friends: set[int]
     ) -> bool:
         """Checks if any method of the class calls a non-friend class."""
-        c_methods = [v for v in sigma_c if self.graph.vs[v]["type"] == "method"]
+        index = get_graph_index(self.graph)
+        c_methods = [node_id for node_id in sigma_c if index.vertex_types[node_id] == "method"]
 
         for m_idx in c_methods:
-            for e in self.graph.es.select(_source=m_idx, label="calls"):
-                m_prime_idx = e.target
-                c_prime_idx = _get_class_of_node(self.graph, m_prime_idx)
-
-                # If the called method's class is not itself and not in the friends set
+            for target_id in index.get_out_neighbors(m_idx, "calls"):
+                c_prime_idx = index.get_enclosing_class(target_id)
                 if (
                     c_prime_idx is not None
                     and c_prime_idx != c_idx

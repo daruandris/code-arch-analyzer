@@ -341,6 +341,10 @@ class App {
                             if (this.allElements.length > ELEMENT_TRESHOLD) {
                                 this.ui.tglNodeAttr.checked = false;
                                 this.ui.tglEdgeCall.checked = false;
+                                this.ui.tglNodeExt.checked = false;
+                                this.ui.tglNodeFunc.checked = false;
+                                this.ui.tglNodeClass.checked = false;
+                                this.ui.tglEdgeInherit.checked = false;
                                 this._checkCustomState();
                             }
                             this.ui.downloadBtn.disabled = false;

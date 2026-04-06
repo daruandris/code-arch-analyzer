@@ -7,11 +7,13 @@ from code_arch_analyzer.model.evaluation.rules.rules import *
 from code_arch_analyzer.model.evaluation.antipatterns.antipatterns import *
 from code_arch_analyzer.model.evaluation.score_calculator import ScoreCalculator
 from code_arch_analyzer.model.evaluation.config import METRIC_TARGET_TYPES, THRESHOLDS
+from code_arch_analyzer.model.evaluation.graph_index import get_graph_index
 
 
 class Evaluator:
     def __init__(self, graph: ig.Graph):
         self.graph = graph
+        self.graph_index = get_graph_index(graph)
         self.score_calculator = ScoreCalculator(self.graph)
         self.node_metrics = {
             "FO": FOMetric(self.graph),
@@ -66,6 +68,7 @@ class Evaluator:
 
     def evaluate(self):
         self._calculate_node_metrics()
+        self.score_calculator.refresh_criticality_cache()
         self._calculate_global_metrics()
         self._evaluate_rules()
         self._evaluate_antipatterns()
@@ -101,11 +104,13 @@ class Evaluator:
     def _calculate_node_metrics(self):
         for metric_name, metric_calculator in self.node_metrics.items():
             valid_types = METRIC_TARGET_TYPES.get(metric_name, set())
-            for v in self.graph.vs:
-                if v.attributes().get("type") in valid_types:
-                    val = metric_calculator.calculate(v.index)
-                    if val is not None:
-                        v[metric_name] = val
+            target_vertex_ids = self.graph_index.get_vertices_of_types(valid_types)
+            for vertex_id in target_vertex_ids:
+                vertex = self.graph.vs[vertex_id]
+                val = metric_calculator.calculate(vertex_id)
+                if val is not None:
+                    vertex[metric_name] = val
+        self.score_calculator.mark_criticality_cache_dirty()
 
     def _calculate_global_metrics(self):
         for metric_name, metric_calculator in self.global_metrics.items():
@@ -114,6 +119,7 @@ class Evaluator:
 
     def get_frontend_metrics(self) -> dict:
 
+        self.score_calculator.refresh_criticality_cache()
         sc = self.score_calculator
 
         # 1. Normalizált alapmetrikák (P_ értékek)
@@ -165,12 +171,10 @@ class Evaluator:
         # 4. Antiminták (Globális kockázatok és csomóponti előfordulások)
         # Segédfüggvény a lokális antiminták megszámlálásához
         def count_violations(ap_name: str) -> int:
-            return len(
-                [
-                    v
-                    for v in self.graph.vs
-                    if ap_name in (v.attributes().get("violations") or [])
-                ]
+            return sum(
+                1
+                for v in self.graph.vs
+                if ap_name in (v.attributes().get("violations") or [])
             )
 
         antipatterns = {
