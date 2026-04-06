@@ -66,12 +66,12 @@ class Evaluator:
             "AntiPattern_Spaghetti": SpaghettiCodeAntiPattern(self.graph),
         }
 
-    def evaluate(self):
+    def evaluate(self, use_ai: bool = False):
         self._calculate_node_metrics()
         self.score_calculator.refresh_criticality_cache()
         self._calculate_global_metrics()
         self._evaluate_rules()
-        self._evaluate_antipatterns()
+        self._evaluate_antipatterns(use_ai)
 
     def _evaluate_rules(self):
         for rule_name, rule_instance in self.rules.items():
@@ -85,9 +85,11 @@ class Evaluator:
                     v["violations"] = []
                 v["violations"].append(rule_name)
 
-    def _evaluate_antipatterns(self):
+    def _evaluate_antipatterns(self, use_ai: bool = False):
         # Csomópont szintű antiminták
         for ap_name, ap_instance in self.antipatterns_node.items():
+            if use_ai == False and ap_name == "AntiPattern_LavaFlow":
+                continue
             violations = ap_instance.detect()
             for v_index in violations:
                 v = self.graph.vs[v_index]

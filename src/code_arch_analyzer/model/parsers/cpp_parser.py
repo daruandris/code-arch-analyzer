@@ -24,6 +24,8 @@ class CPPParser(BaseParser):
     # SCOPE & NAME UTILITIES
     # ==========================================
     def _get_parent_scopes(self, ts_node):
+        if ts_node is None:
+            return []
         scopes = []
         if ts_node.type == "function_definition":
             decl = ts_node.child_by_field_name("declarator")

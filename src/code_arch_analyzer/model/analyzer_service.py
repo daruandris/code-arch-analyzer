@@ -142,7 +142,7 @@ class AnalyzerService:
         )
 
         # Phase 4 (70-80%): Architectural evaluation
-        self._evaluate_metrics()
+        self._evaluate_metrics(use_ai)
 
         # Phase 5 (85%): Generate JSON graph stream
         return self._generate_graph_stream()
@@ -198,7 +198,7 @@ class AnalyzerService:
         except Exception as e:
             raise RuntimeError(f"AI-based edge detection failed: {e!s}") from e
 
-    def _evaluate_metrics(self):
+    def _evaluate_metrics(self, use_ai: bool = False):
         self._report(70, "Evaluating architectural metrics and rules...")
         evaluator = Evaluator(self._graph_builder.get_igraph())
         evaluator.evaluate()

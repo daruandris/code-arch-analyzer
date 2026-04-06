@@ -298,13 +298,13 @@ class ScoreCalculator:
             if (v.attributes().get("NOM") or 0.0) >= 2.0
         ]
 
-        if not valid_classes:
+        if len(valid_classes) < 2:
             return None
 
         tcc_values = [v.attributes().get("TCC") for v in valid_classes]
         valid_tcc = [val for val in tcc_values if val is not None]
 
-        if not valid_tcc:
+        if len(valid_tcc) < 2:
             return None
 
         k = 4.5
