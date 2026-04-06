@@ -146,7 +146,7 @@ class JAVAParser(BaseParser):
         details.setdefault("is_exported", "public" in self._get_modifiers(node))
         details.setdefault("imported_names", [])
 
-        self._collected_nodes.append(details)
+        self._register_node(details)
 
     def _create_node_details(self, tag: str, node: Node) -> dict | None:
         if tag == "decl.class":
@@ -325,9 +325,9 @@ class JAVAParser(BaseParser):
                             heritage_name, extra_nodes
                         )
 
-                    self._graph_edges.append((node["id"], target_id, rel_type))
+                    self._graph_edges.add((node["id"], target_id, rel_type))
 
-            self._graph_edges.append((parent_id, node["id"], "contains"))
+            self._graph_edges.add((parent_id, node["id"], "contains"))
             self._graph_nodes.append(node)
 
         self._graph_nodes.extend(extra_nodes)
@@ -442,4 +442,4 @@ class JAVAParser(BaseParser):
             else:
                 target_id = f"UNRESOLVED_FUNC:{target_name}:UNKNOWN:{arg_str}"
 
-        self._graph_edges.append((caller_id, target_id, "calls"))
+        self._graph_edges.add((caller_id, target_id, "calls"))

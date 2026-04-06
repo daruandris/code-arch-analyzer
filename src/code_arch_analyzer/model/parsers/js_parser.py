@@ -29,7 +29,7 @@ class JSParser(BaseParser):
         self._module_name = self._build_module_hierarchy(parts, separator="/")
 
         # Register the module itself
-        self._collected_nodes.append(
+        self._register_node(
             {
                 "id": self._module_name,
                 "name": self._module_name,
@@ -70,7 +70,7 @@ class JSParser(BaseParser):
                     details.setdefault("imported_names", [])
 
                     self._process_class_heritage(node, details)
-                    self._collected_nodes.append(details)
+                    self._register_node(details)
 
     def _process_class_heritage(self, node: Node, details: dict):
         """Extracts inheritance and implementation data for classes and interfaces."""
@@ -140,7 +140,7 @@ class JSParser(BaseParser):
 
             self._resolve_heritage_edges(node, extra_nodes)
 
-            self._graph_edges.append((parent_id, node["id"], "contains"))
+            self._graph_edges.add((parent_id, node["id"], "contains"))
             self._graph_nodes.append(node)
 
         self._graph_nodes.extend(extra_nodes)
@@ -158,7 +158,7 @@ class JSParser(BaseParser):
                 if not target_id:
                     target_id = self._ensure_external_node(heritage_name, extra_nodes)
 
-                self._graph_edges.append((node["id"], target_id, rel_type))
+                self._graph_edges.add((node["id"], target_id, rel_type))
 
     # ==========================================
     # CALLS & REFERENCES
@@ -192,7 +192,7 @@ class JSParser(BaseParser):
 
         if is_new:
             target_id = f"UNRESOLVED_METHOD:constructor:{target_name}:UNKNOWN"
-            self._graph_edges.append((caller_id, target_id, "calls"))
+            self._graph_edges.add((caller_id, target_id, "calls"))
         else:
             self._add_unresolved_call(
                 caller_id, target_name, receiver_name, arg_count=None, is_new=False
@@ -237,8 +237,7 @@ class JSParser(BaseParser):
             if local_attr_id:
                 # Found locally! Link immediately.
                 edge = (caller_id, local_attr_id, "references")
-                if edge not in self._graph_edges:
-                    self._graph_edges.append(edge)
+                self._graph_edges.add(edge)
 
             # B: Check if this name was imported
             elif target_name in getattr(self, "_imported_names", set()):

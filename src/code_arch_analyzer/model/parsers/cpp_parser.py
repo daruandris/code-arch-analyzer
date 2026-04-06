@@ -146,7 +146,7 @@ class CPPParser(BaseParser):
         elif details["type"] == "import":
             details.setdefault("imported_names", [])
 
-        self._collected_nodes.append(details)
+        self._register_node(details)
 
     def _assign_node_id(
         self, details: dict, node, fqn: str, class_scope: str | None, name: str
@@ -353,7 +353,7 @@ class CPPParser(BaseParser):
                 if ns_id not in namespaces_created:
                     namespaces_created.add(ns_id)
                     if len(current_path) == 1 and file_module_needed:
-                        self._graph_edges.append((self._module_name, ns_id, "contains"))
+                        self._graph_edges.add((self._module_name, ns_id, "contains"))
 
                 parent_id = ns_id
 
@@ -364,7 +364,7 @@ class CPPParser(BaseParser):
         if not parent_id:
             parent_id = self._module_name if file_module_needed else file_alias_id
 
-        self._graph_edges.append((parent_id, node["id"], "contains"))
+        self._graph_edges.add((parent_id, node["id"], "contains"))
         self._graph_nodes.append(node)
 
         # Handle Inheritance Edges
@@ -383,7 +383,7 @@ class CPPParser(BaseParser):
                     if target_node and target_node["type"] == "interface":
                         rel_type = "implements"
 
-                self._graph_edges.append((node["id"], target_id, rel_type))
+                self._graph_edges.add((node["id"], target_id, rel_type))
 
     def _find_class_by_name(self, name: str):
         for node in self._collected_nodes:
@@ -507,8 +507,7 @@ class CPPParser(BaseParser):
             if local_attr_id:
                 # Found locally, link immediately
                 edge = (caller_id, local_attr_id, "references")
-                if edge not in self._graph_edges:
-                    self._graph_edges.append(edge)
+                self._graph_edges.add(edge)
             else:
                 class_id = self._find_enclosing_class(node)
                 if not class_id and caller_id and "@" in caller_id:

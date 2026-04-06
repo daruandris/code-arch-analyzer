@@ -109,7 +109,7 @@ def test_build_edges_attribute_parent(py_parser, raw_py_parser):
     py_parser._module_name = "test_mod"
     py_parser._collected_nodes = []
     py_parser._graph_nodes = []
-    py_parser._graph_edges = []
+    py_parser._graph_edges = set()
 
     py_parser._extract_data(tree)
 
