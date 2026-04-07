@@ -36,7 +36,7 @@ class TheBlobAntiPattern(BaseAntiPattern):
         cbo_max = THRESHOLDS["CBO_max"]
         index = self.graph_index
 
-        for vertex_id in index.vertices_by_type.get("class", ()): 
+        for vertex_id in index.vertices_by_type.get("class", ()):
             v = self.graph.vs[vertex_id]
             nom = v.attributes().get("NOM", 0) or 0
             cbo = v.attributes().get("CBO", 0) or 0
