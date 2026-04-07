@@ -343,11 +343,11 @@ class DIPRule(BaseRule):
                 if index.vertex_types[neighbor] != "module":
                     continue
                 if neighbor == target_module_id:
-                    return path + [neighbor]
+                    return [*path, neighbor]
                 if neighbor in visited:
                     continue
                 visited.add(neighbor)
-                queue.append((neighbor, path + [neighbor]))
+                queue.append((neighbor, [*path, neighbor]))
 
         if index.has_directed_labeled_edge(
             source_module_id, target_module_id, "imports"

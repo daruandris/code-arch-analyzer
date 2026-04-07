@@ -556,7 +556,7 @@ class Evaluator:
         return details
 
     def _build_group_details(
-        self, percentages: dict, penalties: dict, rules_status: dict, antipatterns: dict
+        self, percentages: dict, penalties: dict, antipatterns: dict
     ) -> dict:
         group_details = {}
         antipattern_details = self._build_antipattern_details(antipatterns)
@@ -685,7 +685,7 @@ class Evaluator:
         }
 
         group_details, rule_details, antipattern_details = self._build_group_details(
-            percentages, penalties, rules_status, antipatterns
+            percentages, penalties, antipatterns
         )
 
         return {
