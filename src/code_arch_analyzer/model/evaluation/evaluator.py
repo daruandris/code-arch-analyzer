@@ -150,7 +150,9 @@ class Evaluator:
         }
 
         self.antipatterns_global = {
-            "AntiPattern_FunctionalDecomp": FunctionalDecompositionAntiPattern(self.graph),
+            "AntiPattern_FunctionalDecomp": FunctionalDecompositionAntiPattern(
+                self.graph
+            ),
             "AntiPattern_Spaghetti": SpaghettiCodeAntiPattern(self.graph),
             "AntiPattern_StovePipe": StovePipeSystemAntiPattern(self.graph),
         }
@@ -302,7 +304,11 @@ class Evaluator:
             module_payload = {
                 "vertex_index": module_vertex_id,
                 "frontend_id": self._get_frontend_node_id(module_vertex_id),
-                "name": str(module_vertex.attributes().get("name") or module_vertex.attributes().get("label") or module_vertex_id),
+                "name": str(
+                    module_vertex.attributes().get("name")
+                    or module_vertex.attributes().get("label")
+                    or module_vertex_id
+                ),
             }
 
         criticality = None
@@ -396,13 +402,19 @@ class Evaluator:
 
     def _build_highlight_payload(self, selection: dict) -> dict:
         node_ids = selection.get("node_ids", []) if isinstance(selection, dict) else []
-        edge_specs = selection.get("edge_specs", []) if isinstance(selection, dict) else []
-        include_edges_between_nodes = bool(
-            selection.get("include_edges_between_nodes", False)
-        ) if isinstance(selection, dict) else False
+        edge_specs = (
+            selection.get("edge_specs", []) if isinstance(selection, dict) else []
+        )
+        include_edges_between_nodes = (
+            bool(selection.get("include_edges_between_nodes", False))
+            if isinstance(selection, dict)
+            else False
+        )
 
         return {
-            "node_ids": [self._get_frontend_node_id(vertex_id) for vertex_id in node_ids],
+            "node_ids": [
+                self._get_frontend_node_id(vertex_id) for vertex_id in node_ids
+            ],
             "edge_specs": edge_specs,
             "include_edges_between_nodes": include_edges_between_nodes,
         }
@@ -411,7 +423,9 @@ class Evaluator:
         selection = {
             "node_ids": self._resolve_global_antipattern_vertex_ids(result),
             "edge_specs": [],
-            "include_edges_between_nodes": bool(result.get("include_edges_between_nodes", False)),
+            "include_edges_between_nodes": bool(
+                result.get("include_edges_between_nodes", False)
+            ),
         }
         for spec in result.get("affected_edge_specs", []) or []:
             payload = self._build_edge_payload(spec)
@@ -422,7 +436,9 @@ class Evaluator:
     def _resolve_global_antipattern_vertex_ids(self, result: dict) -> list[int]:
         ids: list[int] = []
 
-        explicit_ids = result.get("affected_node_ids") or result.get("detected_on_module_ids")
+        explicit_ids = result.get("affected_node_ids") or result.get(
+            "detected_on_module_ids"
+        )
         if explicit_ids:
             ids.extend(item for item in explicit_ids if isinstance(item, int))
 
@@ -445,15 +461,23 @@ class Evaluator:
         for rule_name in self.rules:
             occurrences = self._rule_violation_details.get(rule_name, []) or []
             selection = self._merge_occurrence_details(occurrences)
-            affected_ids = selection["node_ids"] or self._rule_violations.get(rule_name, [])
+            affected_ids = selection["node_ids"] or self._rule_violations.get(
+                rule_name, []
+            )
             affected_edges = selection["edge_specs"]
             details[rule_name] = {
                 "id": rule_name,
                 "label": RULE_LABELS.get(rule_name, rule_name),
-                "passed": self.graph[f"{rule_name}_passed"] if f"{rule_name}_passed" in self.graph.attributes() else False,
-                "penalty": penalties.get(rule_name, {"with_criticality": 0.0, "without_criticality": 0.0}),
+                "passed": self.graph[f"{rule_name}_passed"]
+                if f"{rule_name}_passed" in self.graph.attributes()
+                else False,
+                "penalty": penalties.get(
+                    rule_name, {"with_criticality": 0.0, "without_criticality": 0.0}
+                ),
                 "affected_node_count": len(affected_ids),
-                "affected_frontend_node_ids": [self._get_frontend_node_id(vertex_id) for vertex_id in affected_ids],
+                "affected_frontend_node_ids": [
+                    self._get_frontend_node_id(vertex_id) for vertex_id in affected_ids
+                ],
                 "affected_nodes": self._summarize_vertices(affected_ids),
                 "affected_edge_count": len(affected_edges),
                 "affected_edges": affected_edges,
@@ -472,22 +496,34 @@ class Evaluator:
         for frontend_name, internal_name in local_mapping.items():
             occurrences = self._node_antipattern_details.get(internal_name, []) or []
             selection = self._merge_occurrence_details(occurrences)
-            affected_ids = selection["node_ids"] or self._node_antipattern_occurrences.get(internal_name, [])
+            affected_ids = selection[
+                "node_ids"
+            ] or self._node_antipattern_occurrences.get(internal_name, [])
             affected_edges = selection["edge_specs"]
             details[frontend_name] = {
                 "id": frontend_name,
                 "label": ANTIPATTERN_LABELS.get(frontend_name, frontend_name),
-                "violated": len(self._node_antipattern_occurrences.get(internal_name, [])) > 0,
-                "risk": float(len(self._node_antipattern_occurrences.get(internal_name, []))),
+                "violated": len(
+                    self._node_antipattern_occurrences.get(internal_name, [])
+                )
+                > 0,
+                "risk": float(
+                    len(self._node_antipattern_occurrences.get(internal_name, []))
+                ),
                 "count": len(self._node_antipattern_occurrences.get(internal_name, [])),
                 "affected_node_count": len(affected_ids),
-                "affected_frontend_node_ids": [self._get_frontend_node_id(vertex_id) for vertex_id in affected_ids],
+                "affected_frontend_node_ids": [
+                    self._get_frontend_node_id(vertex_id) for vertex_id in affected_ids
+                ],
                 "affected_nodes": self._summarize_vertices(affected_ids),
                 "affected_edge_count": len(affected_edges),
                 "affected_edges": affected_edges,
                 "highlight": self._build_highlight_payload(selection),
                 "raw": {
-                    "count": antipatterns.get(frontend_name, len(self._node_antipattern_occurrences.get(internal_name, []))),
+                    "count": antipatterns.get(
+                        frontend_name,
+                        len(self._node_antipattern_occurrences.get(internal_name, [])),
+                    ),
                 },
             }
 
@@ -508,7 +544,9 @@ class Evaluator:
                 "risk": float(raw_result.get("risk", 0.0) or 0.0),
                 "scope": raw_result.get("scope", "project"),
                 "affected_node_count": len(affected_ids),
-                "affected_frontend_node_ids": [self._get_frontend_node_id(vertex_id) for vertex_id in affected_ids],
+                "affected_frontend_node_ids": [
+                    self._get_frontend_node_id(vertex_id) for vertex_id in affected_ids
+                ],
                 "affected_nodes": self._summarize_vertices(affected_ids),
                 "affected_edge_count": len(affected_edges),
                 "affected_edges": affected_edges,
@@ -517,7 +555,9 @@ class Evaluator:
             }
         return details
 
-    def _build_group_details(self, percentages: dict, penalties: dict, rules_status: dict, antipatterns: dict) -> dict:
+    def _build_group_details(
+        self, percentages: dict, penalties: dict, rules_status: dict, antipatterns: dict
+    ) -> dict:
         group_details = {}
         antipattern_details = self._build_antipattern_details(antipatterns)
         rule_details = self._build_rule_details(penalties)
@@ -527,7 +567,9 @@ class Evaluator:
                 "id": group_id,
                 "title": definition["title"],
                 "description": definition["description"],
-                "score": self.graph[group_id] if group_id in self.graph.attributes() else None,
+                "score": self.graph[group_id]
+                if group_id in self.graph.attributes()
+                else None,
                 "metrics": [
                     {
                         "id": metric_id,
@@ -543,7 +585,9 @@ class Evaluator:
                     for penalty_id in definition["penalties"]
                 ],
                 "rules": [rule_details[rule_id] for rule_id in definition["rules"]],
-                "antipatterns": [antipattern_details[ap_id] for ap_id in definition["antipatterns"]],
+                "antipatterns": [
+                    antipattern_details[ap_id] for ap_id in definition["antipatterns"]
+                ],
             }
         return group_details, rule_details, antipattern_details
 
@@ -578,7 +622,9 @@ class Evaluator:
                 "RFC", metric_threshold=THRESHOLDS["RFC_max"], node_types=["class"]
             ),
             "Metric_NOM": self._build_penalty_bundle(
-                "NOM", metric_threshold=THRESHOLDS["NOM_max"], node_types=["class", "interface", "abstractclass"]
+                "NOM",
+                metric_threshold=THRESHOLDS["NOM_max"],
+                node_types=["class", "interface", "abstractclass"],
             ),
             "Metric_DIT": self._build_penalty_bundle(
                 "DIT", metric_threshold=THRESHOLDS["DIT_max"], node_types=["class"]
@@ -588,8 +634,12 @@ class Evaluator:
             ),
             "Rule_ADP": self._build_penalty_bundle("Rule_ADP", node_types=["module"]),
             "Rule_SDP": self._build_penalty_bundle("Rule_SDP", node_types=["module"]),
-            "Rule_DIP": self._build_penalty_bundle("Rule_DIP", node_types=["class", "module"]),
-            "Rule_ISP": self._build_penalty_bundle("Rule_ISP", node_types=["interface", "abstractclass"]),
+            "Rule_DIP": self._build_penalty_bundle(
+                "Rule_DIP", node_types=["class", "module"]
+            ),
+            "Rule_ISP": self._build_penalty_bundle(
+                "Rule_ISP", node_types=["interface", "abstractclass"]
+            ),
             "Rule_LoD": self._build_penalty_bundle("Rule_LoD", node_types=["class"]),
         }
 
@@ -603,15 +653,23 @@ class Evaluator:
             "Global_StovePipe": self._global_antipattern_results.get(
                 "AntiPattern_StovePipe", {"violated": False, "risk": 0.0}
             ),
-            "Node_TheBlob_Count": len(self._node_antipattern_occurrences.get("AntiPattern_TheBlob", [])),
-            "Node_LavaFlow_Count": len(self._node_antipattern_occurrences.get("AntiPattern_LavaFlow", [])),
-            "Node_SwissArmyKnife_Count": len(self._node_antipattern_occurrences.get("AntiPattern_SwissArmyKnife", [])),
+            "Node_TheBlob_Count": len(
+                self._node_antipattern_occurrences.get("AntiPattern_TheBlob", [])
+            ),
+            "Node_LavaFlow_Count": len(
+                self._node_antipattern_occurrences.get("AntiPattern_LavaFlow", [])
+            ),
+            "Node_SwissArmyKnife_Count": len(
+                self._node_antipattern_occurrences.get("AntiPattern_SwissArmyKnife", [])
+            ),
         }
 
         attributes = {
             "P1_Modularity": sc.calculate_p1_modularity(),
             "P2_StructuralComplexity": sc.calculate_p2_structural_complexity(),
-            "P3_OODesignQuality": sc.calculate_p3_oo_design_quality(apply_criticality=True),
+            "P3_OODesignQuality": sc.calculate_p3_oo_design_quality(
+                apply_criticality=True
+            ),
             "P4_SystemRisk": sc.calculate_p4_system_risk(apply_criticality=True),
         }
         for key, value in attributes.items():
@@ -620,7 +678,9 @@ class Evaluator:
         attributes_without_criticality = {
             "P1_Modularity": sc.calculate_p1_modularity(),
             "P2_StructuralComplexity": sc.calculate_p2_structural_complexity(),
-            "P3_OODesignQuality": sc.calculate_p3_oo_design_quality(apply_criticality=False),
+            "P3_OODesignQuality": sc.calculate_p3_oo_design_quality(
+                apply_criticality=False
+            ),
             "P4_SystemRisk": sc.calculate_p4_system_risk(apply_criticality=False),
         }
 

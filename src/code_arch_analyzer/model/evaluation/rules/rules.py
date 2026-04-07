@@ -159,7 +159,10 @@ class ADPRule(BaseRule):
 
         if import_edges:
             module_graph.add_edges(
-                [(module_to_local[src], module_to_local[tgt]) for src, tgt in import_edges]
+                [
+                    (module_to_local[src], module_to_local[tgt])
+                    for src, tgt in import_edges
+                ]
             )
 
         details = []
@@ -171,7 +174,9 @@ class ADPRule(BaseRule):
             if len(component) == 1:
                 local_id = component[0]
                 module_id = local_to_module[local_id]
-                has_self_loop = any(src == module_id and tgt == module_id for src, tgt in import_edges)
+                has_self_loop = any(
+                    src == module_id and tgt == module_id for src, tgt in import_edges
+                )
                 if not has_self_loop:
                     continue
 
@@ -280,7 +285,9 @@ class DIPRule(BaseRule):
                     "kind": "abstraction_depends_on_detail",
                     "node_ids": [c_u_idx, c_v_idx],
                     "primary_node_ids": [c_u_idx],
-                    "edge_specs": [_edge_spec(self.graph, c_u_idx, c_v_idx, edge_label)],
+                    "edge_specs": [
+                        _edge_spec(self.graph, c_u_idx, c_v_idx, edge_label)
+                    ],
                     "include_edges_between_nodes": False,
                 }
             )
@@ -320,7 +327,9 @@ class DIPRule(BaseRule):
             for child_id in index.contains_children[class_index]
         )
 
-    def _find_module_import_path(self, source_module_id: int, target_module_id: int) -> list[int]:
+    def _find_module_import_path(
+        self, source_module_id: int, target_module_id: int
+    ) -> list[int]:
         index = get_graph_index(self.graph)
         if source_module_id == target_module_id:
             return [source_module_id]
@@ -340,7 +349,9 @@ class DIPRule(BaseRule):
                 visited.add(neighbor)
                 queue.append((neighbor, path + [neighbor]))
 
-        if index.has_directed_labeled_edge(source_module_id, target_module_id, "imports"):
+        if index.has_directed_labeled_edge(
+            source_module_id, target_module_id, "imports"
+        ):
             return [source_module_id, target_module_id]
         return []
 
@@ -358,7 +369,9 @@ class ISPRule(BaseRule):
         return len(self.get_violations()) == 0
 
     def get_violations(self) -> list[int]:
-        return sorted({interface_id for interface_id, _, _ in self._get_violating_pairs()})
+        return sorted(
+            {interface_id for interface_id, _, _ in self._get_violating_pairs()}
+        )
 
     def get_violation_details(self) -> list[dict]:
         details = []
@@ -368,7 +381,9 @@ class ISPRule(BaseRule):
                     "kind": "oversized_interface_contract",
                     "node_ids": [interface_id, class_id],
                     "primary_node_ids": [interface_id],
-                    "edge_specs": [_edge_spec(self.graph, class_id, interface_id, edge_label)],
+                    "edge_specs": [
+                        _edge_spec(self.graph, class_id, interface_id, edge_label)
+                    ],
                     "include_edges_between_nodes": False,
                 }
             )

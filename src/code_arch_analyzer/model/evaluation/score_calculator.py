@@ -46,7 +46,10 @@ class ScoreCalculator:
         ]
 
     def _get_code_bearing_modules(self) -> list[ig.Vertex]:
-        return [self.graph.vs[module_id] for module_id in self._get_code_bearing_module_ids()]
+        return [
+            self.graph.vs[module_id]
+            for module_id in self._get_code_bearing_module_ids()
+        ]
 
     @staticmethod
     def _first_present_attr(v: ig.Vertex, *names: str, default=0.0):
@@ -71,7 +74,10 @@ class ScoreCalculator:
         index = get_graph_index(self.graph)
         func_ids = index.get_vertices_of_types(("function", "method"))
         class_vertices = self._get_class_vertices()
-        modules = [self.graph.vs[vertex_id] for vertex_id in index.vertices_by_type.get("module", [])]
+        modules = [
+            self.graph.vs[vertex_id]
+            for vertex_id in index.vertices_by_type.get("module", [])
+        ]
 
         self.max_nr_func = max(
             [
@@ -83,15 +89,24 @@ class ScoreCalculator:
             default=0.0,
         )
         self.max_bc_class = max(
-            [self._first_present_attr(v, "ClassBC", default=0.0) for v in class_vertices],
+            [
+                self._first_present_attr(v, "ClassBC", default=0.0)
+                for v in class_vertices
+            ],
             default=0.0,
         )
         self.max_nr_mod = max(
-            [self._first_present_attr(v, "ModuleNR", "NodeRank", default=0.0) for v in modules],
+            [
+                self._first_present_attr(v, "ModuleNR", "NodeRank", default=0.0)
+                for v in modules
+            ],
             default=0.0,
         )
         self.max_bc_mod = max(
-            [self._first_present_attr(v, "ModuleBC", "BC", default=0.0) for v in modules],
+            [
+                self._first_present_attr(v, "ModuleBC", "BC", default=0.0)
+                for v in modules
+            ],
             default=0.0,
         )
         self.max_coreness = max(
@@ -100,7 +115,9 @@ class ScoreCalculator:
         )
         self._criticality_cache_dirty = False
 
-    def _calculate_weighted_average(self, components: list[tuple[float, float | None]]) -> float | None:
+    def _calculate_weighted_average(
+        self, components: list[tuple[float, float | None]]
+    ) -> float | None:
         valid_components = [(w, v) for w, v in components if v is not None and w > 0.0]
         if not valid_components:
             return None
@@ -137,8 +154,12 @@ class ScoreCalculator:
         bc = self._first_present_attr(v, "ModuleBC", "BC", default=0.0)
         core = self._first_present_attr(v, "Coreness", default=0.0)
 
-        t1 = math.log1p(nr) / math.log1p(self.max_nr_mod) if self.max_nr_mod > 0 else 0.0
-        t2 = math.log1p(bc) / math.log1p(self.max_bc_mod) if self.max_bc_mod > 0 else 0.0
+        t1 = (
+            math.log1p(nr) / math.log1p(self.max_nr_mod) if self.max_nr_mod > 0 else 0.0
+        )
+        t2 = (
+            math.log1p(bc) / math.log1p(self.max_bc_mod) if self.max_bc_mod > 0 else 0.0
+        )
         t3 = (core / self.max_coreness) if self.max_coreness > 0 else 0.0
 
         return w1 * t1 + w2 * t2 + w3 * t3
@@ -357,7 +378,9 @@ class ScoreCalculator:
         return max(0.0, min(100.0, score))
 
     def calculate_p_clustcost(self) -> float | None:
-        clc = self.graph["ClustCost"] if "ClustCost" in self.graph.attributes() else None
+        clc = (
+            self.graph["ClustCost"] if "ClustCost" in self.graph.attributes() else None
+        )
         if clc is None:
             return None
 
@@ -428,7 +451,11 @@ class ScoreCalculator:
         return float(max(degree_map.values(), default=0))
 
     def calculate_p_degeneracy(self) -> float | None:
-        deg = self.graph["Degeneracy"] if "Degeneracy" in self.graph.attributes() else None
+        deg = (
+            self.graph["Degeneracy"]
+            if "Degeneracy" in self.graph.attributes()
+            else None
+        )
         if deg is None:
             return None
 
@@ -491,7 +518,9 @@ class ScoreCalculator:
         ]
         return self._calculate_weighted_average(components)
 
-    def calculate_p3_oo_design_quality(self, apply_criticality: bool = True) -> float | None:
+    def calculate_p3_oo_design_quality(
+        self, apply_criticality: bool = True
+    ) -> float | None:
         weights = QUALITY_ATTRIBUTE_CONFIG["P3_OODesignQuality"]
         p3_base = self._calculate_weighted_average(
             [

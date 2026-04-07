@@ -91,7 +91,10 @@ def get_subsystem_scope_modules(graph: ig.Graph) -> list[int]:
     """
     top_modules = get_top_level_meaningful_modules(graph)
 
-    if any(get_module_category(graph, module_id) == "code_bearing" for module_id in top_modules):
+    if any(
+        get_module_category(graph, module_id) == "code_bearing"
+        for module_id in top_modules
+    ):
         return []
 
     return [

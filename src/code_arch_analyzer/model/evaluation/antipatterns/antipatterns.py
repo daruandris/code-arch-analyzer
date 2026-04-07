@@ -4,7 +4,11 @@ import igraph as ig
 from code_arch_analyzer.model.evaluation.antipatterns.base_antipattern import (
     BaseAntiPattern,
 )
-from code_arch_analyzer.model.evaluation.config import ANTIPATTERN_CONFIG, PARAMS, THRESHOLDS
+from code_arch_analyzer.model.evaluation.config import (
+    ANTIPATTERN_CONFIG,
+    PARAMS,
+    THRESHOLDS,
+)
 from code_arch_analyzer.model.evaluation.graph_index import get_graph_index
 from code_arch_analyzer.model.evaluation.graph_utils import (
     build_module_scope_subgraph,
@@ -263,7 +267,9 @@ class _ScopedAntiPattern(BaseAntiPattern):
         project_result: dict | None = None,
     ) -> dict:
         if project_result is not None:
-            project_scope_ids = project_result.get("affected_node_ids") or get_top_level_meaningful_modules(self.graph)
+            project_scope_ids = project_result.get(
+                "affected_node_ids"
+            ) or get_top_level_meaningful_modules(self.graph)
             return {
                 "violated": bool(project_result["risk"] >= risk_threshold),
                 "risk": float(project_result["risk"]),
@@ -276,10 +282,14 @@ class _ScopedAntiPattern(BaseAntiPattern):
                     }
                     for module_id in project_scope_ids
                 ],
-                "detected_on_module_ids": project_result.get("detected_on_module_ids", project_scope_ids),
+                "detected_on_module_ids": project_result.get(
+                    "detected_on_module_ids", project_scope_ids
+                ),
                 "affected_node_ids": project_scope_ids,
                 "affected_edge_specs": project_result.get("affected_edge_specs", []),
-                "include_edges_between_nodes": bool(project_result.get("include_edges_between_nodes", False)),
+                "include_edges_between_nodes": bool(
+                    project_result.get("include_edges_between_nodes", False)
+                ),
                 "scope_results": [],
                 "details": project_result.get("details", {}),
             }
@@ -295,7 +305,11 @@ class _ScopedAntiPattern(BaseAntiPattern):
             for result in scope_results
             if result["risk"] >= risk_threshold
         ]
-        detected_ids = [result["module_id"] for result in scope_results if result["risk"] >= risk_threshold]
+        detected_ids = [
+            result["module_id"]
+            for result in scope_results
+            if result["risk"] >= risk_threshold
+        ]
         return {
             "violated": len(detected_on_modules) > 0,
             "risk": float(max_risk),
@@ -377,7 +391,9 @@ class FunctionalDecompositionAntiPattern(_ScopedAntiPattern):
         s_poor = len(poor_class_ids) / len(eligible_class_ids)
 
         func_ids = index.get_vertices_of_types(("function", "method"))
-        fo_values = [graph.vs[func_id].attributes().get("FO", 0) or 0 for func_id in func_ids]
+        fo_values = [
+            graph.vs[func_id].attributes().get("FO", 0) or 0 for func_id in func_ids
+        ]
         avg_fo = sum(fo_values) / len(fo_values) if fo_values else 0.0
         fo_cutoff = max(
             config["fo_outlier_min"],
@@ -399,11 +415,7 @@ class FunctionalDecompositionAntiPattern(_ScopedAntiPattern):
             if not has_attr_reference:
                 procedural_chain_nodes.append(func_id)
 
-        proc_ratio = (
-            len(procedural_chain_nodes) / len(func_ids)
-            if func_ids
-            else 0.0
-        )
+        proc_ratio = len(procedural_chain_nodes) / len(func_ids) if func_ids else 0.0
         s_proc = min(1.0, proc_ratio * config["proc_chain_scale"])
 
         weights = config["weights"]
@@ -462,7 +474,9 @@ class SpaghettiCodeAntiPattern(_ScopedAntiPattern):
         s_macro = 0.5 * pc + 0.5 * cc_ratio
 
         func_ids = index.get_vertices_of_types(("function", "method"))
-        fo_values = [graph.vs[func_id].attributes().get("FO", 0) or 0 for func_id in func_ids]
+        fo_values = [
+            graph.vs[func_id].attributes().get("FO", 0) or 0 for func_id in func_ids
+        ]
         avg_fo = sum(fo_values) / len(fo_values) if fo_values else 0.0
         fo_cutoff = max(
             config["fo_outlier_min"],
@@ -484,9 +498,7 @@ class SpaghettiCodeAntiPattern(_ScopedAntiPattern):
             <= config["low_clust_threshold"]
         )
         low_clust_ratio = (
-            low_clust_count / len(low_clust_candidates)
-            if low_clust_candidates
-            else 0.0
+            low_clust_count / len(low_clust_candidates) if low_clust_candidates else 0.0
         )
 
         function_weights = config["function_weights"]
@@ -515,7 +527,10 @@ class SpaghettiCodeAntiPattern(_ScopedAntiPattern):
         call_graph = ig.Graph(directed=True)
         call_graph.add_vertices(len(call_vertex_ids))
         call_edges = [
-            (local_map[index.edge_sources[edge_id]], local_map[index.edge_targets[edge_id]])
+            (
+                local_map[index.edge_sources[edge_id]],
+                local_map[index.edge_targets[edge_id]],
+            )
             for edge_id in index.edge_ids_by_label.get("calls", ())
             if index.edge_sources[edge_id] in local_map
             and index.edge_targets[edge_id] in local_map
@@ -524,7 +539,9 @@ class SpaghettiCodeAntiPattern(_ScopedAntiPattern):
             call_graph.add_edges(call_edges)
 
         components = call_graph.components(mode="STRONG") if call_vertex_ids else []
-        funcs_in_cycles = sum(len(component) for component in components if len(component) > 1)
+        funcs_in_cycles = sum(
+            len(component) for component in components if len(component) > 1
+        )
         s_cycles = funcs_in_cycles / len(call_vertex_ids) if call_vertex_ids else 0.0
 
         weights = config["weights"]
@@ -561,15 +578,17 @@ class SpaghettiCodeAntiPattern(_ScopedAntiPattern):
             {
                 (index.edge_sources[edge_id], index.edge_targets[edge_id])
                 for edge_id in index.edge_ids_by_label.get("calls", ())
-                if index.vertex_types[index.edge_sources[edge_id]] in {"function", "method"}
-                and index.vertex_types[index.edge_targets[edge_id]] in {"function", "method"}
+                if index.vertex_types[index.edge_sources[edge_id]]
+                in {"function", "method"}
+                and index.vertex_types[index.edge_targets[edge_id]]
+                in {"function", "method"}
             }
         )
         if e_call_unique == 0 or v_func_total == 0:
             return 0.0
 
         lam = PARAMS.get("lambda_cost", 2)
-        max_possible_cost = e_call_unique * (v_func_total ** lam)
+        max_possible_cost = e_call_unique * (v_func_total**lam)
         if max_possible_cost <= 0:
             return 0.0
         return min(1.0, clust_cost / float(max_possible_cost))
@@ -610,7 +629,17 @@ class StovePipeSystemAntiPattern(BaseAntiPattern):
         module_set = set(module_ids)
         undirected_edges: set[tuple[int, int]] = set()
         for edge_id, label in enumerate(index.edge_labels):
-            if label not in {"calls", "references", "imports", "inherits", "implements", "internal_api_call", "interop_call", "process_spawn", "message_exchange"}:
+            if label not in {
+                "calls",
+                "references",
+                "imports",
+                "inherits",
+                "implements",
+                "internal_api_call",
+                "interop_call",
+                "process_spawn",
+                "message_exchange",
+            }:
                 continue
             src_mod = index.get_enclosing_module(index.edge_sources[edge_id])
             tgt_mod = index.get_enclosing_module(index.edge_targets[edge_id])
@@ -625,7 +654,9 @@ class StovePipeSystemAntiPattern(BaseAntiPattern):
             undirected_edges.add(tuple(sorted((src_mod, tgt_mod))))
 
         possible_pairs = (len(module_ids) * (len(module_ids) - 1)) / 2.0
-        point_to_point = len(undirected_edges) / possible_pairs if possible_pairs > 0 else 0.0
+        point_to_point = (
+            len(undirected_edges) / possible_pairs if possible_pairs > 0 else 0.0
+        )
 
         dip_violating_modules = {
             index.get_enclosing_module(vertex.index)
@@ -641,7 +672,10 @@ class StovePipeSystemAntiPattern(BaseAntiPattern):
             + weights["point_to_point"] * point_to_point
             + weights["dip_density"] * dip_density
         )
-        affected_module_ids = sorted({module_id for pair in undirected_edges for module_id in pair} | dip_violating_modules)
+        affected_module_ids = sorted(
+            {module_id for pair in undirected_edges for module_id in pair}
+            | dip_violating_modules
+        )
         point_to_point_pairs = [
             {"source_module_id": src, "target_module_id": tgt}
             for src, tgt in sorted(undirected_edges)

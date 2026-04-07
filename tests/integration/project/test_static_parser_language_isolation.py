@@ -76,7 +76,7 @@ def test_static_parser_does_not_create_internal_cross_language_heritage_edges(
         if (
             src_lang
             and trg_lang
-            and trg_lang not in("unknown", src_lang)
+            and trg_lang not in ("unknown", src_lang)
             and src_lang != "unknown"
         ):
             bad_edges.append(
