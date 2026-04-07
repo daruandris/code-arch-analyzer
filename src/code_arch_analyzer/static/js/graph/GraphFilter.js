@@ -1,0 +1,199 @@
+import { EDGE_LABEL_GROUPS, PRESETS, TYPES } from '../app/configShared.js';
+
+const TYPE_LOOKUPS = {
+  module: new Set([...TYPES.MODULES, 'extmodule']),
+  class: new Set([...TYPES.CLASSES, 'extclass']),
+  function: new Set([...TYPES.FUNCTIONS]),
+  attribute: new Set([...TYPES.ATTRIBUTES]),
+};
+
+export class GraphFilter {
+  constructor(elements) {
+    this.nodes = elements.filter((el) => !el.data.source);
+    this.edges = elements.filter((el) => el.data.source);
+    this.nodeById = new Map(this.nodes.map((node) => [String(node.data.id), node]));
+    this.parentMap = new Map();
+    this.childrenMap = new Map();
+
+    this.edges.forEach((edge) => {
+      const { source, target, label } = edge.data;
+      const src = String(source);
+      const tgt = String(target);
+      if (label === 'contains') {
+        this.parentMap.set(tgt, src);
+        if (!this.childrenMap.has(src)) this.childrenMap.set(src, []);
+        this.childrenMap.get(src).push(tgt);
+      }
+    });
+  }
+
+  process(config) {
+    const preset = PRESETS[config.presetKey] || PRESETS.ALL;
+    const rootModuleId = String(config.rootModuleId || 'ALL');
+    const toggles = normalizeToggles(config.toggles);
+
+    let focusNodes = new Set(this.nodes.map((node) => String(node.data.id)));
+    if (rootModuleId !== 'ALL' && this.nodeById.has(rootModuleId)) {
+      focusNodes = this._getDescendants(rootModuleId);
+      focusNodes.add(rootModuleId);
+    }
+
+    const visibleNodeIds = new Set();
+    for (const node of this.nodes) {
+      const id = String(node.data.id);
+      if (!focusNodes.has(id)) continue;
+      if (isNodeVisibleByToggles(node.data.type, toggles)) {
+        visibleNodeIds.add(id);
+      }
+    }
+
+    const rolledEdges = new Map();
+    const resultingContains = [];
+
+    for (const edge of this.edges) {
+      const { source, target, label } = edge.data;
+      const src = String(source);
+      const tgt = String(target);
+
+      if (label === 'contains') {
+        if (toggles.edges.contains && visibleNodeIds.has(src) && visibleNodeIds.has(tgt)) {
+          resultingContains.push(edge);
+        }
+        continue;
+      }
+
+      const group = getEdgeGroup(label);
+      if (!group || !toggles.edges[group]) continue;
+
+      const displayLevel = preset.edgeDisplayLevel[group] || inferDisplayLevel(group, toggles);
+      const sourceRep = this._resolveRepresentative(src, visibleNodeIds, displayLevel, focusNodes, toggles);
+      const targetRep = this._resolveRepresentative(tgt, visibleNodeIds, displayLevel, focusNodes, toggles);
+
+      if (!sourceRep || !targetRep || sourceRep === targetRep) continue;
+
+      if (!visibleNodeIds.has(sourceRep) && this._allowBoundaryNode(sourceRep, rootModuleId, focusNodes, toggles)) {
+        visibleNodeIds.add(sourceRep);
+      }
+      if (!visibleNodeIds.has(targetRep) && this._allowBoundaryNode(targetRep, rootModuleId, focusNodes, toggles)) {
+        visibleNodeIds.add(targetRep);
+      }
+
+      if (!visibleNodeIds.has(sourceRep) || !visibleNodeIds.has(targetRep)) continue;
+
+      const edgeKey = `${sourceRep}_${targetRep}_${label}`;
+      const edgeWeight = Number(edge.data.weight || 1);
+      if (rolledEdges.has(edgeKey)) {
+        rolledEdges.get(edgeKey).data.weight += edgeWeight;
+      } else {
+        rolledEdges.set(edgeKey, {
+          data: {
+            id: edgeKey,
+            source: sourceRep,
+            target: targetRep,
+            label,
+            weight: edgeWeight,
+          },
+        });
+      }
+    }
+
+    const finalNodes = this.nodes.filter((node) => visibleNodeIds.has(String(node.data.id)));
+    return [...finalNodes, ...resultingContains, ...rolledEdges.values()];
+  }
+
+  _getDescendants(nodeId, outSet = new Set()) {
+    const key = String(nodeId);
+    const children = this.childrenMap.get(key) || [];
+    for (const child of children) {
+      outSet.add(child);
+      this._getDescendants(child, outSet);
+    }
+    return outSet;
+  }
+
+  _resolveRepresentative(nodeId, visibleNodeIds, displayLevel, focusNodes, toggles) {
+    const visibleAncestor = this._getVisibleAncestor(nodeId, visibleNodeIds, displayLevel);
+    if (visibleAncestor) return visibleAncestor;
+
+    const fallbackVisibleAncestor = this._getVisibleAncestor(nodeId, visibleNodeIds);
+    if (fallbackVisibleAncestor) return fallbackVisibleAncestor;
+
+    if (this._allowBoundaryNode(nodeId, 'ALL', focusNodes, toggles)) {
+      const node = this.nodeById.get(String(nodeId));
+      if (node && isNodeVisibleByToggles(node.data.type, toggles)) {
+        return String(nodeId);
+      }
+    }
+
+    return null;
+  }
+
+  _getVisibleAncestor(nodeId, visibleNodeIds, displayLevel = null) {
+    let current = String(nodeId);
+    while (current) {
+      if (visibleNodeIds.has(current)) {
+        if (!displayLevel) return current;
+        const currentNode = this.nodeById.get(current);
+        if (currentNode && TYPE_LOOKUPS[displayLevel]?.has(currentNode.data.type)) {
+          return current;
+        }
+      }
+      current = this.parentMap.get(current) || null;
+    }
+    return null;
+  }
+
+  _allowBoundaryNode(nodeId, rootModuleId, focusNodes, toggles) {
+    const node = this.nodeById.get(String(nodeId));
+    if (!node) return false;
+    if (!isNodeVisibleByToggles(node.data.type, toggles)) return false;
+    if (focusNodes.has(String(nodeId))) return true;
+    return TYPES.EXTERNAL.includes(node.data.type) || rootModuleId === 'ALL';
+  }
+}
+
+function isNodeVisibleByToggles(type, toggles) {
+  if (toggles.nodes.module && TYPES.MODULES.includes(type)) return true;
+  if (toggles.nodes.class && TYPES.CLASSES.includes(type)) return true;
+  if (toggles.nodes.func && TYPES.FUNCTIONS.includes(type)) return true;
+  if (toggles.nodes.attr && TYPES.ATTRIBUTES.includes(type)) return true;
+  if (toggles.nodes.ext && TYPES.EXTERNAL.includes(type)) return true;
+  return false;
+}
+
+function getEdgeGroup(label) {
+  if (EDGE_LABEL_GROUPS.imports.includes(label)) return 'imports';
+  if (EDGE_LABEL_GROUPS.inherits.includes(label)) return 'inherits';
+  if (EDGE_LABEL_GROUPS.calls.includes(label)) return 'calls';
+  return null;
+}
+
+function inferDisplayLevel(group, toggles) {
+  if (group === 'imports') return 'module';
+  if (group === 'inherits') {
+    if (toggles.nodes.class) return 'class';
+    if (toggles.nodes.module) return 'module';
+    return 'class';
+  }
+  if (toggles.nodes.func) return 'function';
+  if (toggles.nodes.class) return 'class';
+  return 'module';
+}
+
+function normalizeToggles(toggles) {
+  return {
+    nodes: {
+      module: !!toggles?.nodes?.module,
+      class: !!toggles?.nodes?.class,
+      func: !!toggles?.nodes?.func,
+      attr: !!toggles?.nodes?.attr,
+      ext: !!toggles?.nodes?.ext,
+    },
+    edges: {
+      contains: !!toggles?.edges?.contains,
+      imports: !!toggles?.edges?.imports,
+      inherits: !!toggles?.edges?.inherits,
+      calls: !!toggles?.edges?.calls,
+    },
+  };
+}

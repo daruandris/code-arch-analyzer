@@ -8,15 +8,13 @@
     <link rel="stylesheet" href="../static/css/style.css">
 </head>
 <body>
-
     <nav class="navbar navbar-dark bg-dark mb-4 shadow-sm">
         <div class="container">
             <span class="navbar-brand mb-0 h1 fw-bold">CodeArch Analyzer</span>
         </div>
     </nav>
 
-    <div class="container">
-        
+    <div class="container pb-4">
         <div class="row mb-4">
             <div class="col-12">
                 <div class="card shadow-sm">
@@ -57,6 +55,7 @@
                                     <button type="button" id="download_json" class="btn btn-outline-success w-100" disabled>Download JSON</button>
                                 </div>
                             </div>
+
                             <div class="row g-3 align-items-start mt-2">
                                 <div class="col-md-6">
                                     <label for="include_input" class="form-label fw-semibold text-success small">Include</label>
@@ -66,7 +65,7 @@
                                     <label for="exclude_input" class="form-label fw-semibold text-danger small">Exclude</label>
                                     <input type="text" id="exclude_input" class="form-control form-control-sm" placeholder="pl: temp_dir, *.log">
                                 </div>
-                                
+
                                 <div class="col-12 mt-1">
                                     <a href="#advancedExcludes" data-bs-toggle="collapse" class="text-decoration-none small text-secondary fw-semibold">
                                         ⚙️ View/modify default excludes
@@ -76,6 +75,7 @@
                                         <div class="form-text" style="font-size: 0.75rem;">These items are excluded by default. If you still want to analyze something (e.g., tests), simply remove it from this list.</div>
                                     </div>
                                 </div>
+
                                 <div class="row g-3 mt-3 border-top pt-3">
                                     <div class="col-12">
                                         <div class="form-check form-switch">
@@ -89,7 +89,7 @@
                                                 <label for="ai_provider" class="form-label small fw-semibold text-secondary">Provider</label>
                                                 <select id="ai_provider" class="form-select form-select-sm">
                                                     <option value="gemini">Google Gemini</option>
-                                                    </select>
+                                                </select>
                                             </div>
                                             <div class="col-md-3">
                                                 <label for="ai_model" class="form-label small fw-semibold text-secondary">Model</label>
@@ -111,18 +111,21 @@
 
         <div class="row mb-4">
             <div class="col-12">
-                <div class="card shadow-sm" style="min-height: 600px; display: flex; flex-direction: column;">
+                <div class="card shadow-sm app-shell">
                     <div class="card-header bg-white py-3 d-flex flex-column gap-3">
-                        <h6 class="mb-0 fw-bold text-secondary">Results</h6>
-                        
+                        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
+                            <h6 class="mb-0 fw-bold text-secondary">Results</h6>
+                            <small id="activeHighlightBadge" class="badge rounded-pill text-bg-warning d-none">Graph highlight active</small>
+                        </div>
+
                         <div class="d-flex flex-wrap gap-3 d-none bg-light p-2 rounded border" id="advancedGraphControls">
                             <div class="input-group input-group-sm" style="width: auto; min-width: 250px;">
                                 <span class="input-group-text fw-bold bg-white">Module</span>
                                 <select class="form-select" id="rootModuleSelect">
-                                    <option value="ALL">All itemsr</option>
+                                    <option value="ALL">All items</option>
                                 </select>
                             </div>
-                            
+
                             <div class="input-group input-group-sm" style="width: auto; min-width: 250px;">
                                 <span class="input-group-text fw-bold bg-white">Preset</span>
                                 <select class="form-select" id="viewModeSelect">
@@ -131,7 +134,7 @@
                                     <option value="MODULAR">Moduláris függőségi gráf (G_imp)</option>
                                     <option value="INHERITANCE">Öröklési fa (G_hier)</option>
                                     <option value="CALL">Hívási gráf (G_call)</option>
-                                    <option value="CUSTOM" disabled>Egyéni...</option>
+                                    <option value="CUSTOM" disabled>Egyéni</option>
                                 </select>
                             </div>
                         </div>
@@ -153,8 +156,8 @@
                             <div class="form-check form-switch"><input class="form-check-input" type="checkbox" id="tglEdgeCall" checked><label class="form-check-label small" for="tglEdgeCall">Calls and AI edges</label></div>
                         </div>
                     </div>
-                    
-                    <div class="card-body p-0 d-flex flex-column flex-grow-1 position-relative">  
+
+                    <div class="card-body p-0 d-flex flex-column flex-grow-1 position-relative">
                         <div id="emptyState" class="d-flex flex-column align-items-center justify-content-center flex-grow-1 text-muted p-5">
                             <span style="font-size: 3rem;">📊</span>
                             <h5 class="fw-normal mt-3">No data to display</h5>
@@ -162,11 +165,9 @@
                         </div>
                         <div id="loadingState" class="d-none flex-column align-items-center justify-content-center flex-grow-1 p-5">
                             <h5 id="loadingText" class="text-secondary fw-bold mb-4" style="letter-spacing: 0.5px;">Initializing analysis...</h5>
-                            
                             <div class="progress w-75 shadow-sm" style="height: 28px; border-radius: 14px; background-color: #e9ecef; overflow: hidden;">
                                 <div id="analyzeProgressBar" class="progress-bar progress-bar-striped progress-bar-animated bg-primary" role="progressbar" style="width: 0%; transition: width 0.4s ease; font-weight: bold; font-size: 14px;">0%</div>
                             </div>
-                            
                             <div id="loadingSubText" class="text-muted mt-3 fw-medium" style="font-size: 0.95rem; min-height: 24px;">Kapcsolódás a szerverhez...</div>
                         </div>
                         <div id="errorState" class="d-none flex-column align-items-center justify-content-center flex-grow-1 p-5">
@@ -182,16 +183,14 @@
                         </div>
                         <div id="mainContentArea" class="d-none d-flex flex-column w-100 h-100 flex-grow-1">
                             <div id="cy" class="w-100" style="flex: 1; min-height: 550px;"></div>
-                            <div id="metricsArea" class="w-100 border-top bg-light p-3 d-none">
-                                <h6 class="text-secondary fw-bold mb-0">Metrikák és Szabályok helye</h6>
-                            </div>
+                            <div id="metricsArea" class="w-100 border-top bg-light p-3 d-none"></div>
                         </div>
                     </div>
                 </div>
             </div>
         </div>
     </div>
-    
+
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/js/bootstrap.bundle.min.js" integrity="sha384-FKyoEForCGlyvwx9Hj09JcYn3nv7wiPVlz7YYwJrWVcXK/BmnVDxM+D2scQbITxI" crossorigin="anonymous"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/cytoscape/3.33.1/cytoscape.min.js"></script>
     <script src="https://unpkg.com/layout-base/layout-base.js"></script>

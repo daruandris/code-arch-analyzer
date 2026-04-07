@@ -1,0 +1,153 @@
+import { ANTIPATTERN_LABELS, METRIC_LABELS, PENALTY_LABELS, RULE_LABELS, SUMMARY_GROUPS, getScoreState } from '../app/configShared.js';
+
+const NODE_VIOLATION_MAP = {
+  Node_TheBlob_Count: 'AntiPattern_TheBlob',
+  Node_LavaFlow_Count: 'AntiPattern_LavaFlow',
+  Node_SwissArmyKnife_Count: 'AntiPattern_SwissArmyKnife',
+};
+
+export function createMetricsViewModel(metrics, allElements) {
+  const nodeElements = (allElements || []).filter((el) => !el.data?.source);
+  const nodeIndex = new Map(nodeElements.map((node) => [String(node.data.id), node.data]));
+  const nodeViolations = collectNodeViolations(nodeElements);
+
+  return {
+    groups: SUMMARY_GROUPS.map((group) => buildGroup(group, metrics, nodeIndex, nodeViolations)),
+  };
+}
+
+function buildGroup(group, metrics, nodeIndex, nodeViolations) {
+  const score = metrics?.attributes?.[group.id] ?? null;
+  const metricsRows = group.metrics.map((metricKey) => ({
+    id: metricKey,
+    label: METRIC_LABELS[metricKey] || metricKey,
+    description: metricKey,
+    value: metrics?.percentages?.[metricKey] ?? null,
+  }));
+
+  const penalties = group.penalties.map((penaltyKey) => {
+    const raw = metrics?.penalties?.[penaltyKey] ?? null;
+    const value = typeof raw === 'object' && raw !== null ? raw.with_criticality ?? 0 : raw;
+    const altValue = typeof raw === 'object' && raw !== null ? raw.without_criticality ?? value : value;
+    return {
+      id: penaltyKey,
+      label: PENALTY_LABELS[penaltyKey] || penaltyKey,
+      value: value ?? 0,
+      altValue: altValue ?? 0,
+      hasCriticalityCompare: typeof raw === 'object' && raw !== null,
+    };
+  });
+
+  const rules = group.rules.map((ruleKey) => buildRule(ruleKey, metrics, nodeIndex, nodeViolations));
+  const antipatterns = group.antipatterns.map((apKey) => buildAntipattern(apKey, metrics, nodeIndex, nodeViolations));
+
+  return {
+    ...group,
+    score,
+    scoreState: getScoreState(score),
+    metricsRows,
+    penalties,
+    rules,
+    successfulRules: rules.filter((rule) => rule.passed),
+    violatedRules: rules.filter((rule) => !rule.passed),
+    antipatterns,
+  };
+}
+
+function buildRule(ruleKey, metrics, nodeIndex, nodeViolations) {
+  const passed = !!metrics?.rules?.[ruleKey];
+  const penaltyRaw = metrics?.penalties?.[ruleKey] ?? null;
+  const penaltyValue = typeof penaltyRaw === 'object' && penaltyRaw !== null ? penaltyRaw.with_criticality ?? 0 : penaltyRaw ?? 0;
+  const affectedIds = passed ? [] : Array.from(nodeViolations.get(ruleKey) || []);
+
+  return {
+    id: ruleKey,
+    label: RULE_LABELS[ruleKey] || ruleKey,
+    passed,
+    penalty: penaltyValue,
+    affectedNodeIds: affectedIds,
+    affectedNodeLabels: mapNodeLabels(affectedIds, nodeIndex),
+    description: passed ? 'The rule passed for the current analysis.' : 'The rule was violated on one or more nodes.',
+  };
+}
+
+function buildAntipattern(apKey, metrics, nodeIndex, nodeViolations) {
+  const label = ANTIPATTERN_LABELS[apKey] || apKey;
+
+  if (apKey.startsWith('Node_')) {
+    const violationName = NODE_VIOLATION_MAP[apKey];
+    const affectedIds = Array.from(nodeViolations.get(violationName) || []);
+    return {
+      id: apKey,
+      label,
+      violated: affectedIds.length > 0,
+      riskPercent: affectedIds.length,
+      count: metrics?.antipatterns?.[apKey] ?? affectedIds.length,
+      affectedNodeIds: affectedIds,
+      affectedNodeLabels: mapNodeLabels(affectedIds, nodeIndex),
+      description: affectedIds.length > 0 ? 'Local antipattern occurrences were found.' : 'No local antipattern occurrence was detected.',
+      details: null,
+    };
+  }
+
+  const raw = metrics?.antipatterns?.[apKey] || { violated: false, risk: 0 };
+  const detectedIds = new Set();
+  const scopeResults = Array.isArray(raw.scope_results) ? raw.scope_results : [];
+
+  for (const moduleId of raw.detected_on_modules || []) {
+    detectedIds.add(String(moduleId));
+  }
+
+  if (detectedIds.size === 0 && scopeResults.length > 0) {
+    const maxRisk = Math.max(...scopeResults.map((item) => Number(item.risk || 0)), 0);
+    for (const item of scopeResults) {
+      const risk = Number(item.risk || 0);
+      if (raw.violated ? risk > 0 : risk >= Math.max(0.05, maxRisk * 0.6)) {
+        detectedIds.add(String(item.module_id));
+      }
+    }
+  }
+
+  if (apKey === 'Global_StovePipe' && detectedIds.size === 0) {
+    for (const id of nodeViolations.get('Rule_DIP') || []) {
+      const node = nodeIndex.get(String(id));
+      if (node?.type === 'module' || node?.type === 'namespace') {
+        detectedIds.add(String(id));
+      }
+    }
+  }
+
+  const affectedNodeIds = Array.from(detectedIds);
+  return {
+    id: apKey,
+    label,
+    violated: !!raw.violated,
+    riskPercent: Number(raw.risk || 0) * 100,
+    count: affectedNodeIds.length,
+    affectedNodeIds,
+    affectedNodeLabels: mapNodeLabels(affectedNodeIds, nodeIndex),
+    description: raw.violated ? 'The antipattern threshold was exceeded.' : 'The antipattern is monitored but currently below the violation threshold.',
+    details: raw,
+  };
+}
+
+function collectNodeViolations(nodeElements) {
+  const violations = new Map();
+  for (const node of nodeElements) {
+    const list = node.data?.violations;
+    if (!Array.isArray(list)) continue;
+    for (const item of list) {
+      if (!violations.has(item)) violations.set(item, new Set());
+      violations.get(item).add(String(node.data.id));
+    }
+  }
+  return violations;
+}
+
+function mapNodeLabels(ids, nodeIndex) {
+  return ids.map((id) => ({
+    id: String(id),
+    label: nodeIndex.get(String(id))?.label || String(id),
+    type: nodeIndex.get(String(id))?.type || 'unknown',
+  }));
+}
