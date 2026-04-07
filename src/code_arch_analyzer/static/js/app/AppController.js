@@ -59,7 +59,7 @@ export class AppController {
 
     this.graphManager = new GraphManager(this.ui.cyContainer);
     this.metricsPanel = new MetricsPanel(this.ui.metricsArea, {
-      onHighlight: (ids, label) => this._handleHighlight(ids, label),
+      onHighlight: (selection, label) => this._handleHighlight(selection, label),
       onClearHighlight: () => this._clearHighlight(),
     });
 
@@ -438,8 +438,8 @@ export class AppController {
     this.state.setProcessedElements(processedElements);
     await this.graphManager.render(processedElements);
 
-    if (this.state.activeHighlightIds.length > 0) {
-      this._handleHighlight(this.state.activeHighlightIds);
+    if (this.state.activeHighlight) {
+      this._handleHighlight(this.state.activeHighlight);
     }
   }
 
@@ -450,20 +450,32 @@ export class AppController {
     this.metricsPanel.render(viewModel);
   }
 
-  _handleHighlight(ids, label = 'Selection') {
-    const uniqueIds = Array.from(new Set((ids || []).map(String)));
-    this.state.setActiveHighlightIds(uniqueIds);
-    const result = this.graphManager.highlightNodes(uniqueIds, { fit: false });
-    if (result.visibleIds.length > 0) {
-      this.ui.activeHighlightBadge.textContent = `${label}: ${result.visibleIds.length} visible node(s) highlighted`;
+  _handleHighlight(selectionOrIds, label = 'Selection') {
+    const selection = Array.isArray(selectionOrIds)
+      ? {
+          nodeIds: Array.from(new Set((selectionOrIds || []).map(String))),
+          edgeSpecs: [],
+          includeEdgesBetweenNodes: false,
+        }
+      : normalizeHighlightSelection(selectionOrIds);
+
+    if (!selection) {
+      this._clearHighlight();
+      return;
+    }
+
+    this.state.setActiveHighlight(selection);
+    const result = this.graphManager.highlightSelection(selection, { fit: false });
+    if (result.visibleNodeIds.length > 0 || result.visibleEdgeIds.length > 0) {
+      this.ui.activeHighlightBadge.textContent = `${label}: ${result.visibleNodeIds.length} visible node(s), ${result.visibleEdgeIds.length} visible edge(s) highlighted`;
     } else {
-      this.ui.activeHighlightBadge.textContent = `${label}: no affected node is visible in the current graph view`;
+      this.ui.activeHighlightBadge.textContent = `${label}: no affected node or edge is visible in the current graph view`;
     }
     this.ui.activeHighlightBadge.classList.remove('d-none');
   }
 
   _clearHighlight() {
-    this.state.setActiveHighlightIds([]);
+    this.state.setActiveHighlight(null);
     this.graphManager.clearHighlights();
     this.ui.activeHighlightBadge.classList.add('d-none');
   }
@@ -498,4 +510,34 @@ export class AppController {
       else titleText.innerText = 'Arranging and rendering graph...';
     }
   }
+}
+
+
+function normalizeHighlightSelection(selection) {
+  if (!selection || typeof selection !== 'object') return null;
+
+  const nodeIds = Array.from(new Set((selection.nodeIds || selection.node_ids || []).map((id) => String(id)).filter(Boolean)));
+  const edgeSpecs = Array.from(new Set((selection.edgeSpecs || selection.edge_specs || []).map((item) => {
+    if (!item || typeof item !== 'object') return null;
+    const sourceId = item.sourceId ?? item.source_frontend_id ?? item.source_id ?? item.source;
+    const targetId = item.targetId ?? item.target_frontend_id ?? item.target_id ?? item.target;
+    if (sourceId == null || targetId == null) return null;
+    return JSON.stringify({
+      sourceId: String(sourceId),
+      targetId: String(targetId),
+      label: item.label ?? null,
+      directed: item.directed !== false,
+    });
+  }).filter(Boolean))).map((value) => JSON.parse(value));
+  const includeEdgesBetweenNodes = !!(selection.includeEdgesBetweenNodes ?? selection.include_edges_between_nodes);
+
+  if (nodeIds.length === 0 && edgeSpecs.length === 0 && !includeEdgesBetweenNodes) {
+    return null;
+  }
+
+  return {
+    nodeIds,
+    edgeSpecs,
+    includeEdgesBetweenNodes,
+  };
 }

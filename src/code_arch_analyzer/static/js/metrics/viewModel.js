@@ -59,19 +59,24 @@ function buildRule(ruleKey, metrics, nodeIndex, nodeViolations) {
   const passed = backendRule?.passed ?? !!metrics?.rules?.[ruleKey];
   const penaltyRaw = backendRule?.penalty ?? metrics?.penalties?.[ruleKey] ?? null;
   const penaltyValue = typeof penaltyRaw === 'object' && penaltyRaw !== null ? penaltyRaw.with_criticality ?? 0 : penaltyRaw ?? 0;
-  const affectedIds = passed
+  const fallbackIds = passed
     ? []
     : normalizeBackendNodeIds(backendRule?.affected_frontend_node_ids)
-        || normalizeBackendNodeIds(backendRule?.affected_nodes?.map((item) => item.frontend_id ?? item.id ?? item.vertex_index))
-        || Array.from(nodeViolations.get(ruleKey) || []);
+      || normalizeBackendNodeIds(backendRule?.affected_nodes?.map((item) => item.frontend_id ?? item.id ?? item.vertex_index))
+      || Array.from(nodeViolations.get(ruleKey) || []);
+  const highlightSelection = normalizeHighlightSelection(backendRule?.highlight)
+    || buildNodeOnlySelection(fallbackIds);
+  const affectedNodeIds = highlightSelection?.nodeIds || fallbackIds;
 
   return {
     id: ruleKey,
     label: backendRule?.label || RULE_LABELS[ruleKey] || ruleKey,
     passed,
     penalty: penaltyValue,
-    affectedNodeIds: affectedIds,
-    affectedNodeLabels: backendRule?.affected_nodes?.length ? mapBackendNodes(backendRule.affected_nodes) : mapNodeLabels(affectedIds, nodeIndex),
+    affectedNodeIds,
+    affectedNodeLabels: backendRule?.affected_nodes?.length ? mapBackendNodes(backendRule.affected_nodes) : mapNodeLabels(affectedNodeIds, nodeIndex),
+    affectedEdgeCount: Number(backendRule?.affected_edge_count ?? highlightSelection?.edgeSpecs?.length ?? 0),
+    highlightSelection,
     description: passed ? 'The rule passed for the current analysis.' : 'The rule was violated on one or more nodes.',
   };
 }
@@ -82,18 +87,24 @@ function buildAntipattern(apKey, metrics, nodeIndex, nodeViolations) {
 
   if (apKey.startsWith('Node_')) {
     const violationName = NODE_VIOLATION_MAP[apKey];
-    const affectedIds = normalizeBackendNodeIds(backendAp?.affected_frontend_node_ids)
+    const fallbackIds = normalizeBackendNodeIds(backendAp?.affected_frontend_node_ids)
       || normalizeBackendNodeIds(backendAp?.affected_nodes?.map((item) => item.frontend_id ?? item.id ?? item.vertex_index))
       || Array.from(nodeViolations.get(violationName) || []);
+    const highlightSelection = normalizeHighlightSelection(backendAp?.highlight)
+      || buildNodeOnlySelection(fallbackIds);
+    const affectedNodeIds = highlightSelection?.nodeIds || fallbackIds;
+
     return {
       id: apKey,
       label,
-      violated: backendAp?.violated ?? affectedIds.length > 0,
-      riskPercent: backendAp?.risk != null ? Number(backendAp.risk) * (apKey.startsWith('Node_') ? 1 : 100) : affectedIds.length,
-      count: backendAp?.count ?? metrics?.antipatterns?.[apKey] ?? affectedIds.length,
-      affectedNodeIds: affectedIds,
-      affectedNodeLabels: backendAp?.affected_nodes?.length ? mapBackendNodes(backendAp.affected_nodes) : mapNodeLabels(affectedIds, nodeIndex),
-      description: (backendAp?.violated ?? affectedIds.length > 0) ? 'Local antipattern occurrences were found.' : 'No local antipattern occurrence was detected.',
+      violated: backendAp?.violated ?? affectedNodeIds.length > 0,
+      riskPercent: backendAp?.risk != null ? Number(backendAp.risk) * (apKey.startsWith('Node_') ? 1 : 100) : affectedNodeIds.length,
+      count: backendAp?.count ?? metrics?.antipatterns?.[apKey] ?? affectedNodeIds.length,
+      affectedNodeIds,
+      affectedNodeLabels: backendAp?.affected_nodes?.length ? mapBackendNodes(backendAp.affected_nodes) : mapNodeLabels(affectedNodeIds, nodeIndex),
+      affectedEdgeCount: Number(backendAp?.affected_edge_count ?? highlightSelection?.edgeSpecs?.length ?? 0),
+      highlightSelection,
+      description: (backendAp?.violated ?? affectedNodeIds.length > 0) ? 'Local antipattern occurrences were found.' : 'No local antipattern occurrence was detected.',
       details: backendAp?.raw || backendAp || null,
     };
   }
@@ -129,7 +140,11 @@ function buildAntipattern(apKey, metrics, nodeIndex, nodeViolations) {
     }
   }
 
-  const affectedNodeIds = Array.from(detectedIds);
+  const fallbackIds = Array.from(detectedIds);
+  const highlightSelection = normalizeHighlightSelection(backendAp?.highlight)
+    || buildNodeOnlySelection(fallbackIds);
+  const affectedNodeIds = highlightSelection?.nodeIds || fallbackIds;
+
   return {
     id: apKey,
     label,
@@ -138,11 +153,12 @@ function buildAntipattern(apKey, metrics, nodeIndex, nodeViolations) {
     count: backendAp?.affected_node_count ?? affectedNodeIds.length,
     affectedNodeIds,
     affectedNodeLabels: backendAp?.affected_nodes?.length ? mapBackendNodes(backendAp.affected_nodes) : mapNodeLabels(affectedNodeIds, nodeIndex),
+    affectedEdgeCount: Number(backendAp?.affected_edge_count ?? highlightSelection?.edgeSpecs?.length ?? 0),
+    highlightSelection,
     description: (backendAp?.violated ?? raw.violated) ? 'The antipattern threshold was exceeded.' : 'The antipattern is monitored but currently below the violation threshold.',
     details: raw,
   };
 }
-
 
 function mapBackendNodes(items) {
   return (items || []).map((item) => ({
@@ -155,6 +171,58 @@ function mapBackendNodes(items) {
 function normalizeBackendNodeIds(ids) {
   if (!Array.isArray(ids) || ids.length === 0) return null;
   return ids.map((id) => String(id));
+}
+
+function normalizeHighlightSelection(selection) {
+  if (!selection || typeof selection !== 'object') return null;
+
+  const nodeIds = normalizeBackendNodeIds(selection.node_ids || selection.nodeIds || []) || [];
+  const edgeSpecs = normalizeBackendEdgeSpecs(selection.edge_specs || selection.edgeSpecs || []);
+  const includeEdgesBetweenNodes = !!(selection.include_edges_between_nodes ?? selection.includeEdgesBetweenNodes);
+
+  if (nodeIds.length === 0 && edgeSpecs.length === 0 && !includeEdgesBetweenNodes) {
+    return null;
+  }
+
+  return {
+    nodeIds,
+    edgeSpecs,
+    includeEdgesBetweenNodes,
+  };
+}
+
+function normalizeBackendEdgeSpecs(items) {
+  const seen = new Set();
+  const normalized = [];
+
+  for (const item of items || []) {
+    if (!item || typeof item !== 'object') continue;
+    const sourceId = item.source_frontend_id ?? item.sourceId ?? item.source_id ?? item.source;
+    const targetId = item.target_frontend_id ?? item.targetId ?? item.target_id ?? item.target;
+    if (sourceId == null || targetId == null) continue;
+
+    const spec = {
+      sourceId: String(sourceId),
+      targetId: String(targetId),
+      label: item.label ?? null,
+      directed: item.directed !== false,
+    };
+    const key = `${spec.sourceId}|${spec.targetId}|${spec.label ?? '*'}|${spec.directed ? '1' : '0'}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    normalized.push(spec);
+  }
+
+  return normalized;
+}
+
+function buildNodeOnlySelection(ids) {
+  if (!Array.isArray(ids) || ids.length === 0) return null;
+  return {
+    nodeIds: ids.map((id) => String(id)),
+    edgeSpecs: [],
+    includeEdgesBetweenNodes: false,
+  };
 }
 
 function collectNodeViolations(nodeElements) {

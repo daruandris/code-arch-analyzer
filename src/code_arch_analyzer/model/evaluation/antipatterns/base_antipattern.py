@@ -12,3 +12,13 @@ class BaseAntiPattern(ABC):
     @abstractmethod
     def detect(self) -> list[int]:
         pass
+
+    def get_occurrence_details(self) -> list[dict]:
+        return [
+            {
+                "node_ids": [node_id],
+                "edge_specs": [],
+                "include_edges_between_nodes": False,
+            }
+            for node_id in (self.detect() or [])
+        ]

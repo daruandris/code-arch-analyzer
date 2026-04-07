@@ -5,7 +5,7 @@ export class GraphManager {
     this.container = containerElement;
     this.cy = null;
     this.activeTippy = null;
-    this.activeHighlightIds = [];
+    this.activeHighlightSelection = null;
     this.onElementTap = null;
     this._initCytoscape();
   }
@@ -18,7 +18,8 @@ export class GraphManager {
         return;
       }
 
-      this.clearHighlights();
+      const preservedSelection = this.activeHighlightSelection;
+      this.clearHighlights({ preserveSelection: true });
       this.cy.elements().remove();
       this.cy.add(processedElements);
 
@@ -30,8 +31,8 @@ export class GraphManager {
           this.cy.zoom(1);
           this.cy.center();
         }
-        if (this.activeHighlightIds.length > 0) {
-          this.highlightNodes(this.activeHighlightIds, { fit: false });
+        if (preservedSelection) {
+          this.highlightSelection(preservedSelection, { fit: false });
         }
         resolve();
       });
@@ -43,34 +44,55 @@ export class GraphManager {
     this.onElementTap = handler;
   }
 
-  highlightNodes(ids = [], options = {}) {
-    if (!this.cy) return { visibleIds: [] };
+  highlightSelection(selection = null, options = {}) {
+    if (!this.cy) return { visibleNodeIds: [], visibleEdgeIds: [] };
 
     const fit = options.fit ?? false;
-    const idSet = new Set((ids || []).map(String));
-    this.activeHighlightIds = Array.from(idSet);
+    const normalized = normalizeHighlightSelection(selection);
+    this.activeHighlightSelection = normalized;
 
     this.cy.elements().removeClass('highlight-primary muted');
-    if (idSet.size === 0) {
-      return { visibleIds: [] };
+    if (!normalized) {
+      return { visibleNodeIds: [], visibleEdgeIds: [] };
     }
 
-    const nodes = this.cy.nodes().filter((node) => idSet.has(String(node.id())));
-    const connectedEdges = nodes.connectedEdges();
+    const nodeIdSet = new Set(normalized.nodeIds);
+    const nodes = this.cy.nodes().filter((node) => nodeIdSet.has(String(node.id())));
 
-    this.cy.elements().not(nodes).not(connectedEdges).addClass('muted');
+    const explicitEdges = this.cy.edges().filter((edge) => normalized.edgeSpecs.some((spec) => edgeMatchesSpec(edge, spec)));
+    let inferredEdges = this.cy.collection();
+    if (normalized.includeEdgesBetweenNodes && nodeIdSet.size > 0) {
+      inferredEdges = this.cy.edges().filter((edge) => {
+        const src = String(edge.data('source'));
+        const tgt = String(edge.data('target'));
+        return nodeIdSet.has(src) && nodeIdSet.has(tgt);
+      });
+    }
+
+    const edges = explicitEdges.union(inferredEdges);
+    const highlighted = nodes.union(edges);
+    this.cy.elements().not(highlighted).addClass('muted');
     nodes.addClass('highlight-primary');
-    connectedEdges.addClass('highlight-primary');
+    edges.addClass('highlight-primary');
 
-    if (fit && nodes.length > 0) {
-      this.cy.fit(nodes, 80);
+    if (fit && highlighted.length > 0) {
+      this.cy.fit(highlighted, 80);
     }
 
-    return { visibleIds: nodes.map((node) => node.id()) };
+    return {
+      visibleNodeIds: nodes.map((node) => node.id()),
+      visibleEdgeIds: edges.map((edge) => edge.id()),
+    };
   }
 
-  clearHighlights() {
-    this.activeHighlightIds = [];
+  highlightNodes(ids = [], options = {}) {
+    return this.highlightSelection({ nodeIds: ids, edgeSpecs: [], includeEdgesBetweenNodes: false }, options);
+  }
+
+  clearHighlights(options = {}) {
+    if (!options.preserveSelection) {
+      this.activeHighlightSelection = null;
+    }
     if (!this.cy) return;
     this.cy.elements().removeClass('highlight-primary muted');
   }
@@ -176,6 +198,62 @@ export class GraphManager {
       appendTo: document.body,
     });
   }
+}
+
+function normalizeHighlightSelection(selection) {
+  if (!selection || typeof selection !== 'object') return null;
+
+  const nodeIds = Array.from(new Set((selection.nodeIds || selection.node_ids || []).map((id) => String(id)).filter(Boolean)));
+  const edgeSpecs = normalizeEdgeSpecs(selection.edgeSpecs || selection.edge_specs || []);
+  const includeEdgesBetweenNodes = !!(selection.includeEdgesBetweenNodes ?? selection.include_edges_between_nodes);
+
+  if (nodeIds.length === 0 && edgeSpecs.length === 0 && !includeEdgesBetweenNodes) {
+    return null;
+  }
+
+  return {
+    nodeIds,
+    edgeSpecs,
+    includeEdgesBetweenNodes,
+  };
+}
+
+function normalizeEdgeSpecs(items) {
+  const seen = new Set();
+  const normalized = [];
+
+  for (const item of items || []) {
+    if (!item || typeof item !== 'object') continue;
+    const sourceId = item.sourceId ?? item.source_frontend_id ?? item.source_id ?? item.source;
+    const targetId = item.targetId ?? item.target_frontend_id ?? item.target_id ?? item.target;
+    if (sourceId == null || targetId == null) continue;
+
+    const spec = {
+      sourceId: String(sourceId),
+      targetId: String(targetId),
+      label: item.label ?? null,
+      directed: item.directed !== false,
+    };
+    const key = `${spec.sourceId}|${spec.targetId}|${spec.label ?? '*'}|${spec.directed ? '1' : '0'}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    normalized.push(spec);
+  }
+
+  return normalized;
+}
+
+function edgeMatchesSpec(edge, spec) {
+  const src = String(edge.data('source'));
+  const tgt = String(edge.data('target'));
+  const label = edge.data('label');
+
+  const sameDirection = src === spec.sourceId && tgt === spec.targetId;
+  const reverseDirection = !spec.directed && src === spec.targetId && tgt === spec.sourceId;
+  if (!sameDirection && !reverseDirection) return false;
+
+  if (spec.label == null || spec.label === '') return true;
+  return label === spec.label;
 }
 
 function escapeHtml(value) {

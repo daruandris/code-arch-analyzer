@@ -93,7 +93,13 @@ class Evaluator:
         self.graph_index = get_graph_index(graph)
         self.score_calculator = ScoreCalculator(self.graph)
         self._rule_violations = {rule_name: [] for rule_name in RULE_LABELS}
+        self._rule_violation_details = {rule_name: [] for rule_name in RULE_LABELS}
         self._node_antipattern_occurrences = {
+            "AntiPattern_TheBlob": [],
+            "AntiPattern_LavaFlow": [],
+            "AntiPattern_SwissArmyKnife": [],
+        }
+        self._node_antipattern_details = {
             "AntiPattern_TheBlob": [],
             "AntiPattern_LavaFlow": [],
             "AntiPattern_SwissArmyKnife": [],
@@ -151,7 +157,11 @@ class Evaluator:
 
     def evaluate(self, use_ai: bool = False):
         self._rule_violations = {rule_name: [] for rule_name in self.rules}
+        self._rule_violation_details = {rule_name: [] for rule_name in self.rules}
         self._node_antipattern_occurrences = {
+            ap_name: [] for ap_name in self.antipatterns_node
+        }
+        self._node_antipattern_details = {
             ap_name: [] for ap_name in self.antipatterns_node
         }
         self._global_antipattern_results = {}
@@ -165,7 +175,10 @@ class Evaluator:
     def _evaluate_rules(self):
         for rule_name, rule_instance in self.rules.items():
             violations = sorted(set(rule_instance.get_violations() or []))
+            detail_getter = getattr(rule_instance, "get_violation_details", None)
+            details = detail_getter() if callable(detail_getter) else []
             self._rule_violations[rule_name] = violations
+            self._rule_violation_details[rule_name] = details or []
             self.graph[f"{rule_name}_passed"] = len(violations) == 0
 
             for v_index in violations:
@@ -179,10 +192,14 @@ class Evaluator:
         for ap_name, ap_instance in self.antipatterns_node.items():
             if not use_ai and ap_name == "AntiPattern_LavaFlow":
                 self._node_antipattern_occurrences[ap_name] = []
+                self._node_antipattern_details[ap_name] = []
                 continue
 
             violations = sorted(set(ap_instance.detect() or []))
+            detail_getter = getattr(ap_instance, "get_occurrence_details", None)
+            details = detail_getter() if callable(detail_getter) else []
             self._node_antipattern_occurrences[ap_name] = violations
+            self._node_antipattern_details[ap_name] = details or []
             for v_index in violations:
                 v = self.graph.vs[v_index]
                 current = list(v.attributes().get("violations") or [])
@@ -316,12 +333,102 @@ class Evaluator:
             unique_ids.append(vertex_id)
         return [self._get_vertex_payload(vertex_id) for vertex_id in unique_ids]
 
+    def _build_edge_payload(self, spec: dict) -> dict | None:
+        source_id = spec.get("source_vertex_index")
+        target_id = spec.get("target_vertex_index")
+        if (
+            not isinstance(source_id, int)
+            or not isinstance(target_id, int)
+            or not (0 <= source_id < self.graph.vcount())
+            or not (0 <= target_id < self.graph.vcount())
+        ):
+            return None
+
+        return {
+            "source_vertex_index": source_id,
+            "target_vertex_index": target_id,
+            "source_frontend_id": self._get_frontend_node_id(source_id),
+            "target_frontend_id": self._get_frontend_node_id(target_id),
+            "label": spec.get("label"),
+            "directed": bool(spec.get("directed", True)),
+        }
+
+    def _merge_occurrence_details(self, details: list[dict]) -> dict:
+        merged_node_ids = []
+        seen_node_ids = set()
+        for detail in details or []:
+            for node_id in detail.get("node_ids", []):
+                if not isinstance(node_id, int):
+                    continue
+                if not (0 <= node_id < self.graph.vcount()):
+                    continue
+                if node_id in seen_node_ids:
+                    continue
+                seen_node_ids.add(node_id)
+                merged_node_ids.append(node_id)
+
+        merged_edges = []
+        seen_edges = set()
+        for detail in details or []:
+            for spec in detail.get("edge_specs", []):
+                payload = self._build_edge_payload(spec)
+                if payload is None:
+                    continue
+                key = (
+                    payload["source_vertex_index"],
+                    payload["target_vertex_index"],
+                    payload.get("label"),
+                    payload.get("directed", True),
+                )
+                if key in seen_edges:
+                    continue
+                seen_edges.add(key)
+                merged_edges.append(payload)
+
+        return {
+            "node_ids": merged_node_ids,
+            "edge_specs": merged_edges,
+            "include_edges_between_nodes": any(
+                bool(detail.get("include_edges_between_nodes", False))
+                for detail in (details or [])
+            ),
+        }
+
+    def _build_highlight_payload(self, selection: dict) -> dict:
+        node_ids = selection.get("node_ids", []) if isinstance(selection, dict) else []
+        edge_specs = selection.get("edge_specs", []) if isinstance(selection, dict) else []
+        include_edges_between_nodes = bool(
+            selection.get("include_edges_between_nodes", False)
+        ) if isinstance(selection, dict) else False
+
+        return {
+            "node_ids": [self._get_frontend_node_id(vertex_id) for vertex_id in node_ids],
+            "edge_specs": edge_specs,
+            "include_edges_between_nodes": include_edges_between_nodes,
+        }
+
+    def _build_global_antipattern_selection(self, result: dict) -> dict:
+        selection = {
+            "node_ids": self._resolve_global_antipattern_vertex_ids(result),
+            "edge_specs": [],
+            "include_edges_between_nodes": bool(result.get("include_edges_between_nodes", False)),
+        }
+        for spec in result.get("affected_edge_specs", []) or []:
+            payload = self._build_edge_payload(spec)
+            if payload is not None:
+                selection["edge_specs"].append(payload)
+        return self._merge_occurrence_details([selection])
+
     def _resolve_global_antipattern_vertex_ids(self, result: dict) -> list[int]:
         ids: list[int] = []
 
         explicit_ids = result.get("affected_node_ids") or result.get("detected_on_module_ids")
         if explicit_ids:
             ids.extend(item for item in explicit_ids if isinstance(item, int))
+
+        highlight_ids = result.get("highlight_node_ids") or []
+        if highlight_ids:
+            ids.extend(item for item in highlight_ids if isinstance(item, int))
 
         for item in result.get("detected_on_modules") or []:
             if isinstance(item, int):
@@ -336,7 +443,10 @@ class Evaluator:
     def _build_rule_details(self, penalties: dict) -> dict:
         details = {}
         for rule_name in self.rules:
-            affected_ids = self._rule_violations.get(rule_name, [])
+            occurrences = self._rule_violation_details.get(rule_name, []) or []
+            selection = self._merge_occurrence_details(occurrences)
+            affected_ids = selection["node_ids"] or self._rule_violations.get(rule_name, [])
+            affected_edges = selection["edge_specs"]
             details[rule_name] = {
                 "id": rule_name,
                 "label": RULE_LABELS.get(rule_name, rule_name),
@@ -345,7 +455,9 @@ class Evaluator:
                 "affected_node_count": len(affected_ids),
                 "affected_frontend_node_ids": [self._get_frontend_node_id(vertex_id) for vertex_id in affected_ids],
                 "affected_nodes": self._summarize_vertices(affected_ids),
-                "affected_edges": [],
+                "affected_edge_count": len(affected_edges),
+                "affected_edges": affected_edges,
+                "highlight": self._build_highlight_payload(selection),
             }
         return details
 
@@ -358,18 +470,24 @@ class Evaluator:
             "Node_SwissArmyKnife_Count": "AntiPattern_SwissArmyKnife",
         }
         for frontend_name, internal_name in local_mapping.items():
-            affected_ids = self._node_antipattern_occurrences.get(internal_name, [])
+            occurrences = self._node_antipattern_details.get(internal_name, []) or []
+            selection = self._merge_occurrence_details(occurrences)
+            affected_ids = selection["node_ids"] or self._node_antipattern_occurrences.get(internal_name, [])
+            affected_edges = selection["edge_specs"]
             details[frontend_name] = {
                 "id": frontend_name,
                 "label": ANTIPATTERN_LABELS.get(frontend_name, frontend_name),
-                "violated": len(affected_ids) > 0,
-                "risk": float(len(affected_ids)),
-                "count": len(affected_ids),
+                "violated": len(self._node_antipattern_occurrences.get(internal_name, [])) > 0,
+                "risk": float(len(self._node_antipattern_occurrences.get(internal_name, []))),
+                "count": len(self._node_antipattern_occurrences.get(internal_name, [])),
                 "affected_node_count": len(affected_ids),
                 "affected_frontend_node_ids": [self._get_frontend_node_id(vertex_id) for vertex_id in affected_ids],
                 "affected_nodes": self._summarize_vertices(affected_ids),
+                "affected_edge_count": len(affected_edges),
+                "affected_edges": affected_edges,
+                "highlight": self._build_highlight_payload(selection),
                 "raw": {
-                    "count": antipatterns.get(frontend_name, len(affected_ids)),
+                    "count": antipatterns.get(frontend_name, len(self._node_antipattern_occurrences.get(internal_name, []))),
                 },
             }
 
@@ -380,7 +498,9 @@ class Evaluator:
         }
         for frontend_name, internal_name in global_mapping.items():
             raw_result = self._global_antipattern_results.get(internal_name, {})
-            affected_ids = self._resolve_global_antipattern_vertex_ids(raw_result)
+            selection = self._build_global_antipattern_selection(raw_result)
+            affected_ids = selection["node_ids"]
+            affected_edges = selection["edge_specs"]
             details[frontend_name] = {
                 "id": frontend_name,
                 "label": ANTIPATTERN_LABELS.get(frontend_name, frontend_name),
@@ -390,6 +510,9 @@ class Evaluator:
                 "affected_node_count": len(affected_ids),
                 "affected_frontend_node_ids": [self._get_frontend_node_id(vertex_id) for vertex_id in affected_ids],
                 "affected_nodes": self._summarize_vertices(affected_ids),
+                "affected_edge_count": len(affected_edges),
+                "affected_edges": affected_edges,
+                "highlight": self._build_highlight_payload(selection),
                 "raw": raw_result,
             }
         return details

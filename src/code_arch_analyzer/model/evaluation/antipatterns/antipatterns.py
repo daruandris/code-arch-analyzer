@@ -10,6 +10,7 @@ from code_arch_analyzer.model.evaluation.graph_utils import (
     build_module_scope_subgraph,
     get_module_category,
     get_subsystem_scope_modules,
+    get_top_level_meaningful_modules,
     is_data_class,
 )
 from code_arch_analyzer.model.evaluation.metrics.global_metrics import (
@@ -19,6 +20,16 @@ from code_arch_analyzer.model.evaluation.metrics.global_metrics import (
 
 
 class TheBlobAntiPattern(BaseAntiPattern):
+    def get_occurrence_details(self) -> list[dict]:
+        return [
+            {
+                "node_ids": [node_id],
+                "edge_specs": [],
+                "include_edges_between_nodes": False,
+            }
+            for node_id in (self.detect() or [])
+        ]
+
     def detect(self) -> list[int]:
         violations = []
         nom_max = THRESHOLDS["NOM_max"]
@@ -61,6 +72,18 @@ class TheBlobAntiPattern(BaseAntiPattern):
 
 
 class LavaFlowAntiPattern(BaseAntiPattern):
+    def get_occurrence_details(self) -> list[dict]:
+        node_ids = sorted(set(self.detect() or []))
+        if not node_ids:
+            return []
+        return [
+            {
+                "node_ids": node_ids,
+                "edge_specs": [],
+                "include_edges_between_nodes": True,
+            }
+        ]
+
     def detect(self) -> list[int]:
         violations = []
         index = self.graph_index
@@ -240,13 +263,23 @@ class _ScopedAntiPattern(BaseAntiPattern):
         project_result: dict | None = None,
     ) -> dict:
         if project_result is not None:
+            project_scope_ids = project_result.get("affected_node_ids") or get_top_level_meaningful_modules(self.graph)
             return {
                 "violated": bool(project_result["risk"] >= risk_threshold),
                 "risk": float(project_result["risk"]),
                 "scope": "project",
-                "detected_on_modules": [],
-                "detected_on_module_ids": [],
-                "affected_node_ids": [],
+                "detected_on_modules": [
+                    {
+                        "id": module_id,
+                        "module_id": module_id,
+                        "name": self._scope_name(module_id),
+                    }
+                    for module_id in project_scope_ids
+                ],
+                "detected_on_module_ids": project_result.get("detected_on_module_ids", project_scope_ids),
+                "affected_node_ids": project_scope_ids,
+                "affected_edge_specs": project_result.get("affected_edge_specs", []),
+                "include_edges_between_nodes": bool(project_result.get("include_edges_between_nodes", False)),
                 "scope_results": [],
                 "details": project_result.get("details", {}),
             }
@@ -270,6 +303,8 @@ class _ScopedAntiPattern(BaseAntiPattern):
             "detected_on_modules": detected_on_modules,
             "detected_on_module_ids": detected_ids,
             "affected_node_ids": detected_ids,
+            "affected_edge_specs": [],
+            "include_edges_between_nodes": False,
             "scope_results": scope_results,
         }
 
@@ -621,6 +656,16 @@ class StovePipeSystemAntiPattern(BaseAntiPattern):
             ],
             "detected_on_module_ids": affected_module_ids,
             "affected_node_ids": affected_module_ids,
+            "affected_edge_specs": [
+                {
+                    "source_vertex_index": src,
+                    "target_vertex_index": tgt,
+                    "label": None,
+                    "directed": False,
+                }
+                for src, tgt in sorted(undirected_edges)
+            ],
+            "include_edges_between_nodes": False,
             "details": {
                 "abstraction_gap": abstraction_gap,
                 "point_to_point": point_to_point,

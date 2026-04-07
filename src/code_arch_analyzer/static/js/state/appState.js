@@ -8,7 +8,7 @@ export class AppState {
     this.metricsRaw = null;
     this.metricsViewModel = null;
     this.processedElements = [];
-    this.activeHighlightIds = [];
+    this.activeHighlight = null;
   }
 
   setElements(elements) {
@@ -32,7 +32,7 @@ export class AppState {
     this.processedElements = Array.isArray(elements) ? elements : [];
   }
 
-  setActiveHighlightIds(ids) {
-    this.activeHighlightIds = Array.isArray(ids) ? ids : [];
+  setActiveHighlight(selection) {
+    this.activeHighlight = selection || null;
   }
 }

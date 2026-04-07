@@ -53,8 +53,20 @@ export class MetricsPanel {
       .map((item) => item.trim())
       .filter(Boolean);
 
+    let highlightSelection = null;
+    if (trigger.dataset.highlight) {
+      try {
+        highlightSelection = JSON.parse(trigger.dataset.highlight);
+      } catch (error) {
+        console.warn('Failed to parse highlight payload from metrics panel.', error);
+      }
+    }
+
     if (action === 'highlight' && typeof this.callbacks.onHighlight === 'function') {
-      this.callbacks.onHighlight(ids, trigger.dataset.label || 'Selection');
+      this.callbacks.onHighlight(
+        highlightSelection || { nodeIds: ids, edgeSpecs: [], includeEdgesBetweenNodes: false },
+        trigger.dataset.label || 'Selection',
+      );
     }
 
     if (action === 'clear-highlight' && typeof this.callbacks.onClearHighlight === 'function') {
@@ -139,6 +151,7 @@ function renderGroupDetails(group) {
 
 function renderRuleDetails(rule) {
   const idsAttr = rule.affectedNodeIds.join(',');
+  const highlightAttr = escapeHtmlAttr(JSON.stringify(rule.highlightSelection || { nodeIds: rule.affectedNodeIds, edgeSpecs: [], includeEdgesBetweenNodes: false }));
   return `
     <details class="nested-detail">
       <summary>
@@ -153,12 +166,13 @@ function renderRuleDetails(rule) {
       </summary>
       <div class="nested-body">
         <div class="item-subtle">Affected nodes: ${rule.affectedNodeLabels.length}</div>
+        <div class="item-subtle">Affected edges: ${Number(rule.affectedEdgeCount || 0)}</div>
         ${rule.affectedNodeLabels.length > 0 ? `
           <ul class="entity-list">
             ${rule.affectedNodeLabels.map((item) => `<li><strong>${escapeHtml(item.label)}</strong> <span class="item-subtle">(${escapeHtml(item.type)})</span></li>`).join('')}
           </ul>
           <div class="metric-actions">
-            <button type="button" class="btn btn-outline-warning" data-action="highlight" data-label="${escapeHtmlAttr(rule.label)}" data-ids="${escapeHtmlAttr(idsAttr)}">Highlight on graph</button>
+            <button type="button" class="btn btn-outline-warning" data-action="highlight" data-label="${escapeHtmlAttr(rule.label)}" data-ids="${escapeHtmlAttr(idsAttr)}" data-highlight="${highlightAttr}">Highlight on graph</button>
             <button type="button" class="btn btn-outline-secondary" data-action="clear-highlight">Clear highlight</button>
           </div>
         ` : '<div class="item-subtle mt-2">A backend currently does not expose more precise affected nodes for this rule, or the current analysis found none.</div>'}
@@ -169,6 +183,7 @@ function renderRuleDetails(rule) {
 
 function renderAntipatternDetails(ap) {
   const idsAttr = ap.affectedNodeIds.join(',');
+  const highlightAttr = escapeHtmlAttr(JSON.stringify(ap.highlightSelection || { nodeIds: ap.affectedNodeIds, edgeSpecs: [], includeEdgesBetweenNodes: false }));
   const scoreText = ap.id.startsWith('Node_') ? `${ap.count} node(s)` : `${formatPercentRaw(ap.riskPercent)} risk`;
   const statusClass = ap.violated ? 'text-danger' : 'text-success';
   const badgeClass = ap.violated ? 'value-danger' : 'value-success';
@@ -189,12 +204,13 @@ function renderAntipatternDetails(ap) {
       <div class="nested-body">
         ${scopeText ? `<div class="item-subtle mb-2">${escapeHtml(scopeText)}</div>` : ''}
         <div class="item-subtle">Affected nodes: ${ap.affectedNodeLabels.length}</div>
+        <div class="item-subtle">Affected edges: ${Number(ap.affectedEdgeCount || 0)}</div>
         ${ap.affectedNodeLabels.length > 0 ? `
           <ul class="entity-list">
             ${ap.affectedNodeLabels.map((item) => `<li><strong>${escapeHtml(item.label)}</strong> <span class="item-subtle">(${escapeHtml(item.type)})</span></li>`).join('')}
           </ul>
           <div class="metric-actions">
-            <button type="button" class="btn btn-outline-warning" data-action="highlight" data-label="${escapeHtmlAttr(ap.label)}" data-ids="${escapeHtmlAttr(idsAttr)}">Highlight on graph</button>
+            <button type="button" class="btn btn-outline-warning" data-action="highlight" data-label="${escapeHtmlAttr(ap.label)}" data-ids="${escapeHtmlAttr(idsAttr)}" data-highlight="${highlightAttr}">Highlight on graph</button>
             <button type="button" class="btn btn-outline-secondary" data-action="clear-highlight">Clear highlight</button>
           </div>
         ` : '<div class="item-subtle mt-2">No concrete node list is available yet for this global antipattern in the current backend response.</div>'}
