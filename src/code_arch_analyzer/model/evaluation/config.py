@@ -7,25 +7,151 @@ THRESHOLDS = {
     "RFC_max": 40,
     "ISP_NOM_min": 2,
     "ISP_UR_min": 1 / 3,
-    "ClustCost_max_ratio": 0.3,  # A maximálisan elfogadható ClustCost aránya az elméleti maximumhoz képest
-    "SwissArmyKnife_Ca_max": 10,  # Maximális afferent coupling interfészeknél
-    "LavaFlow_iterations": 5,  # Propagációs lépések száma
+    "ClustCost_max_ratio": 0.3,  # Spaghetti detekciónál használt küszöb
+    "SwissArmyKnife_Ca_max": 10,
+    "LavaFlow_iterations": 5,
 }
 
+# Hátrafelé kompatibilis, lapos paramétertár azoknak a moduloknak,
+# amelyek még nem lettek átírva a strukturált konfigurációra.
 PARAMS = {
     "lambda_cost": 2,
     "node_rank_damping": 0.85,
     "rule_weights": {
+        "Rule_ADP": 0.9,
         "Rule_SDP": 0.8,
         "Rule_DIP": 0.6,
-        "Rule_ISP": 0.5,
-        "Rule_LoD": 0.4,
+        "Rule_ISP": 0.4,
+        "Rule_LoD": 0.35,
     },
-    "mod_weights": (0.4, 0.4, 0.2),  # w1, w2, w3 a modul kritikussághoz
+    "mod_weights": (0.4, 0.4, 0.2),
     "lcom4_gamma": 0.5,
     "tcc_k": 4.5,
-    "degeneracy_delta": 1.0,
+    "mq_k": 10.0,
+    "mq_mu": 0.3,
+    "degeneracy_delta": 2.0,
     "q_alpha": 10.0,
+    "q_midpoint": 0.15,
+    "d_weight_lambda": 0.05,
+}
+
+NORMALIZATION_PARAMS = {
+    "clustcoef_exponent": 0.5,
+    "lcom4_gamma": 0.5,
+    "tcc_k": 4.5,
+    "mq_k": 10.0,
+    "mq_mu": 0.3,
+    "degeneracy_delta": 2.0,
+    "q_alpha": 10.0,
+    "q_midpoint": 0.15,
+    "d_weight_lambda": 0.05,
+}
+
+CRITICALITY_CONFIG = {
+    "alpha_by_type": {
+        "function": 0.35,
+        "method": 0.35,
+        "class": 0.6,
+        "abstractclass": 0.6,
+        "interface": 0.5,
+        "module": 0.5,
+    },
+    "module_weights": (0.4, 0.4, 0.2),
+}
+
+PENALTY_CONFIG = {
+    "metric_beta": {
+        "NOM": 0.30,
+        "NOC": 0.25,
+        "DIT": 0.25,
+        "CBO": 0.45,
+        "RFC": 0.45,
+    },
+    "rule_beta": {
+        "Rule_ADP": 0.9,
+        "Rule_SDP": 0.8,
+        "Rule_DIP": 0.6,
+        "Rule_ISP": 0.4,
+        "Rule_LoD": 0.35,
+    },
+    "criticality_enabled": {
+        "metrics": {
+            "NOM": False,
+            "NOC": False,
+            "DIT": False,
+            "CBO": True,
+            "RFC": True,
+        },
+        "rules": {
+            "Rule_ADP": True,
+            "Rule_SDP": True,
+            "Rule_DIP": True,
+            "Rule_ISP": False,
+            "Rule_LoD": False,
+        },
+    },
+}
+
+QUALITY_ATTRIBUTE_CONFIG = {
+    "P1_Modularity": {"P_Q": 0.4, "P_MQ": 0.4, "P_ClustCost": 0.2},
+    "P2_StructuralComplexity": {
+        "P_PC": 0.5,
+        "P_ClustCoef": 0.3,
+        "P_D": 0.2,
+    },
+    "P3_OODesignQuality": {"P_TCC": 0.6, "P_LCOM4": 0.4},
+}
+
+ANTIPATTERN_CONFIG = {
+    "FunctionalDecomp": {
+        "risk_threshold": 0.7,
+        "weights": {
+            "structural_poverty": 0.65,
+            "procedural_chains": 0.35,
+        },
+        "min_eligible_classes": 2,
+        "min_class_methods": 4,
+        "fo_outlier_multiplier": 2.0,
+        "fo_outlier_min": 4,
+        "proc_chain_scale": 3.0,
+    },
+    "Spaghetti": {
+        "risk_threshold": 0.7,
+        "weights": {
+            "macro": 0.4,
+            "micro": 0.3,
+            "cycles": 0.3,
+        },
+        "fo_outlier_multiplier": 2.0,
+        "fo_outlier_min": 4,
+        "low_clust_threshold": 0.2,
+        "class_tcc_threshold": 0.33,
+        "class_lcom4_threshold": 2.0,
+        "function_weights": {
+            "high_fo": 0.55,
+            "low_clust": 0.45,
+        },
+    },
+    "StovePipe": {
+        "risk_threshold": 0.7,
+        "weights": {
+            "abstraction_gap": 0.35,
+            "point_to_point": 0.4,
+            "dip_density": 0.25,
+        },
+    },
+}
+
+MODULE_DEPENDENCY_EDGE_LABELS = {
+    "calls",
+    "references",
+    "inherits",
+    "implements",
+    "imports",
+    "internal_api_call",
+    "interop_call",
+    "process_spawn",
+    "message_exchange",
 }
 
 METRIC_TARGET_TYPES = {

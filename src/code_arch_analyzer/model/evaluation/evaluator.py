@@ -64,6 +64,7 @@ class Evaluator:
                 self.graph
             ),
             "AntiPattern_Spaghetti": SpaghettiCodeAntiPattern(self.graph),
+            "AntiPattern_StovePipe": StovePipeSystemAntiPattern(self.graph),
         }
 
     def evaluate(self, use_ai: bool = False):
@@ -102,6 +103,12 @@ class Evaluator:
             result = ap_instance.detect()
             self.graph[f"{ap_name}_violated"] = result["violated"]
             self.graph[f"{ap_name}_risk"] = result["risk"]
+            self.graph[f"{ap_name}_scope"] = result.get("scope")
+            self.graph[f"{ap_name}_detected_on_modules"] = result.get(
+                "detected_on_modules", []
+            )
+            self.graph[f"{ap_name}_scope_results"] = result.get("scope_results", [])
+            self.graph[f"{ap_name}_details"] = result.get("details", {})
 
     def _calculate_node_metrics(self):
         for metric_name, metric_calculator in self.node_metrics.items():
@@ -119,12 +126,53 @@ class Evaluator:
             val = metric_calculator.calculate()
             self.graph[metric_name] = val
 
-    def get_frontend_metrics(self) -> dict:
+    def _build_penalty_bundle(
+        self,
+        metric_or_rule_name: str,
+        *,
+        metric_threshold: float | None = None,
+        node_types: list[str],
+    ) -> dict:
+        sc = self.score_calculator
 
+        if metric_threshold is not None:
+            with_criticality = sc.get_global_metric_penalty(
+                metric_or_rule_name,
+                metric_threshold,
+                node_types,
+                apply_criticality=True,
+                as_percentage=True,
+            )
+            without_criticality = sc.get_global_metric_penalty(
+                metric_or_rule_name,
+                metric_threshold,
+                node_types,
+                apply_criticality=False,
+                as_percentage=True,
+            )
+        else:
+            with_criticality = sc.get_global_rule_penalty(
+                metric_or_rule_name,
+                node_types,
+                apply_criticality=True,
+                as_percentage=True,
+            )
+            without_criticality = sc.get_global_rule_penalty(
+                metric_or_rule_name,
+                node_types,
+                apply_criticality=False,
+                as_percentage=True,
+            )
+
+        return {
+            "with_criticality": with_criticality,
+            "without_criticality": without_criticality,
+        }
+
+    def get_frontend_metrics(self) -> dict:
         self.score_calculator.refresh_criticality_cache()
         sc = self.score_calculator
 
-        # 1. Normalizált alapmetrikák (P_ értékek)
         percentages = {
             "P_ClustCoef": sc.calculate_p_clustcoef(),
             "P_LCOM4": sc.calculate_p_lcom4(),
@@ -137,7 +185,6 @@ class Evaluator:
             "P_Q": sc.calculate_p_q(),
         }
 
-        # 2. Strukturális szabályok megfelelősége (True/False)
         rules_status = {
             rule_name: self.graph[f"{rule_name}_passed"]
             if f"{rule_name}_passed" in self.graph.attributes()
@@ -145,33 +192,43 @@ class Evaluator:
             for rule_name in self.rules
         }
 
-        # 3. Globális büntetések (Kritikussággal súlyozott levonások)
         penalties = {
-            "Metric_CBO": sc.get_global_metric_penalty(
-                "CBO", THRESHOLDS["CBO_max"], ["class"]
+            "Metric_CBO": self._build_penalty_bundle(
+                "CBO",
+                metric_threshold=THRESHOLDS["CBO_max"],
+                node_types=["class"],
             ),
-            "Metric_RFC": sc.get_global_metric_penalty(
-                "RFC", THRESHOLDS["RFC_max"], ["class"]
+            "Metric_RFC": self._build_penalty_bundle(
+                "RFC",
+                metric_threshold=THRESHOLDS["RFC_max"],
+                node_types=["class"],
             ),
-            "Metric_NOM": sc.get_global_metric_penalty(
-                "NOM", THRESHOLDS["NOM_max"], ["class", "interface", "abstractclass"]
+            "Metric_NOM": self._build_penalty_bundle(
+                "NOM",
+                metric_threshold=THRESHOLDS["NOM_max"],
+                node_types=["class", "interface", "abstractclass"],
             ),
-            "Metric_DIT": sc.get_global_metric_penalty(
-                "DIT", THRESHOLDS["DIT_max"], ["class"]
+            "Metric_DIT": self._build_penalty_bundle(
+                "DIT",
+                metric_threshold=THRESHOLDS["DIT_max"],
+                node_types=["class"],
             ),
-            "Metric_NOC": sc.get_global_metric_penalty(
-                "NOC", THRESHOLDS["NOC_max"], ["class"]
+            "Metric_NOC": self._build_penalty_bundle(
+                "NOC",
+                metric_threshold=THRESHOLDS["NOC_max"],
+                node_types=["class"],
             ),
-            "Rule_SDP": sc.get_global_rule_penalty("Rule_SDP", ["module"]),
-            "Rule_DIP": sc.get_global_rule_penalty("Rule_DIP", ["class", "module"]),
-            "Rule_ISP": sc.get_global_rule_penalty(
-                "Rule_ISP", ["interface", "abstractclass"]
+            "Rule_ADP": self._build_penalty_bundle("Rule_ADP", node_types=["module"]),
+            "Rule_SDP": self._build_penalty_bundle("Rule_SDP", node_types=["module"]),
+            "Rule_DIP": self._build_penalty_bundle(
+                "Rule_DIP", node_types=["class", "module"]
             ),
-            "Rule_LoD": sc.get_global_rule_penalty("Rule_LoD", ["class"]),
+            "Rule_ISP": self._build_penalty_bundle(
+                "Rule_ISP", node_types=["interface", "abstractclass"]
+            ),
+            "Rule_LoD": self._build_penalty_bundle("Rule_LoD", node_types=["class"]),
         }
 
-        # 4. Antiminták (Globális kockázatok és csomóponti előfordulások)
-        # Segédfüggvény a lokális antiminták megszámlálásához
         def count_violations(ap_name: str) -> int:
             return sum(
                 1
@@ -187,6 +244,19 @@ class Evaluator:
                 "risk": self.graph["AntiPattern_FunctionalDecomp_risk"]
                 if "AntiPattern_FunctionalDecomp_risk" in self.graph.attributes()
                 else 0.0,
+                "scope": self.graph["AntiPattern_FunctionalDecomp_scope"]
+                if "AntiPattern_FunctionalDecomp_scope" in self.graph.attributes()
+                else None,
+                "detected_on_modules": self.graph[
+                    "AntiPattern_FunctionalDecomp_detected_on_modules"
+                ]
+                if "AntiPattern_FunctionalDecomp_detected_on_modules"
+                in self.graph.attributes()
+                else [],
+                "scope_results": self.graph["AntiPattern_FunctionalDecomp_scope_results"]
+                if "AntiPattern_FunctionalDecomp_scope_results"
+                in self.graph.attributes()
+                else [],
             },
             "Global_Spaghetti": {
                 "violated": self.graph["AntiPattern_Spaghetti_violated"]
@@ -195,28 +265,67 @@ class Evaluator:
                 "risk": self.graph["AntiPattern_Spaghetti_risk"]
                 if "AntiPattern_Spaghetti_risk" in self.graph.attributes()
                 else 0.0,
+                "scope": self.graph["AntiPattern_Spaghetti_scope"]
+                if "AntiPattern_Spaghetti_scope" in self.graph.attributes()
+                else None,
+                "detected_on_modules": self.graph[
+                    "AntiPattern_Spaghetti_detected_on_modules"
+                ]
+                if "AntiPattern_Spaghetti_detected_on_modules" in self.graph.attributes()
+                else [],
+                "scope_results": self.graph["AntiPattern_Spaghetti_scope_results"]
+                if "AntiPattern_Spaghetti_scope_results" in self.graph.attributes()
+                else [],
+            },
+            "Global_StovePipe": {
+                "violated": self.graph["AntiPattern_StovePipe_violated"]
+                if "AntiPattern_StovePipe_violated" in self.graph.attributes()
+                else False,
+                "risk": self.graph["AntiPattern_StovePipe_risk"]
+                if "AntiPattern_StovePipe_risk" in self.graph.attributes()
+                else 0.0,
+                "scope": self.graph["AntiPattern_StovePipe_scope"]
+                if "AntiPattern_StovePipe_scope" in self.graph.attributes()
+                else None,
+                "details": self.graph["AntiPattern_StovePipe_details"]
+                if "AntiPattern_StovePipe_details" in self.graph.attributes()
+                else {},
             },
             "Node_TheBlob_Count": count_violations("AntiPattern_TheBlob"),
             "Node_LavaFlow_Count": count_violations("AntiPattern_LavaFlow"),
             "Node_SwissArmyKnife_Count": count_violations("AntiPattern_SwissArmyKnife"),
         }
 
-        # 5. Végső szoftverminőségi attribútumok (P1 - P7)
         attributes = {
             "P1_Modularity": sc.calculate_p1_modularity(),
-            "P2_Complexity": sc.calculate_p2_complexity(),
-            "P3_Understandability": sc.calculate_p3_understandability(),
-            "P4_Reusability": sc.calculate_p4_reusability(),
-            "P5_Adaptability": sc.calculate_p5_adaptability(),
-            "P6_Testability": sc.calculate_p6_testability(),
-            "P7_Resilience": sc.calculate_p7_resilience(),
+            "P2_StructuralComplexity": sc.calculate_p2_structural_complexity(),
+            "P3_OODesignQuality": sc.calculate_p3_oo_design_quality(
+                apply_criticality=True
+            ),
+            "P4_SystemRisk": sc.calculate_p4_system_risk(apply_criticality=True),
         }
 
-        # Mindent egyetlen JSON-kompatibilis struktúrába csomagolunk
+        attributes_without_criticality = {
+            "P1_Modularity": sc.calculate_p1_modularity(),
+            "P2_StructuralComplexity": sc.calculate_p2_structural_complexity(),
+            "P3_OODesignQuality": sc.calculate_p3_oo_design_quality(
+                apply_criticality=False
+            ),
+            "P4_SystemRisk": sc.calculate_p4_system_risk(apply_criticality=False),
+        }
+        print({
+            "percentages": percentages,
+            "rules": rules_status,
+            "penalties": penalties,
+            "antipatterns": antipatterns,
+            "attributes": attributes,
+            "attributes_without_criticality": attributes_without_criticality,
+        })
         return {
             "percentages": percentages,
             "rules": rules_status,
             "penalties": penalties,
             "antipatterns": antipatterns,
             "attributes": attributes,
+            "attributes_without_criticality": attributes_without_criticality,
         }

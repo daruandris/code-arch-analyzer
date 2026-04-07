@@ -1,9 +1,21 @@
+from __future__ import annotations
 from collections import deque
-
+import igraph as ig
 from code_arch_analyzer.model.evaluation.antipatterns.base_antipattern import (
     BaseAntiPattern,
 )
-from code_arch_analyzer.model.evaluation.config import THRESHOLDS
+from code_arch_analyzer.model.evaluation.config import ANTIPATTERN_CONFIG, PARAMS, THRESHOLDS
+from code_arch_analyzer.model.evaluation.graph_index import get_graph_index
+from code_arch_analyzer.model.evaluation.graph_utils import (
+    build_module_scope_subgraph,
+    get_module_category,
+    get_subsystem_scope_modules,
+    is_data_class,
+)
+from code_arch_analyzer.model.evaluation.metrics.global_metrics import (
+    ClustCostMetric,
+    PCMetric,
+)
 
 
 class TheBlobAntiPattern(BaseAntiPattern):
@@ -13,7 +25,7 @@ class TheBlobAntiPattern(BaseAntiPattern):
         cbo_max = THRESHOLDS["CBO_max"]
         index = self.graph_index
 
-        for vertex_id in index.vertices_by_type.get("class", ()):
+        for vertex_id in index.vertices_by_type.get("class", ()): 
             v = self.graph.vs[vertex_id]
             nom = v.attributes().get("NOM", 0) or 0
             cbo = v.attributes().get("CBO", 0) or 0
@@ -213,89 +225,392 @@ class LavaFlowAntiPattern(BaseAntiPattern):
         return violations
 
 
-class FunctionalDecompositionAntiPattern(BaseAntiPattern):
-    def detect(self) -> dict:
-        index = self.graph_index
-        class_ids = index.get_vertices_of_types(("class", "abstractclass"))
-        func_ids = index.get_vertices_of_types(("function", "method"))
+class _ScopedAntiPattern(BaseAntiPattern):
+    def _get_scope_modules(self) -> list[int]:
+        return get_subsystem_scope_modules(self.graph)
 
-        if len(class_ids) == 0 or len(func_ids) == 0:
-            return {"violated": False, "risk": 0.0}
+    def _scope_name(self, module_id: int) -> str:
+        return str(self.graph.vs[module_id].attributes().get("name") or module_id)
 
-        v_poor = [
-            class_id
-            for class_id in class_ids
-            if (self.graph.vs[class_id].attributes().get("DIT", 0) or 0) == 0
-            and (self.graph.vs[class_id].attributes().get("NOC", 0) or 0) == 0
-            and (self.graph.vs[class_id].attributes().get("NOM", 0) or 0) <= 2
-        ]
-        s_poor = len(v_poor) / len(class_ids)
-
-        fo_values = [
-            (self.graph.vs[func_id].attributes().get("FO", 0) or 0)
-            for func_id in func_ids
-        ]
-        mu_fo = sum(fo_values) / len(func_ids)
-        max_fo = max(fo_values) if fo_values else 0
-
-        s_proc = min(1.0, max_fo / (mu_fo * 3)) if mu_fo > 0 else 0.0
-
-        r_g = 0.7 * s_poor + 0.3 * s_proc
-        self.graph["AntiPattern_FunctionalDecomp_Risk"] = r_g
-
-        return {"violated": r_g >= 0.7, "risk": r_g}
-
-
-class SpaghettiCodeAntiPattern(BaseAntiPattern):
-    def detect(self) -> dict:
-        index = self.graph_index
-        class_ids = index.vertices_by_type.get("class", ())
-        func_ids = index.get_vertices_of_types(("function", "method"))
-
-        raw_pc = self.graph["PC"] if "PC" in self.graph.attributes() else 0.0
-        pc = raw_pc if raw_pc is not None else 0.0
-        raw_cc = (
-            self.graph["ClustCost"] if "ClustCost" in self.graph.attributes() else 0.0
-        )
-        clust_cost = raw_cc if raw_cc is not None else 0.0
-
-        unique_calls = len(
-            {
-                (index.edge_sources[eid], index.edge_targets[eid])
-                for eid in index.edge_ids_by_label.get("calls", ())
+    def _build_scope_result(
+        self,
+        *,
+        risk_threshold: float,
+        scope_results: list[dict],
+        project_result: dict | None = None,
+    ) -> dict:
+        if project_result is not None:
+            return {
+                "violated": bool(project_result["risk"] >= risk_threshold),
+                "risk": float(project_result["risk"]),
+                "scope": "project",
+                "detected_on_modules": [],
+                "scope_results": [],
             }
-        )
-        threshold_cc = unique_calls * THRESHOLDS.get("ClustCost_max_ratio", 0.3)
 
-        cc_ratio = min(1.0, clust_cost / threshold_cc) if threshold_cc > 0 else 0
+        max_risk = max((result["risk"] for result in scope_results), default=0.0)
+        detected_on_modules = [
+            {
+                "id": result["module_id"],
+                "name": result["module_name"],
+                "risk": result["risk"],
+            }
+            for result in scope_results
+            if result["risk"] >= risk_threshold
+        ]
+        return {
+            "violated": len(detected_on_modules) > 0,
+            "risk": float(max_risk),
+            "scope": "subsystems",
+            "detected_on_modules": detected_on_modules,
+            "scope_results": scope_results,
+        }
+
+
+class FunctionalDecompositionAntiPattern(_ScopedAntiPattern):
+    def detect(self) -> dict:
+        config = ANTIPATTERN_CONFIG["FunctionalDecomp"]
+        scope_modules = self._get_scope_modules()
+        if not scope_modules:
+            return self._build_scope_result(
+                risk_threshold=config["risk_threshold"],
+                project_result=self._evaluate_graph(self.graph),
+                scope_results=[],
+            )
+
+        scope_results = []
+        for module_id in scope_modules:
+            scoped_graph = build_module_scope_subgraph(self.graph, module_id)
+            result = self._evaluate_graph(scoped_graph)
+            scope_results.append(
+                {
+                    "module_id": module_id,
+                    "module_name": self._scope_name(module_id),
+                    "risk": result["risk"],
+                    "details": result["details"],
+                }
+            )
+
+        return self._build_scope_result(
+            risk_threshold=config["risk_threshold"], scope_results=scope_results
+        )
+
+    def _evaluate_graph(self, graph: ig.Graph) -> dict:
+        config = ANTIPATTERN_CONFIG["FunctionalDecomp"]
+        index = get_graph_index(graph)
+
+        eligible_class_ids = [
+            class_id
+            for class_id in index.vertices_by_type.get("class", ())
+            if not is_data_class(graph, class_id)
+        ]
+        class_method_ids = [
+            node_id
+            for class_id in eligible_class_ids
+            for node_id in index.contains_children[class_id]
+            if index.vertex_types[node_id] == "method"
+        ]
+
+        if (
+            len(eligible_class_ids) < config["min_eligible_classes"]
+            or len(class_method_ids) < config["min_class_methods"]
+        ):
+            return {
+                "risk": 0.0,
+                "details": {
+                    "structural_poverty": 0.0,
+                    "procedural_chains": 0.0,
+                    "eligible_classes": len(eligible_class_ids),
+                    "class_methods": len(class_method_ids),
+                },
+            }
+
+        poor_class_ids = [
+            class_id
+            for class_id in eligible_class_ids
+            if (graph.vs[class_id].attributes().get("DIT", 0) or 0) == 0
+            and (graph.vs[class_id].attributes().get("NOC", 0) or 0) == 0
+            and (graph.vs[class_id].attributes().get("NOM", 0) or 0) <= 2
+        ]
+        s_poor = len(poor_class_ids) / len(eligible_class_ids)
+
+        func_ids = index.get_vertices_of_types(("function", "method"))
+        fo_values = [graph.vs[func_id].attributes().get("FO", 0) or 0 for func_id in func_ids]
+        avg_fo = sum(fo_values) / len(fo_values) if fo_values else 0.0
+        fo_cutoff = max(
+            config["fo_outlier_min"],
+            avg_fo * config["fo_outlier_multiplier"],
+        )
+
+        procedural_chain_nodes = []
+        for func_id in func_ids:
+            vertex = graph.vs[func_id]
+            fo = vertex.attributes().get("FO", 0) or 0
+            if fo < fo_cutoff:
+                continue
+
+            has_attr_reference = any(
+                index.edge_labels[edge_id] == "references"
+                and index.vertex_types[index.edge_targets[edge_id]] == "attribute"
+                for edge_id in index.out_edge_ids[func_id]
+            )
+            if not has_attr_reference:
+                procedural_chain_nodes.append(func_id)
+
+        proc_ratio = (
+            len(procedural_chain_nodes) / len(func_ids)
+            if func_ids
+            else 0.0
+        )
+        s_proc = min(1.0, proc_ratio * config["proc_chain_scale"])
+
+        weights = config["weights"]
+        risk = (
+            weights["structural_poverty"] * s_poor
+            + weights["procedural_chains"] * s_proc
+        )
+        return {
+            "risk": risk,
+            "details": {
+                "structural_poverty": s_poor,
+                "procedural_chains": s_proc,
+                "eligible_classes": len(eligible_class_ids),
+                "class_methods": len(class_method_ids),
+                "poor_classes": len(poor_class_ids),
+                "procedural_chain_nodes": len(procedural_chain_nodes),
+            },
+        }
+
+
+class SpaghettiCodeAntiPattern(_ScopedAntiPattern):
+    def detect(self) -> dict:
+        config = ANTIPATTERN_CONFIG["Spaghetti"]
+        scope_modules = self._get_scope_modules()
+        if not scope_modules:
+            return self._build_scope_result(
+                risk_threshold=config["risk_threshold"],
+                project_result=self._evaluate_graph(self.graph),
+                scope_results=[],
+            )
+
+        scope_results = []
+        for module_id in scope_modules:
+            scoped_graph = build_module_scope_subgraph(self.graph, module_id)
+            result = self._evaluate_graph(scoped_graph)
+            scope_results.append(
+                {
+                    "module_id": module_id,
+                    "module_name": self._scope_name(module_id),
+                    "risk": result["risk"],
+                    "details": result["details"],
+                }
+            )
+
+        return self._build_scope_result(
+            risk_threshold=config["risk_threshold"], scope_results=scope_results
+        )
+
+    def _evaluate_graph(self, graph: ig.Graph) -> dict:
+        config = ANTIPATTERN_CONFIG["Spaghetti"]
+        index = get_graph_index(graph)
+
+        pc = PCMetric(graph).calculate() or 0.0
+        clust_cost = ClustCostMetric(graph).calculate() or 0.0
+        cc_ratio = self._calculate_clustcost_ratio(graph)
         s_macro = 0.5 * pc + 0.5 * cc_ratio
 
-        lod_violations = sum(
+        func_ids = index.get_vertices_of_types(("function", "method"))
+        fo_values = [graph.vs[func_id].attributes().get("FO", 0) or 0 for func_id in func_ids]
+        avg_fo = sum(fo_values) / len(fo_values) if fo_values else 0.0
+        fo_cutoff = max(
+            config["fo_outlier_min"],
+            avg_fo * config["fo_outlier_multiplier"],
+        )
+
+        high_fo_count = sum(1 for value in fo_values if value >= fo_cutoff)
+        high_fo_ratio = high_fo_count / len(func_ids) if func_ids else 0.0
+
+        low_clust_candidates = [
+            func_id
+            for func_id in func_ids
+            if (graph.vs[func_id].attributes().get("FO", 0) or 0) >= 2
+        ]
+        low_clust_count = sum(
             1
-            for class_id in class_ids
-            if "Rule_LoD"
-            in (self.graph.vs[class_id].attributes().get("violations") or [])
+            for func_id in low_clust_candidates
+            if (graph.vs[func_id].attributes().get("ClustCoef", 1.0) or 0.0)
+            <= config["low_clust_threshold"]
         )
-        s_micro = lod_violations / len(class_ids) if len(class_ids) > 0 else 0
-
-        call_subgraph = self.graph.subgraph_edges(
-            index.edge_ids_by_label.get("calls", ()), delete_vertices=False
-        )
-        components = call_subgraph.components(mode="STRONG")
-        funcs_in_cycles = sum(
-            len(component) for component in components if len(component) > 1
+        low_clust_ratio = (
+            low_clust_count / len(low_clust_candidates)
+            if low_clust_candidates
+            else 0.0
         )
 
-        s_cycles = (
-            min(1.0, funcs_in_cycles / (len(func_ids) * 0.1))
-            if len(func_ids) > 0
-            else 0
+        function_weights = config["function_weights"]
+        function_chaos = (
+            function_weights["high_fo"] * high_fo_ratio
+            + function_weights["low_clust"] * low_clust_ratio
         )
 
-        r_g = 0.4 * s_macro + 0.3 * s_micro + 0.3 * s_cycles
-        self.graph["AntiPattern_Spaghetti_risk"] = r_g
+        class_ids = index.vertices_by_type.get("class", ())
+        class_chaos = 0.0
+        if class_ids:
+            chaotic_classes = sum(
+                1
+                for class_id in class_ids
+                if (graph.vs[class_id].attributes().get("TCC", 1.0) or 0.0)
+                < config["class_tcc_threshold"]
+                or (graph.vs[class_id].attributes().get("LCOM4", 1.0) or 0.0)
+                > config["class_lcom4_threshold"]
+            )
+            class_chaos = chaotic_classes / len(class_ids)
 
-        return {"violated": r_g >= 0.7, "risk": r_g}
+        s_micro = max(function_chaos, class_chaos)
+
+        call_vertex_ids = index.get_vertices_of_types(("function", "method"))
+        local_map = {vertex_id: i for i, vertex_id in enumerate(call_vertex_ids)}
+        call_graph = ig.Graph(directed=True)
+        call_graph.add_vertices(len(call_vertex_ids))
+        call_edges = [
+            (local_map[index.edge_sources[edge_id]], local_map[index.edge_targets[edge_id]])
+            for edge_id in index.edge_ids_by_label.get("calls", ())
+            if index.edge_sources[edge_id] in local_map
+            and index.edge_targets[edge_id] in local_map
+        ]
+        if call_edges:
+            call_graph.add_edges(call_edges)
+
+        components = call_graph.components(mode="STRONG") if call_vertex_ids else []
+        funcs_in_cycles = sum(len(component) for component in components if len(component) > 1)
+        s_cycles = funcs_in_cycles / len(call_vertex_ids) if call_vertex_ids else 0.0
+
+        weights = config["weights"]
+        risk = (
+            weights["macro"] * s_macro
+            + weights["micro"] * s_micro
+            + weights["cycles"] * s_cycles
+        )
+        paradigm = "oo" if len(class_ids) >= 3 else "procedural"
+        return {
+            "risk": risk,
+            "details": {
+                "macro": s_macro,
+                "micro": s_micro,
+                "cycles": s_cycles,
+                "pc": pc,
+                "clustcost": clust_cost,
+                "clustcost_ratio": cc_ratio,
+                "high_fo_ratio": high_fo_ratio,
+                "low_clust_ratio": low_clust_ratio,
+                "class_chaos": class_chaos,
+                "paradigm": paradigm,
+            },
+        }
+
+    def _calculate_clustcost_ratio(self, graph: ig.Graph) -> float:
+        index = get_graph_index(graph)
+        clust_cost = ClustCostMetric(graph).calculate()
+        if clust_cost is None:
+            return 0.0
+
+        v_func_total = len(index.get_vertices_of_types(("function", "method")))
+        e_call_unique = len(
+            {
+                (index.edge_sources[edge_id], index.edge_targets[edge_id])
+                for edge_id in index.edge_ids_by_label.get("calls", ())
+                if index.vertex_types[index.edge_sources[edge_id]] in {"function", "method"}
+                and index.vertex_types[index.edge_targets[edge_id]] in {"function", "method"}
+            }
+        )
+        if e_call_unique == 0 or v_func_total == 0:
+            return 0.0
+
+        lam = PARAMS.get("lambda_cost", 2)
+        max_possible_cost = e_call_unique * (v_func_total ** lam)
+        if max_possible_cost <= 0:
+            return 0.0
+        return min(1.0, clust_cost / float(max_possible_cost))
+
+
+class StovePipeSystemAntiPattern(BaseAntiPattern):
+    def detect(self) -> dict:
+        config = ANTIPATTERN_CONFIG["StovePipe"]
+        index = self.graph_index
+        module_ids = [
+            module_id
+            for module_id in index.vertices_by_type.get("module", [])
+            if get_module_category(self.graph, module_id) == "code_bearing"
+        ]
+        if len(module_ids) <= 1:
+            return {
+                "violated": False,
+                "risk": 0.0,
+                "scope": "project",
+                "detected_on_modules": [],
+                "details": {
+                    "abstraction_gap": 0.0,
+                    "point_to_point": 0.0,
+                    "dip_density": 0.0,
+                },
+            }
+
+        class_count = len(index.vertices_by_type.get("class", ()))
+        abstraction_count = len(index.vertices_by_type.get("abstractclass", ())) + len(
+            index.vertices_by_type.get("interface", ())
+        )
+        abstraction_gap = 1.0 - (
+            abstraction_count / (class_count + abstraction_count)
+            if (class_count + abstraction_count) > 0
+            else 0.0
+        )
+
+        module_set = set(module_ids)
+        undirected_edges: set[tuple[int, int]] = set()
+        for edge_id, label in enumerate(index.edge_labels):
+            if label not in {"calls", "references", "imports", "inherits", "implements", "internal_api_call", "interop_call", "process_spawn", "message_exchange"}:
+                continue
+            src_mod = index.get_enclosing_module(index.edge_sources[edge_id])
+            tgt_mod = index.get_enclosing_module(index.edge_targets[edge_id])
+            if (
+                src_mod is None
+                or tgt_mod is None
+                or src_mod == tgt_mod
+                or src_mod not in module_set
+                or tgt_mod not in module_set
+            ):
+                continue
+            undirected_edges.add(tuple(sorted((src_mod, tgt_mod))))
+
+        possible_pairs = (len(module_ids) * (len(module_ids) - 1)) / 2.0
+        point_to_point = len(undirected_edges) / possible_pairs if possible_pairs > 0 else 0.0
+
+        dip_violating_modules = {
+            index.get_enclosing_module(vertex.index)
+            for vertex in self.graph.vs
+            if "Rule_DIP" in (vertex.attributes().get("violations") or [])
+            and index.get_enclosing_module(vertex.index) in module_set
+        }
+        dip_density = len(dip_violating_modules) / len(module_ids)
+
+        weights = config["weights"]
+        risk = (
+            weights["abstraction_gap"] * abstraction_gap
+            + weights["point_to_point"] * point_to_point
+            + weights["dip_density"] * dip_density
+        )
+        return {
+            "violated": risk >= config["risk_threshold"],
+            "risk": risk,
+            "scope": "project",
+            "detected_on_modules": [],
+            "details": {
+                "abstraction_gap": abstraction_gap,
+                "point_to_point": point_to_point,
+                "dip_density": dip_density,
+                "code_bearing_modules": len(module_ids),
+            },
+        }
 
 
 class SwissArmyKnifeAntiPattern(BaseAntiPattern):
