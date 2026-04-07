@@ -6,7 +6,7 @@ import os
 from code_arch_analyzer.model.analyzer_service import AnalyzerService
 
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-DB_PATH = os.path.join(BASE_DIR, "tests", "test_data", "technical_debt", "td_V2.db")
+DB_PATH = os.path.join(BASE_DIR, "tests", "test_data", "technical_debt_dataset", "td_V2.db")
 
 
 def get_random_projects(db_cursor, limit):
