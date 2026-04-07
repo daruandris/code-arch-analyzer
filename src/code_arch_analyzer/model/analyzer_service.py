@@ -142,7 +142,7 @@ class AnalyzerService:
         )
 
         # Phase 4 (70-80%): Architectural evaluation
-        self._evaluate_metrics(use_ai)
+        self._evaluate_metrics()
 
         # Phase 5 (85%): Generate JSON graph stream
         return self._generate_graph_stream()

@@ -209,8 +209,16 @@ class QMetric(GlobalMetric):
                 A[j, i] += weight
 
         M_total = np.sum(A) / 2.0
-        if M_total == 0:
-            return 0.0
+        if M_total <= 0:
+            return None
+        
+        # Only keep logical units that are actually assigned to a module.
+        unit_modules = [self._get_module_of(lu) for lu in logical_units]
+        valid_modules = {m for m in unit_modules if m is not None}
+
+        # Q is not meaningful if there are not at least 2 real modules.
+        if len(valid_modules) < 2:
+            return None
 
         deg = np.sum(A, axis=1)
         q_mod = 0.0
