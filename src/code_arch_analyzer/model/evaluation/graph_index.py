@@ -71,7 +71,9 @@ class GraphIndex:
         ]
 
         self.contains_children: list[list[int]] = [[] for _ in range(self.vertex_count)]
-        self.contains_parent: list[int | None] = [None for _ in range(self.vertex_count)]
+        self.contains_parent: list[int | None] = [
+            None for _ in range(self.vertex_count)
+        ]
 
         self._regular_method_cache: dict[int, bool] = {}
         self._module_category_cache: dict[int, str] = {}

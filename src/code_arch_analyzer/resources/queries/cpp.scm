@@ -33,38 +33,14 @@
     (qualified_identifier) @call.target
   ]) @call.expr
 
-; -- References --
-(field_expression
-  argument: (this)
-  field: (field_identifier) @ref.attribute)
+; -- Global / namespace attributes --
+(declaration
+  declarator: (init_declarator
+    declarator: (identifier) @decl.global_attr))
 
+
+; -- References --
 (field_expression
   argument: (_) @ref.receiver
   field: (field_identifier) @ref.attribute) @ref.expr
-
-(field_initializer
-  (field_identifier) @ref.attribute) @ref.init
-
-; -- Global variables --
-(translation_unit
-  (declaration
-    declarator: [
-      (identifier) @decl.global_attr
-      (init_declarator declarator: (identifier) @decl.global_attr)
-    ]
-  )
-)
-
-(namespace_definition
-  body: (declaration_list
-    (declaration
-      declarator: [
-        (identifier) @decl.global_attr
-        (init_declarator declarator: (identifier) @decl.global_attr)
-      ]
-    )
-  )
-)
-
-; -- Basic identifierr for resolving references --
 (identifier) @ref.identifier

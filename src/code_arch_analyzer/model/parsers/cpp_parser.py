@@ -18,6 +18,7 @@ class CPPParser(BaseParser):
             self._query = Query(self._language, query_str)
 
     def _custom_pre_edges(self):
+        """Normalize overload IDs before edge construction starts."""
         self._resolve_overloads()
 
     # ==========================================
@@ -68,7 +69,7 @@ class CPPParser(BaseParser):
             name_node = node.child_by_field_name("name")
             return name_node.text.decode("utf8") if name_node else "unknown"
 
-        if node.type in ("function_definition", "field_declaration"):
+        if node.type in ("function_definition", "field_declaration", "declaration"):
             decl = node.child_by_field_name("declarator")
             found_name = self._find_declarator_name(decl)
             if found_name:
@@ -185,6 +186,11 @@ class CPPParser(BaseParser):
         }
 
         if tag in mapping:
+            if (
+                tag == "decl.global_attr"
+                and not self._is_global_or_namespace_declaration(node)
+            ):
+                return None
             return {"name": name, "type": mapping[tag]}
 
         if tag == "import.stmt":
@@ -198,6 +204,30 @@ class CPPParser(BaseParser):
                     "imported_names": [],
                 }
         return None
+
+    def _is_global_or_namespace_declaration(self, ts_node) -> bool:
+        """Return True only for declarations that belong to file or namespace scope.
+
+        C and C++ surface many declarations through the same grammar nodes. This
+        guard prevents local variables and class members from being emitted as
+        module-level attributes when we capture generic declarations in queries.
+        """
+        current = ts_node.parent
+        while current:
+            if current.type in (
+                "function_definition",
+                "compound_statement",
+                "parameter_list",
+                "if_statement",
+                "for_statement",
+                "while_statement",
+                "switch_statement",
+            ):
+                return False
+            if current.type in ("class_specifier", "struct_specifier"):
+                return False
+            current = current.parent
+        return True
 
     def _determine_class_type(self, ts_node) -> str:
         body = ts_node.child_by_field_name("body")
@@ -245,40 +275,58 @@ class CPPParser(BaseParser):
         return heritage
 
     def _resolve_overloads(self):
-        """Appends parameter count to function/method IDs to prevent overload conflicts."""
+        """Append parameter count to method/function IDs to disambiguate overloads.
+
+        The parser initially creates IDs before it knows whether another function
+        with the same base name exists in the same scope. Once all nodes were
+        collected we rewrite only the conflicting IDs and then rebuild the base
+        parser's lookup indexes so later parent/self resolution does not keep
+        stale references.
+        """
         id_map = {}
+        changed_ids = False
+
         for node in self._collected_nodes:
             if node["type"] in ("method", "function"):
                 id_map.setdefault(node["id"], []).append(node)
 
         for base_id, nodes in id_map.items():
-            if len(nodes) > 1:
-                for i, node in enumerate(nodes):
-                    ts_node = node.get("ts_node")
-                    param_count = 0
+            if len(nodes) <= 1:
+                continue
 
-                    if ts_node:
-                        param_list = None
-                        decl = ts_node.child_by_field_name("declarator")
-                        if decl:
-                            for child in decl.children:
-                                if child.type == "parameter_list":
-                                    param_list = child
-                                    break
+            for i, node in enumerate(nodes):
+                ts_node = node.get("ts_node")
+                param_count = 0
 
-                        if param_list:
-                            param_count = sum(
-                                1
-                                for c in param_list.children
-                                if c.type
-                                in (
-                                    "parameter_declaration",
-                                    "optional_parameter_declaration",
-                                )
+                if ts_node:
+                    param_list = None
+                    decl = ts_node.child_by_field_name("declarator")
+                    while decl and not param_list:
+                        for child in decl.children:
+                            if child.type == "parameter_list":
+                                param_list = child
+                                break
+                        decl = decl.child_by_field_name("declarator") if decl else None
+
+                    if param_list:
+                        param_count = sum(
+                            1
+                            for c in param_list.children
+                            if c.type
+                            in (
+                                "parameter_declaration",
+                                "optional_parameter_declaration",
                             )
-                        node["param_count"] = param_count
+                        )
 
-                    node["id"] = f"{base_id}_{param_count}args_{i}"
+                node["param_count"] = param_count
+                new_id = f"{base_id}_{param_count}args_{i}"
+                if new_id != node["id"]:
+                    node["id"] = new_id
+                    changed_ids = True
+
+        if changed_ids:
+            self._rebuild_node_indexes()
 
     # ==========================================
     # EDGE BUILDING
@@ -388,18 +436,14 @@ class CPPParser(BaseParser):
                 self._graph_edges.add((node["id"], target_id, rel_type))
 
     def _find_class_by_name(self, name: str):
+        search_names = {name, self._get_short_name(name)}
         for node in self._collected_nodes:
-            if node.get("name") == name and node.get("type") in (
-                "class",
-                "abstractclass",
-                "interface",
-            ):
-                return node["id"]
-        for node in self._collected_nodes:
-            if node.get("name", "").endswith("::" + name) and node.get("type") in (
-                "class",
-                "abstractclass",
-                "interface",
+            if node.get("type") not in ("class", "abstractclass", "interface"):
+                continue
+            node_name = node.get("name", "")
+            if (
+                node_name in search_names
+                or self._get_short_name(node_name) in search_names
             ):
                 return node["id"]
         return None
@@ -583,30 +627,48 @@ class CPPParser(BaseParser):
         graph_builder.set_edges(new_edges)
 
     def _compute_cpp_merges(self, nodes: list) -> tuple:
-        class_nodes = {
-            n["name"]: n["id"]
-            for n in nodes
-            if n["type"] in ("class", "abstractclass", "interface")
-        }
+        """Compute safe post-processing merges for C/C++ graphs.
+
+        Two independent merge families exist here:
+        1. extclass -> real class/interface/abstractclass merges, which must stay
+            language-local to avoid accidental cross-language binding by short name;
+        2. physical file modules (.cpp/.hpp/.c/.h) -> logical base module merges.
+
+        The second family remains path-based and language-agnostic inside the C/C++
+        parser domain, while the first must enforce same-language matching.
+        """
+        class_nodes = {}
+
+        for node in nodes:
+            if node["type"] in ("class", "abstractclass", "interface"):
+                key = (node.get("language"), node["name"])
+                class_nodes.setdefault(key, []).append(node["id"])
 
         merge_map = {}
         modules_to_remove = set()
         module_groups = {}
 
-        # Merge resolved external classes
+        # Merge resolved external classes only within the same language.
         for node in nodes:
-            if node["type"] == "extclass" and node["name"] in class_nodes:
-                merge_map[node["id"]] = class_nodes[node["name"]]
+            if node["type"] != "extclass":
+                continue
+
+            key = (node.get("language"), node["name"])
+            candidates = class_nodes.get(key, [])
+            if len(candidates) == 1:
+                merge_map[node["id"]] = candidates[0]
                 modules_to_remove.add(node["id"])
 
-        # Group .cpp and .h files by base name
+        # Group .cpp/.hpp/.c/.h file-backed modules by logical base name.
         for node in nodes:
-            if node["type"] in ("module", "unknown"):
-                mod_id = node["id"]
-                base_name, ext = os.path.splitext(mod_id)
+            if node["type"] not in ("module", "unknown"):
+                continue
 
-                if ext.lower() in (".cpp", ".hpp", ".c", ".h"):
-                    module_groups.setdefault(base_name, []).append(mod_id)
+            mod_id = node["id"]
+            base_name, ext = os.path.splitext(mod_id)
+
+            if ext.lower() in (".cpp", ".hpp", ".c", ".h"):
+                module_groups.setdefault(base_name, []).append(mod_id)
 
         new_modules = []
         for base_name, mods in module_groups.items():

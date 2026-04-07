@@ -9,7 +9,7 @@
 (interface_declaration) @decl.interface
 (delegate_declaration) @decl.class
 
-; -- Method --
+; -- Method / local function --
 (method_declaration) @decl.method
 (constructor_declaration) @decl.constructor
 (local_function_statement) @decl.method
@@ -18,6 +18,7 @@
 (field_declaration) @decl.attribute
 (property_declaration) @decl.attribute
 (event_declaration) @decl.attribute
+(event_field_declaration) @decl.attribute
 (enum_member_declaration) @decl.attribute
 
 ; -- Import --

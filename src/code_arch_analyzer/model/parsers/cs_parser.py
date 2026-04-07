@@ -4,6 +4,8 @@ from code_arch_analyzer.model.parsers.base_parser import BaseParser
 
 
 class CSParser(BaseParser):
+    """C# parser with namespace-aware IDs and overload-capable method names."""
+
     # ==========================================
     # INIT
     # ==========================================
@@ -25,12 +27,9 @@ class CSParser(BaseParser):
 
         self._module_name = self._determine_module_namespace(tree)
 
-        query_cursor = QueryCursor(self._query)
-        matches = query_cursor.matches(tree.root_node)
-
+        matches = QueryCursor(self._query).matches(tree.root_node)
         self._handle_matched_nodes(matches)
 
-        # Clear if no structural nodes were found (e.g., only imports or empty file)
         has_real_content = any(
             n.get("type") not in ("module", "import") for n in self._collected_nodes
         )
@@ -38,7 +37,7 @@ class CSParser(BaseParser):
             self._collected_nodes.clear()
 
     def _determine_module_namespace(self, tree) -> str:
-        """Determines the namespace (traditional or file-scoped) for the file."""
+        """Determine the traditional or file-scoped namespace for the file."""
         ns_node = next(
             (
                 c
@@ -55,7 +54,6 @@ class CSParser(BaseParser):
             parts = ns_text.split(".")
             return self._build_module_hierarchy(parts, separator=".", prefix="module_")
 
-        # Fallback to directory-based module
         dir_name = self._file_system.dirname(self._module_name)
         if dir_name and dir_name != ".":
             base_dir_parts = dir_name.replace("\\", "/").split("/")
@@ -88,7 +86,7 @@ class CSParser(BaseParser):
                     self._assign_cs_node_id_and_hierarchy(details, node)
 
     def _assign_cs_node_id_and_hierarchy(self, details: dict, node: Node):
-        """Calculates FQN and proper node IDs based on the C# context."""
+        """Assign stable IDs while preserving local-function containment semantics."""
         parent_class_id = self._find_enclosing_class(node)
         base_prefix = (
             f"{parent_class_id}@" if parent_class_id else f"{self._module_name}@"
@@ -137,28 +135,31 @@ class CSParser(BaseParser):
                 "type": "abstractclass" if is_abstract else "class",
             }
 
-        elif tag == "decl.interface":
+        if tag == "decl.interface":
             name_node = node.child_by_field_name("name")
             name = (
                 name_node.text.decode("utf8") if name_node else f"Interface${node.id}"
             )
             return {"name": name, "label": name, "type": "interface"}
 
-        elif tag == "decl.method":
+        if tag == "decl.method":
             name_node = node.child_by_field_name("name")
             base_name = (
                 name_node.text.decode("utf8") if name_node else f"method${node.id}"
             )
             sig = self._get_method_signature(node)
             param_count = len(sig.split(",")) if sig else 0
+            node_type = (
+                "function" if node.type == "local_function_statement" else "method"
+            )
             return {
                 "name": base_name,
                 "label": base_name,
-                "type": "method",
+                "type": node_type,
                 "param_count": param_count,
             }
 
-        elif tag == "decl.constructor":
+        if tag == "decl.constructor":
             name_node = node.child_by_field_name("name")
             base_name = name_node.text.decode("utf8") if name_node else "<init>"
             sig = self._get_method_signature(node)
@@ -170,35 +171,34 @@ class CSParser(BaseParser):
                 "param_count": param_count,
             }
 
-        elif tag == "decl.attribute":
-            if node.type in ("field_declaration", "event_declaration"):
-                decl = next(
-                    (c for c in node.children if c.type == "variable_declaration"), None
-                )
-                if decl:
-                    var_decl = next(
-                        (c for c in decl.children if c.type == "variable_declarator"),
-                        None,
-                    )
-                    if var_decl:
-                        name_node = var_decl.child_by_field_name("name")
-                        if name_node:
-                            name = name_node.text.decode("utf8")
-                            return {"name": name, "label": name, "type": "attribute"}
-            else:  # property_declaration, enum_member_declaration
+        if tag == "decl.attribute":
+            # Events are treated as attribute-like architectural members for now.
+            if node.type in ("field_declaration", "event_field_declaration"):
+                name = self._extract_variable_name_from_declaration(node)
+                if name:
+                    return {"name": name, "label": name, "type": "attribute"}
+            if node.type == "event_declaration":
                 name_node = node.child_by_field_name("name")
                 if name_node:
                     name = name_node.text.decode("utf8")
                     return {"name": name, "label": name, "type": "attribute"}
+            if node.type == "property_declaration":
+                name_node = node.child_by_field_name("name")
+                if name_node:
+                    name = name_node.text.decode("utf8")
+                    return {"name": name, "label": name, "type": "attribute"}
+            if node.type == "enum_member_declaration":
+                name_node = node.child_by_field_name("name")
+                if name_node:
+                    name = name_node.text.decode("utf8")
+                    return {"name": name, "label": name, "type": "attribute"}
+            name = (
+                self._extract_variable_name_from_declaration(node) or f"attr${node.id}"
+            )
+            return {"name": name, "label": name, "type": "attribute"}
 
-            return {"name": f"attr${node.id}", "label": "attr", "type": "attribute"}
-
-        elif tag == "import.stmt":
-            # using_directive
+        if tag == "import.stmt":
             name_node = node.child_by_field_name("name")
-
-            # Tree-sitter C# fallback: if 'name' field is missing, find qualified_name or identifier.
-            # (We take the last one to get the actual source even in case of an alias like `using M = My.Models;`)
             if not name_node:
                 candidates = [
                     c
@@ -215,7 +215,7 @@ class CSParser(BaseParser):
                     "label": source,
                     "type": "import",
                     "import_source": source,
-                    "imported_names": [],  # C# imports the entire namespace usually
+                    "imported_names": [],
                 }
 
         return None
@@ -230,8 +230,12 @@ class CSParser(BaseParser):
                 self._graph_nodes.append(node)
                 continue
 
-            parent = self._find_graph_parent(node)
-            parent_id = parent["id"] if parent else self._module_name
+            if node["type"] == "function":
+                parent = self._find_graph_parent(node)
+                parent_id = parent["id"] if parent else self._module_name
+            else:
+                parent = self._find_graph_parent(node)
+                parent_id = parent["id"] if parent else self._module_name
 
             if node.get("type") in ("class", "abstractclass", "interface") and node.get(
                 "heritage"
@@ -239,7 +243,6 @@ class CSParser(BaseParser):
                 for rel_type, heritage_name in node["heritage"]:
                     target_id = self._find_class_by_name(heritage_name)
 
-                    # C# specific: if target is found and it's an interface, change relation to 'implements'
                     if target_id:
                         target_node = next(
                             (n for n in self._collected_nodes if n["id"] == target_id),
@@ -266,8 +269,7 @@ class CSParser(BaseParser):
         if not self._query:
             return
 
-        query_cursor = QueryCursor(self._query)
-        matches = query_cursor.matches(tree.root_node)
+        matches = QueryCursor(self._query).matches(tree.root_node)
 
         for _, match_dict in matches:
             expr_nodes = match_dict.get("call.expr") or match_dict.get("call.new")
@@ -316,8 +318,7 @@ class CSParser(BaseParser):
         if not self._query:
             return
 
-        query_cursor = QueryCursor(self._query)
-        matches = query_cursor.matches(tree.root_node)
+        matches = QueryCursor(self._query).matches(tree.root_node)
 
         for _, match_dict in matches:
             if "ref.expr" in match_dict:
@@ -341,12 +342,21 @@ class CSParser(BaseParser):
             caller_id = self._find_enclosing_caller(node)
             class_id = self._find_enclosing_class(node)
 
+            # Some C# member access nodes inside properties/local functions are not
+            # direct descendants of the class declaration in the temporary TS-node
+            # mapping. In that case we recover the class from the caller ID so that
+            # `this.Id` still resolves to the concrete class property instead of
+            # falling back to a global/interface-level attribute lookup.
+            if not class_id and caller_id and "@" in caller_id:
+                candidate_class = caller_id.split("@", maxsplit=1)[0]
+                if candidate_class.startswith("class_"):
+                    class_id = candidate_class
+
             self._add_unresolved_reference(caller_id, class_id, target_name, receiver)
 
     def _handle_ref_bare_nodes(self, nodes):
         ignore_parents = (
             "property_declaration",
-            "variable_declarator",
             "method_declaration",
             "class_declaration",
             "struct_declaration",
@@ -361,6 +371,10 @@ class CSParser(BaseParser):
                 continue
             if node.parent and node.parent.type in ignore_parents:
                 continue
+            if node.parent and node.parent.type == "variable_declarator":
+                name_node = node.parent.child_by_field_name("name")
+                if name_node is node:
+                    continue
 
             target_name = node.text.decode("utf8")
             class_id = self._find_enclosing_class(node)
@@ -399,7 +413,6 @@ class CSParser(BaseParser):
 
             new_edges.append((new_src, new_trg, label, weight))
 
-        # Remove duplicate edges efficiently
         unique_edges = list(dict.fromkeys(new_edges))
         graph_builder.set_edges(unique_edges)
 
@@ -465,7 +478,6 @@ class CSParser(BaseParser):
 
     def _extract_heritage(self, node: Node) -> list:
         heritage = []
-        # Search for 'base_list' instead of a hardcoded field name
         base_list_node = next((c for c in node.children if c.type == "base_list"), None)
 
         if base_list_node:
@@ -490,7 +502,7 @@ class CSParser(BaseParser):
         arg_count: int | None = None,
         is_new: bool = False,
     ):
-        """Overrides BaseParser's behavior to handle C#-specific implicit 'this' resolution."""
+        """Handle C# implicit `this` calls and overload-aware unresolved IDs."""
         self_keywords = ("this", "self")
         super_keywords = ("super", "base")
         arg_str = str(arg_count) if arg_count is not None else "UNKNOWN"
@@ -516,3 +528,26 @@ class CSParser(BaseParser):
                 target_id = f"UNRESOLVED_FUNC:{target_name}:UNKNOWN:{arg_str}"
 
         self._graph_edges.add((caller_id, target_id, "calls"))
+
+    def _extract_variable_name_from_declaration(self, node: Node) -> str | None:
+        """Extract the first declared variable/event name from a declaration node."""
+        if not node:
+            return None
+
+        if node.type == "event_declaration":
+            name_node = node.child_by_field_name("name")
+            return name_node.text.decode("utf8") if name_node else None
+
+        for child in node.children:
+            if child.type == "variable_declaration":
+                for decl_child in child.children:
+                    if decl_child.type == "variable_declarator":
+                        name_node = decl_child.child_by_field_name("name")
+                        if name_node:
+                            return name_node.text.decode("utf8")
+            if child.type == "variable_declarator":
+                name_node = child.child_by_field_name("name")
+                if name_node:
+                    return name_node.text.decode("utf8")
+
+        return None

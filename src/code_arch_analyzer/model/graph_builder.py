@@ -19,7 +19,7 @@ class GraphBuilder:
 
     def get_igraph(self) -> ig.Graph:
         """
-        Létrehozza az igraph objektumot bulk beszúrással. 
+        Létrehozza az igraph objektumot bulk beszúrással.
         Ezt csak a legvégén hívja meg az Evaluator, így elkerüljük az I/O overheadet.
         """
         g = ig.Graph(directed=True)
@@ -142,7 +142,9 @@ class GraphBuilder:
         ]
 
     def set_edges(self, new_edges: List[Tuple[str, str, str, int]]) -> None:
-        self._edges = {(src, trg, label): weight for src, trg, label, weight in new_edges}
+        self._edges = {
+            (src, trg, label): weight for src, trg, label, weight in new_edges
+        }
         self._cleanup_unresolved_vertices()
 
     def apply_edge_changes(self, edges_to_delete: list, edges_to_add: list) -> None:
@@ -225,7 +227,7 @@ class GraphBuilder:
 
             # Cache the 'contains' relationships for quick lookup
             out_contains = {}
-            for (src, trg, label) in self._edges.keys():
+            for src, trg, label in self._edges:
                 if label == "contains":
                     out_contains.setdefault(src, []).append(trg)
 

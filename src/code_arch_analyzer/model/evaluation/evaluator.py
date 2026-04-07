@@ -88,7 +88,7 @@ class Evaluator:
     def _evaluate_antipatterns(self, use_ai: bool = False):
         # Csomópont szintű antiminták
         for ap_name, ap_instance in self.antipatterns_node.items():
-            if use_ai == False and ap_name == "AntiPattern_LavaFlow":
+            if not use_ai and ap_name == "AntiPattern_LavaFlow":
                 continue
             violations = ap_instance.detect()
             for v_index in violations:

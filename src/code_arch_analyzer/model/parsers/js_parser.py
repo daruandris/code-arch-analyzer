@@ -4,6 +4,12 @@ from code_arch_analyzer.model.parsers.base_parser import BaseParser
 
 
 class JSParser(BaseParser):
+    """Parser for JavaScript-like languages.
+
+    TypeScript reuses most of this implementation and only overrides the few
+    syntax and classification differences that matter for the graph model.
+    """
+
     # ==========================================
     # INIT
     # ==========================================
@@ -11,6 +17,7 @@ class JSParser(BaseParser):
         super().__init__(file_system)
         self._language = Language(tsjavascript.language())
         self._parser = Parser(self._language)
+        self._imported_names = set()
 
         query_str = self._load_query("javascript.scm")
         if query_str:
@@ -28,7 +35,6 @@ class JSParser(BaseParser):
         parts = self._module_name.split("/")
         self._module_name = self._build_module_hierarchy(parts, separator="/")
 
-        # Register the module itself
         self._register_node(
             {
                 "id": self._module_name,
@@ -39,12 +45,11 @@ class JSParser(BaseParser):
             }
         )
 
-        query_cursor = QueryCursor(self._query)
-        matches = query_cursor.matches(tree.root_node)
+        matches = QueryCursor(self._query).matches(tree.root_node)
         self._handle_matched_nodes(matches)
 
     def _handle_matched_nodes(self, matches):
-        """Iterates through all query matches and extracts architectural nodes."""
+        """Iterate through all query matches and register graph nodes."""
         processed_ids = set()
 
         for _, match_dict in matches:
@@ -73,7 +78,7 @@ class JSParser(BaseParser):
                     self._register_node(details)
 
     def _process_class_heritage(self, node: Node, details: dict):
-        """Extracts inheritance and implementation data for classes and interfaces."""
+        """Extract inheritance and implementation data for classes and interfaces."""
         if details["type"] not in ("class", "abstractclass", "interface"):
             return
 
@@ -85,7 +90,6 @@ class JSParser(BaseParser):
                 self._extract_heritage_types(child, "implements", details["heritage"])
 
     def _create_node_details(self, tag: str, node: Node, name: str) -> dict | None:
-        """Translates tree-sitter tags into graph node attributes."""
         tag_mapping = {
             "decl.class": "class",
             "decl.var_class": "class",
@@ -101,15 +105,8 @@ class JSParser(BaseParser):
             return {"name": name, "type": tag_mapping[tag]}
 
         if tag == "decl.global_attr":
-            if node.parent and node.parent.type == "variable_declarator":
-                val_node = node.parent.child_by_field_name("value")
-                # Exclude attributes that are actually functions or classes
-                if val_node and val_node.type in (
-                    "arrow_function",
-                    "function_expression",
-                    "class",
-                ):
-                    return None
+            if self._is_function_like_assignment(node):
+                return None
             return {"name": name, "type": "attribute"}
 
         if tag == "import.stmt":
@@ -146,7 +143,6 @@ class JSParser(BaseParser):
         self._graph_nodes.extend(extra_nodes)
 
     def _resolve_heritage_edges(self, node: dict, extra_nodes: list):
-        """Resolves target nodes for class/interface heritage relationships."""
         if node.get("type") in ("class", "abstractclass", "interface") and node.get(
             "heritage"
         ):
@@ -167,8 +163,7 @@ class JSParser(BaseParser):
         if not self._query:
             return
 
-        query_cursor = QueryCursor(self._query)
-        matches = query_cursor.matches(tree.root_node)
+        matches = QueryCursor(self._query).matches(tree.root_node)
 
         for _, match_dict in matches:
             self._handle_single_call(match_dict)
@@ -202,8 +197,7 @@ class JSParser(BaseParser):
         if not self._query:
             return
 
-        query_cursor = QueryCursor(self._query)
-        matches = query_cursor.matches(tree.root_node)
+        matches = QueryCursor(self._query).matches(tree.root_node)
 
         for _, match_dict in matches:
             ref_attr_nodes = match_dict.get("ref.attribute") or []
@@ -213,7 +207,6 @@ class JSParser(BaseParser):
             self._handle_ref_identifiers(ref_ident_nodes)
 
     def _handle_ref_attributes(self, nodes: list):
-        """1. Intra-class 'this.xyz' references."""
         for node in nodes:
             target_name = node.text.decode("utf8")
             caller_id = self._find_enclosing_caller(node)
@@ -224,24 +217,18 @@ class JSParser(BaseParser):
             )
 
     def _handle_ref_identifiers(self, nodes: list):
-        """2. Simple identifiers (global variable or imported attribute)."""
         for node in nodes:
             target_name = node.text.decode("utf8")
             caller_id = self._find_enclosing_caller(node)
 
-            # A: Check for global attribute in current module
             local_attr_id = self._find_node_by_name_and_type(
                 target_name, ("attribute",)
             )
 
             if local_attr_id:
-                # Found locally! Link immediately.
                 edge = (caller_id, local_attr_id, "references")
                 self._graph_edges.add(edge)
-
-            # B: Check if this name was imported
             elif target_name in getattr(self, "_imported_names", set()):
-                # Pass to EdgeResolver, but without explicit receiver
                 self._add_unresolved_reference(
                     caller_id, None, target_name, receiver_name=None
                 )
@@ -250,7 +237,6 @@ class JSParser(BaseParser):
     # EXTRACTION UTILITIES
     # ==========================================
     def _extract_heritage_types(self, node: Node, rel_type: str, heritage_list: list):
-        """Recursively walks inheritance clauses to find base types."""
         for item in node.children:
             if item.type in ("identifier", "type_identifier", "member_expression"):
                 heritage_list.append((rel_type, item.text.decode("utf8")))
@@ -266,13 +252,14 @@ class JSParser(BaseParser):
                 self._extract_heritage_types(item, rel_type, heritage_list)
 
     def _extract_es6_import(self, node: Node) -> dict | None:
-        """Parses ES6 `import ... from '...'` statements."""
+        """Parse ES6 imports, including namespace imports like `* as fs`."""
         source_node = node.child_by_field_name("source")
         if not source_node:
             return None
 
         source_text = source_node.text.decode("utf8")[1:-1]
         imported = []
+        module_alias = None
 
         for child in node.children:
             if child.type == "import_clause":
@@ -285,23 +272,22 @@ class JSParser(BaseParser):
                     elif sub.type == "identifier":
                         imported.append(sub.text.decode("utf8"))
                     elif sub.type == "namespace_import":
-                        pass
+                        module_alias = self._get_namespace_import_alias(sub)
 
+        self._imported_names.update(imported)
         clause_text = ",".join(imported)
-        name = f"{source_text}>{clause_text}" if clause_text else f"{source_text}>"
+        display_name = module_alias or (
+            f"{source_text}>{clause_text}" if clause_text else f"{source_text}>"
+        )
 
         return {
-            "name": name,
+            "name": display_name,
             "type": "import",
             "import_source": source_text,
             "imported_names": imported,
         }
 
     def _extract_require(self, node: Node) -> dict | None:
-        """
-        Parses CommonJS `require('...')` statements.
-        Handles both direct assignments and member access (e.g., require('...').prop).
-        """
         value_node = None
         if node.type == "variable_declarator":
             value_node = node.child_by_field_name("value")
@@ -317,7 +303,6 @@ class JSParser(BaseParser):
         accessed_property = None
         current_node = value_node
 
-        # Walk down the AST to find the require call and its arguments
         while current_node:
             if current_node.type == "call_expression":
                 func_node = current_node.child_by_field_name("function")
@@ -330,7 +315,6 @@ class JSParser(BaseParser):
                                 break
                     break
                 current_node = func_node
-
             elif current_node.type == "member_expression":
                 if not accessed_property:
                     prop_node = current_node.child_by_field_name("property")
@@ -344,6 +328,7 @@ class JSParser(BaseParser):
             return None
 
         imported_names = [accessed_property] if accessed_property else []
+        self._imported_names.update(imported_names)
         clause_text = ",".join(imported_names)
         name = f"{source}>{clause_text}" if clause_text else f"{source}>"
 
@@ -393,15 +378,23 @@ class JSParser(BaseParser):
             return name_node.text.decode("utf8") if name_node else None
         return None
 
+    def _get_namespace_import_alias(self, node: Node) -> str | None:
+        for child in node.children:
+            if child.type == "identifier":
+                return child.text.decode("utf8")
+        return None
+
     def _is_exported(self, node: Node) -> bool:
-        p = node.parent
-        return bool(
-            p
-            and (
-                p.type == "export_statement"
-                or (p.parent and p.parent.type == "export_statement")
-            )
-        )
+        """Walk ancestor chain because exports may wrap declarations multiple levels deep."""
+        current = node.parent
+        while current:
+            if current.type == "export_statement":
+                return True
+            # Stop once we leave the declaration subtree.
+            if current.type in ("program", "statement_block", "class_body"):
+                return False
+            current = current.parent
+        return False
 
     def _find_class_by_name(self, name: str) -> str | None:
         for node in self._collected_nodes:
@@ -418,3 +411,14 @@ class JSParser(BaseParser):
             if node.get("type") == "import" and name in node.get("imported_names", []):
                 return node["id"]
         return None
+
+    def _is_function_like_assignment(self, node: Node) -> bool:
+        parent = node.parent if node else None
+        if parent and parent.type == "variable_declarator":
+            value_node = parent.child_by_field_name("value")
+            return bool(
+                value_node
+                and value_node.type
+                in ("arrow_function", "function_expression", "class")
+            )
+        return False

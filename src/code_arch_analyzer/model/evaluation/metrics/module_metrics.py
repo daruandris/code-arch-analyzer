@@ -118,7 +118,10 @@ class AbstractnessMetric(ModuleMetricBase):
 
 class DistanceMetric(ModuleMetricBase):
     def calculate(self, vertex_id: int) -> float | None:
-        if self.graph_index.vertex_types[vertex_id] != "module" or get_module_category(self.graph, vertex_id) != "code_bearing":
+        if (
+            self.graph_index.vertex_types[vertex_id] != "module"
+            or get_module_category(self.graph, vertex_id) != "code_bearing"
+        ):
             return None
 
         vertex = self.graph.vs[vertex_id]
@@ -233,7 +236,9 @@ class ModuleNRMetric(ModuleMetricBase):
 
         damping = PARAMS.get("node_rank_damping", 0.85)
         pr_values = g_imp.pagerank(damping=damping)
-        self._nr_cache = {module_id: float(pr_values[i]) for i, module_id in enumerate(modules)}
+        self._nr_cache = {
+            module_id: float(pr_values[i]) for i, module_id in enumerate(modules)
+        }
 
     def calculate(self, vertex_id: int) -> float | None:
         if get_module_category(self.graph, vertex_id) != "code_bearing":
@@ -266,7 +271,12 @@ class CorenessMetric(ModuleMetricBase):
 
         edges: set[tuple[int, int]] = set()
         for edge in self.graph.es:
-            if edge.attributes().get("label") not in ("calls", "references", "inherits", "implements"):
+            if edge.attributes().get("label") not in (
+                "calls",
+                "references",
+                "inherits",
+                "implements",
+            ):
                 continue
             src_mod = _get_module_of_node(self, edge.source)
             tgt_mod = _get_module_of_node(self, edge.target)
@@ -278,7 +288,9 @@ class CorenessMetric(ModuleMetricBase):
             g_undir.add_edges(list(edges))
 
         coreness_values = g_undir.coreness()
-        self._coreness_cache = {module_id: float(coreness_values[i]) for i, module_id in enumerate(modules)}
+        self._coreness_cache = {
+            module_id: float(coreness_values[i]) for i, module_id in enumerate(modules)
+        }
 
     def calculate(self, vertex_id: int) -> float | None:
         if get_module_category(self.graph, vertex_id) != "code_bearing":

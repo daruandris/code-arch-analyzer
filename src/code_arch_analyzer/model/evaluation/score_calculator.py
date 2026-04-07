@@ -29,7 +29,9 @@ class ScoreCalculator:
         index = get_graph_index(self.graph)
         return [
             self.graph.vs[vertex_id]
-            for vertex_id in index.get_vertices_of_types(("class", "abstractclass", "interface"))
+            for vertex_id in index.get_vertices_of_types(
+                ("class", "abstractclass", "interface")
+            )
         ]
 
     def _get_code_bearing_modules(self) -> list:
@@ -63,24 +65,44 @@ class ScoreCalculator:
         index = get_graph_index(self.graph)
         func_ids = index.get_vertices_of_types(("function", "method"))
         class_vertices = self._get_class_vertices()
-        modules = [self.graph.vs[vertex_id] for vertex_id in index.vertices_by_type.get("module", [])]
+        modules = [
+            self.graph.vs[vertex_id]
+            for vertex_id in index.vertices_by_type.get("module", [])
+        ]
 
         self.max_nr_func = max(
-            [self._first_present_attr(self.graph.vs[vertex_id], "FunctionNR", "NodeRank", default=0.0) for vertex_id in func_ids],
+            [
+                self._first_present_attr(
+                    self.graph.vs[vertex_id], "FunctionNR", "NodeRank", default=0.0
+                )
+                for vertex_id in func_ids
+            ],
             default=0.0,
         )
         self.max_bc_class = max(
-            [self._first_present_attr(v, "ClassBC", default=0.0) for v in class_vertices],
+            [
+                self._first_present_attr(v, "ClassBC", default=0.0)
+                for v in class_vertices
+            ],
             default=0.0,
         )
         self.max_nr_mod = max(
-            [self._first_present_attr(v, "ModuleNR", "NodeRank", default=0.0) for v in modules], default=0.0
+            [
+                self._first_present_attr(v, "ModuleNR", "NodeRank", default=0.0)
+                for v in modules
+            ],
+            default=0.0,
         )
         self.max_bc_mod = max(
-            [self._first_present_attr(v, "ModuleBC", "BC", default=0.0) for v in modules], default=0.0
+            [
+                self._first_present_attr(v, "ModuleBC", "BC", default=0.0)
+                for v in modules
+            ],
+            default=0.0,
         )
         self.max_coreness = max(
-            [self._first_present_attr(v, "Coreness", default=0.0) for v in modules], default=0.0
+            [self._first_present_attr(v, "Coreness", default=0.0) for v in modules],
+            default=0.0,
         )
         self._criticality_cache_dirty = False
 

@@ -28,7 +28,11 @@ def is_regular_method(v: ig.Vertex) -> bool:
 
 class NOMMetric(NodeMetric):
     def calculate(self, vertex_id: int) -> float | None:
-        if self.graph_index.vertex_types[vertex_id] not in ["class", "abstractclass", "interface"]:
+        if self.graph_index.vertex_types[vertex_id] not in [
+            "class",
+            "abstractclass",
+            "interface",
+        ]:
             return None
 
         method_count = sum(
@@ -41,16 +45,26 @@ class NOMMetric(NodeMetric):
 
 class NOCMetric(NodeMetric):
     def calculate(self, vertex_id: int) -> float | None:
-        if self.graph_index.vertex_types[vertex_id] not in ["class", "abstractclass", "interface"]:
+        if self.graph_index.vertex_types[vertex_id] not in [
+            "class",
+            "abstractclass",
+            "interface",
+        ]:
             return None
 
-        child_count = len(self.graph_index.in_edge_ids_by_label[vertex_id].get("inherits", []))
+        child_count = len(
+            self.graph_index.in_edge_ids_by_label[vertex_id].get("inherits", [])
+        )
         return float(child_count)
 
 
 class DITMetric(NodeMetric):
     def calculate(self, vertex_id: int) -> float | None:
-        if self.graph_index.vertex_types[vertex_id] not in ["class", "abstractclass", "interface"]:
+        if self.graph_index.vertex_types[vertex_id] not in [
+            "class",
+            "abstractclass",
+            "interface",
+        ]:
             return None
 
         max_depth = 0
@@ -61,7 +75,9 @@ class DITMetric(NodeMetric):
             curr_node, depth = queue.popleft()
             max_depth = max(max_depth, depth)
 
-            for edge_id in self.graph_index.out_edge_ids_by_label[curr_node].get("inherits", []):
+            for edge_id in self.graph_index.out_edge_ids_by_label[curr_node].get(
+                "inherits", []
+            ):
                 parent_id = self.graph.es[edge_id].target
                 if parent_id not in visited:
                     visited.add(parent_id)
@@ -72,7 +88,11 @@ class DITMetric(NodeMetric):
 
 class CBOMetric(NodeMetric):
     def calculate(self, vertex_id: int) -> float | None:
-        if self.graph_index.vertex_types[vertex_id] not in ["class", "abstractclass", "interface"]:
+        if self.graph_index.vertex_types[vertex_id] not in [
+            "class",
+            "abstractclass",
+            "interface",
+        ]:
             return None
 
         sigma_c = {vertex_id, *self.graph_index.contains_children[vertex_id]}
@@ -81,7 +101,11 @@ class CBOMetric(NodeMetric):
         for node_id in sigma_c:
             for edge_id in self.graph_index.all_edge_ids[node_id]:
                 edge = self.graph.es[edge_id]
-                if edge.attributes().get("label") in ["contains", "inherits", "implements"]:
+                if edge.attributes().get("label") in [
+                    "contains",
+                    "inherits",
+                    "implements",
+                ]:
                     continue
 
                 other_id = edge.target if edge.source == node_id else edge.source
@@ -95,14 +119,23 @@ class CBOMetric(NodeMetric):
         class_id = self.graph_index.get_enclosing_class(node_id)
         if class_id is None:
             return None
-        if self.graph_index.vertex_types[class_id] in ["class", "abstractclass", "extclass", "interface"]:
+        if self.graph_index.vertex_types[class_id] in [
+            "class",
+            "abstractclass",
+            "extclass",
+            "interface",
+        ]:
             return class_id
         return None
 
 
 class RFCMetric(NodeMetric):
     def calculate(self, vertex_id: int) -> float | None:
-        if self.graph_index.vertex_types[vertex_id] not in ["class", "abstractclass", "interface"]:
+        if self.graph_index.vertex_types[vertex_id] not in [
+            "class",
+            "abstractclass",
+            "interface",
+        ]:
             return None
 
         methods: set[int] = {
@@ -115,7 +148,9 @@ class RFCMetric(NodeMetric):
         visited = {vertex_id}
         while queue:
             curr = queue.popleft()
-            for edge_id in self.graph_index.out_edge_ids_by_label[curr].get("inherits", []):
+            for edge_id in self.graph_index.out_edge_ids_by_label[curr].get(
+                "inherits", []
+            ):
                 parent_id = self.graph.es[edge_id].target
                 if parent_id not in visited:
                     visited.add(parent_id)
@@ -126,7 +161,9 @@ class RFCMetric(NodeMetric):
 
         rfc_set = set(methods)
         for method_id in methods:
-            for edge_id in self.graph_index.out_edge_ids_by_label[method_id].get("calls", []):
+            for edge_id in self.graph_index.out_edge_ids_by_label[method_id].get(
+                "calls", []
+            ):
                 target_id = self.graph.es[edge_id].target
                 if self.graph_index.vertex_types[target_id] in ["method", "function"]:
                     rfc_set.add(target_id)
@@ -156,7 +193,8 @@ class LCOM4Metric(NodeMetricWithInheritance):
         methods = [
             child_id
             for child_id in self.graph_index.contains_children[vertex_id]
-            if self.graph_index.vertex_types[child_id] == "method" and self.graph_index.is_regular_method(child_id)
+            if self.graph_index.vertex_types[child_id] == "method"
+            and self.graph_index.is_regular_method(child_id)
         ]
         if not methods:
             return None
@@ -165,7 +203,9 @@ class LCOM4Metric(NodeMetricWithInheritance):
         method_refs = {
             method_id: {
                 self.graph.es[edge_id].target
-                for edge_id in self.graph_index.out_edge_ids_by_label[method_id].get("references", [])
+                for edge_id in self.graph_index.out_edge_ids_by_label[method_id].get(
+                    "references", []
+                )
             }
             for method_id in methods
         }
@@ -183,7 +223,9 @@ class LCOM4Metric(NodeMetricWithInheritance):
                 m1, m2 = methods[i], methods[j]
                 pair = (m1, m2) if m1 <= m2 else (m2, m1)
                 connected = pair in self._undirected_call_pairs
-                if not connected and method_refs[m1].intersection(method_refs[m2]).intersection(attributes):
+                if not connected and method_refs[m1].intersection(
+                    method_refs[m2]
+                ).intersection(attributes):
                     connected = True
                 if connected:
                     edges_to_add.append((method_to_idx[m1], method_to_idx[m2]))
@@ -202,7 +244,8 @@ class TCCMetric(NodeMetricWithInheritance):
         methods = [
             child_id
             for child_id in self.graph_index.contains_children[vertex_id]
-            if self.graph_index.vertex_types[child_id] == "method" and self.graph_index.is_regular_method(child_id)
+            if self.graph_index.vertex_types[child_id] == "method"
+            and self.graph_index.is_regular_method(child_id)
         ]
 
         attributes = self._get_all_attributes(vertex_id)
@@ -214,7 +257,9 @@ class TCCMetric(NodeMetricWithInheritance):
         method_refs = {
             method_id: {
                 self.graph.es[edge_id].target
-                for edge_id in self.graph_index.out_edge_ids_by_label[method_id].get("references", [])
+                for edge_id in self.graph_index.out_edge_ids_by_label[method_id].get(
+                    "references", []
+                )
             }
             for method_id in methods
         }
@@ -223,7 +268,11 @@ class TCCMetric(NodeMetricWithInheritance):
         for i in range(len(methods)):
             for j in range(i + 1, len(methods)):
                 m1, m2 = methods[i], methods[j]
-                if method_refs[m1].intersection(method_refs[m2]).intersection(attributes):
+                if (
+                    method_refs[m1]
+                    .intersection(method_refs[m2])
+                    .intersection(attributes)
+                ):
                     e_share += 1
 
         return float(e_share / np)
@@ -238,13 +287,19 @@ class ClassBCMetric(NodeMetric):
         class_id = self.graph_index.get_enclosing_class(node_id)
         if class_id is None:
             return None
-        if self.graph_index.vertex_types[class_id] in ["class", "abstractclass", "interface"]:
+        if self.graph_index.vertex_types[class_id] in [
+            "class",
+            "abstractclass",
+            "interface",
+        ]:
             return class_id
         return None
 
     def _build_cache(self) -> None:
         self._bc_cache = {}
-        classes = self.graph_index.get_vertices_of_types(("abstractclass", "class", "interface"))
+        classes = self.graph_index.get_vertices_of_types(
+            ("abstractclass", "class", "interface")
+        )
         if len(classes) <= 2:
             self._bc_cache = {class_id: None for class_id in classes}
             return
@@ -260,7 +315,11 @@ class ClassBCMetric(NodeMetric):
                 continue
             src_class = self._get_class_of(edge.source)
             tgt_class = self._get_class_of(edge.target)
-            if src_class is not None and tgt_class is not None and src_class != tgt_class:
+            if (
+                src_class is not None
+                and tgt_class is not None
+                and src_class != tgt_class
+            ):
                 pair = (class_to_idx[src_class], class_to_idx[tgt_class])
                 edge_weights[pair] = edge_weights.get(pair, 0.0) + 1.0
 
@@ -280,7 +339,11 @@ class ClassBCMetric(NodeMetric):
                 self._bc_cache[class_id] = 0.0
 
     def calculate(self, vertex_id: int) -> float | None:
-        if self.graph_index.vertex_types[vertex_id] not in ["class", "abstractclass", "interface"]:
+        if self.graph_index.vertex_types[vertex_id] not in [
+            "class",
+            "abstractclass",
+            "interface",
+        ]:
             return None
 
         if self._bc_cache is None:

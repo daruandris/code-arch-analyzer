@@ -198,7 +198,7 @@ class AnalyzerService:
         except Exception as e:
             raise RuntimeError(f"AI-based edge detection failed: {e!s}") from e
 
-    def _evaluate_metrics(self, use_ai: bool = False):
+    def _evaluate_metrics(self):
         self._report(70, "Evaluating architectural metrics and rules...")
         evaluator = Evaluator(self._graph_builder.get_igraph())
         evaluator.evaluate()
@@ -274,7 +274,6 @@ class AnalyzerService:
             ext = self._file_system.get_extension(full_path)
             result = _parse_file_worker(full_path, path, ext)
             self._process_parsed_result(result, processed, total_files)
-
 
     def _parse_asynchronously(self, files_to_scan: list, path: str, total_files: int):
         with ProcessPoolExecutor(max_workers=self.max_workers) as executor:

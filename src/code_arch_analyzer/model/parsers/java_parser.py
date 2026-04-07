@@ -263,9 +263,9 @@ class JAVAParser(BaseParser):
         return ",".join(param_types)
 
     def _extract_heritage(self, node: Node) -> list:
+        """Extract Java inheritance while preserving interface-extends-interface as `inherits`."""
         heritage = []
 
-        # Handle anonymous classes
         if node.type == "object_creation_expression":
             type_node = node.child_by_field_name("type")
             if type_node:
@@ -282,13 +282,34 @@ class JAVAParser(BaseParser):
                     break
 
         interfaces_node = node.child_by_field_name("interfaces")
+        if not interfaces_node:
+            interfaces_node = next(
+                (
+                    child
+                    for child in node.children
+                    if child.type
+                    in (
+                        "super_interfaces",
+                        "extends_interfaces",
+                        "implements_interfaces",
+                    )
+                ),
+                None,
+            )
         if interfaces_node:
+            rel_type = (
+                "inherits" if node.type == "interface_declaration" else "implements"
+            )
             for child in interfaces_node.children:
                 if child.type == "type_list":
                     for type_node in child.children:
                         if type_node.is_named:
                             text = type_node.text.decode("utf8").split("<")[0].strip()
-                            heritage.append(("implements", text))
+                            heritage.append((rel_type, text))
+                elif child.is_named:
+                    text = child.text.decode("utf8").split("<")[0].strip()
+                    if text and text not in ("extends", "implements"):
+                        heritage.append((rel_type, text))
 
         return heritage
 
@@ -443,3 +464,28 @@ class JAVAParser(BaseParser):
                 target_id = f"UNRESOLVED_FUNC:{target_name}:UNKNOWN:{arg_str}"
 
         self._graph_edges.add((caller_id, target_id, "calls"))
+
+    def post_process(self, graph_builder):
+        """Normalize Java interface heritage after the global graph has been built.
+
+        Raw parsing already marks interface `extends` as `inherits`, but later graph
+        phases may still leave an `implements` edge between two interface nodes.
+        This pass canonicalises the final graph so interface-to-interface relations
+        always use `inherits`.
+        """
+        nodes = {n["id"]: n for n in graph_builder.get_nodes()}
+        new_edges = []
+        changed = False
+        for src, trg, label, weight in graph_builder.get_edges():
+            src_type = nodes.get(src, {}).get("type")
+            trg_type = nodes.get(trg, {}).get("type")
+            if (
+                label == "implements"
+                and src_type == "interface"
+                and trg_type == "interface"
+            ):
+                label = "inherits"
+                changed = True
+            new_edges.append((src, trg, label, weight))
+        if changed:
+            graph_builder.set_edges(new_edges)

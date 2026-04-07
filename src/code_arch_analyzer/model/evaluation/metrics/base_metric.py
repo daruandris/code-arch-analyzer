@@ -29,7 +29,9 @@ class NodeMetricWithInheritance(NodeMetric):
                 if self.graph_index.vertex_types[child_id] == "attribute":
                     attributes.add(child_id)
 
-            for edge_id in self.graph_index.out_edge_ids_by_label[curr].get("inherits", []):
+            for edge_id in self.graph_index.out_edge_ids_by_label[curr].get(
+                "inherits", []
+            ):
                 parent_id = self.graph.es[edge_id].target
                 if parent_id not in visited:
                     visited.add(parent_id)

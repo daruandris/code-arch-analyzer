@@ -1,53 +1,22 @@
-; -- Class --
-(class_definition
-  name: (identifier) @decl.class.name) @decl.class
+; -- Classes and functions --
+(class_definition name: (identifier) @decl.class.name) @decl.class
+(function_definition name: (identifier) @decl.function.name) @decl.function
 
-; -- Methods and functions --
-(function_definition
-  name: (identifier) @decl.function.name) @decl.function
-
-; -- Attribute --
+; -- Attributes --
 (assignment
-  left: (attribute
-    attribute: (identifier) @decl.attribute.name) @decl.attribute)
+  left: (attribute attribute: (identifier) @decl.attribute.name)) @decl.attribute
 
-; -- Import --
+(assignment
+  left: (identifier) @decl.global_attr.name) @decl.global_attr
+
+; -- Imports --
 (import_statement) @import.stmt
 (import_from_statement) @import.from_stmt
 
-; -- Calls --
-(call
-  function: [
-    (identifier) @call.target
-    (attribute attribute: (identifier) @call.target)
-  ]) @call.expr
-
-(decorator
-  [
-    (identifier) @call.target
-    (call function: (identifier) @call.target)
-    (attribute attribute: (identifier) @call.target)
-    (call function: (attribute attribute: (identifier) @call.target))
-  ]) @call.decorator
+; -- Calls and decorators --
+(call function: (_) @call.target) @call.expr
+(decorator) @call.decorator
 
 ; -- References --
-(attribute
-  object: (_) @ref.receiver
-  attribute: (identifier) @ref.attribute) @ref.expr
-
-; -- Global variables --
-(module
-  (expression_statement
-    (assignment
-      left: [
-        (identifier) @decl.global_attr.name
-        (type (identifier) @decl.global_attr.name)
-      ]
-      right: (_) @val
-      (#not-type? @val "lambda")
-    ) @decl.global_attr
-  )
-)
-
-; -- basic identifiers for resolving references --
+(attribute object: (_) attribute: (identifier) @ref.expr)
 (identifier) @ref.identifier

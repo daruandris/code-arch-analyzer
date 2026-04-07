@@ -36,7 +36,13 @@ class PCMetric(GlobalMetric):
 
         edges: set[tuple[int, int]] = set()
         for edge in self.graph.es:
-            if edge.attributes().get("label") not in ["calls", "references", "inherits", "implements", "imports"]:
+            if edge.attributes().get("label") not in [
+                "calls",
+                "references",
+                "inherits",
+                "implements",
+                "imports",
+            ]:
                 continue
             src_mod = _get_module_of_node(self, edge.source)
             tgt_mod = _get_module_of_node(self, edge.target)
@@ -46,7 +52,9 @@ class PCMetric(GlobalMetric):
         if edges:
             g_mod.add_edges(list(edges))
 
-        reachable_counts = g_mod.neighborhood_size(vertices=g_mod.vs, order=n, mode="out")
+        reachable_counts = g_mod.neighborhood_size(
+            vertices=g_mod.vs, order=n, mode="out"
+        )
         total_reachable_pairs = sum(reachable_counts)
         max_possible_pairs = n * n
         raw_pc = total_reachable_pairs / float(max_possible_pairs)
@@ -61,7 +69,9 @@ class ClustCostMetric(GlobalMetric):
         if n == 0:
             return None
 
-        return self._calculate_clustering_cost(func_to_module, module_func_counts, v_func_internal, n)
+        return self._calculate_clustering_cost(
+            func_to_module, module_func_counts, v_func_internal, n
+        )
 
     def _map_functions_to_modules(self) -> tuple[dict[int, int], dict[int, int]]:
         func_to_module: dict[int, int] = {}
@@ -120,11 +130,23 @@ class MQMetric(GlobalMetric):
         ]
         if len(leaf_modules) <= 1:
             return None
-        return float(sum(self._calculate_module_cf(module_id) for module_id in leaf_modules))
+        return float(
+            sum(self._calculate_module_cf(module_id) for module_id in leaf_modules)
+        )
 
     def _is_leaf_module(self, module_id: int) -> bool:
-        valid_types = {"class", "abstractclass", "interface", "function", "method", "attribute"}
-        return any(self.graph_index.vertex_types[child_id] in valid_types for child_id in self.graph_index.contains_children[module_id])
+        valid_types = {
+            "class",
+            "abstractclass",
+            "interface",
+            "function",
+            "method",
+            "attribute",
+        }
+        return any(
+            self.graph_index.vertex_types[child_id] in valid_types
+            for child_id in self.graph_index.contains_children[module_id]
+        )
 
     def _get_module_nodes(self, module_id: int) -> set[int]:
         return set(self.graph_index.get_module_nodes(module_id))
@@ -159,7 +181,9 @@ class QMetric(GlobalMetric):
 
         logical_units = [
             vertex_id
-            for vertex_id in self.graph_index.get_vertices_of_types(("abstractclass", "class", "function"))
+            for vertex_id in self.graph_index.get_vertices_of_types(
+                ("abstractclass", "class", "function")
+            )
         ]
         n = len(logical_units)
         if n <= 1:
@@ -169,7 +193,12 @@ class QMetric(GlobalMetric):
         A = np.zeros((n, n))
 
         for edge in self.graph.es:
-            if edge.attributes().get("label") not in ["calls", "references", "inherits", "implements"]:
+            if edge.attributes().get("label") not in [
+                "calls",
+                "references",
+                "inherits",
+                "implements",
+            ]:
                 continue
             src_lu = self._get_logical_unit_of(edge.source)
             tgt_lu = self._get_logical_unit_of(edge.target)
@@ -239,4 +268,9 @@ class DegeneracyMetric(GlobalMetric):
         ]
         if len(modules) <= 1:
             return None
-        return float(max((module.attributes().get("Coreness", 0.0) or 0.0 for module in modules), default=0.0))
+        return float(
+            max(
+                (module.attributes().get("Coreness", 0.0) or 0.0 for module in modules),
+                default=0.0,
+            )
+        )

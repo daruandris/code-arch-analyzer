@@ -10,7 +10,9 @@ def get_module_category(graph: ig.Graph, module_id: int) -> str:
 def is_active_class(graph: ig.Graph, class_id: int) -> bool:
     index = get_graph_index(graph)
     for child_id in index.contains_children[class_id]:
-        if index.vertex_types[child_id] == "method" and index.out_edge_ids_by_label[child_id].get("calls"):
+        if index.vertex_types[child_id] == "method" and index.out_edge_ids_by_label[
+            child_id
+        ].get("calls"):
             return True
     return False
 
@@ -18,6 +20,9 @@ def is_active_class(graph: ig.Graph, class_id: int) -> bool:
 def is_data_class(graph: ig.Graph, class_id: int) -> bool:
     index = get_graph_index(graph)
     for child_id in index.contains_children[class_id]:
-        if index.vertex_types[child_id] in {"method", "attribute"} and index.out_edge_ids_by_label[child_id].get("calls"):
+        if index.vertex_types[child_id] in {
+            "method",
+            "attribute",
+        } and index.out_edge_ids_by_label[child_id].get("calls"):
             return False
     return True

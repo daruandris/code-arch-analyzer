@@ -40,9 +40,14 @@ class FOMetric(NodeMetric):
             return None
 
         fo_count = 0
-        for edge_id in self.graph_index.out_edge_ids_by_label[vertex_id].get("calls", []):
+        for edge_id in self.graph_index.out_edge_ids_by_label[vertex_id].get(
+            "calls", []
+        ):
             target_id = self.graph.es[edge_id].target
-            if self.graph_index.vertex_types[target_id] in ("function", "method") and self.graph_index.is_regular_method(target_id):
+            if self.graph_index.vertex_types[target_id] in (
+                "function",
+                "method",
+            ) and self.graph_index.is_regular_method(target_id):
                 fo_count += 1
 
         return float(fo_count)
@@ -68,10 +73,15 @@ class ClustCoefMetric(NodeMetric):
             return None
 
         neighbors: set[int] = set()
-        for edge_id in self.graph_index.all_edge_ids_by_label[vertex_id].get("calls", []):
+        for edge_id in self.graph_index.all_edge_ids_by_label[vertex_id].get(
+            "calls", []
+        ):
             edge = self.graph.es[edge_id]
             other_id = edge.target if edge.source == vertex_id else edge.source
-            if self.graph_index.vertex_types[other_id] in ("function", "method") and self.graph_index.is_regular_method(other_id):
+            if self.graph_index.vertex_types[other_id] in (
+                "function",
+                "method",
+            ) and self.graph_index.is_regular_method(other_id):
                 neighbors.add(other_id)
 
         k_v = len(neighbors)
@@ -117,7 +127,9 @@ class FunctionNRMetric(NodeMetric):
 
         edges: list[tuple[int, int]] = []
         for func_id in funcs:
-            for edge_id in self.graph_index.out_edge_ids_by_label[func_id].get("calls", []):
+            for edge_id in self.graph_index.out_edge_ids_by_label[func_id].get(
+                "calls", []
+            ):
                 target_id = self.graph.es[edge_id].target
                 if target_id in func_to_idx:
                     edges.append((func_to_idx[func_id], func_to_idx[target_id]))
@@ -127,7 +139,9 @@ class FunctionNRMetric(NodeMetric):
 
         damping = PARAMS.get("node_rank_damping", 0.85)
         pr_values = g_call.pagerank(damping=damping)
-        self._nr_cache = {func_id: float(pr_values[i]) for i, func_id in enumerate(funcs)}
+        self._nr_cache = {
+            func_id: float(pr_values[i]) for i, func_id in enumerate(funcs)
+        }
 
     def calculate(self, vertex_id: int) -> float | None:
         if self.graph_index.vertex_types[vertex_id] not in ("function", "method"):

@@ -40,7 +40,10 @@ class ADPRule(BaseRule):
         module_graph.add_vertices(len(modules))
 
         import_edges = [
-            (module_to_local[index.edge_sources[edge_id]], module_to_local[index.edge_targets[edge_id]])
+            (
+                module_to_local[index.edge_sources[edge_id]],
+                module_to_local[index.edge_targets[edge_id]],
+            )
             for edge_id in index.edge_ids_by_label.get("imports", ())
             if index.vertex_types[index.edge_sources[edge_id]] == "module"
             and index.vertex_types[index.edge_targets[edge_id]] == "module"
@@ -71,7 +74,10 @@ class SDPRule(BaseRule):
         for edge_id in index.edge_ids_by_label.get("imports", ()):
             src = index.edge_sources[edge_id]
             tgt = index.edge_targets[edge_id]
-            if index.vertex_types[src] != "module" or index.vertex_types[tgt] != "module":
+            if (
+                index.vertex_types[src] != "module"
+                or index.vertex_types[tgt] != "module"
+            ):
                 continue
 
             u = self.graph.vs[src]
@@ -211,7 +217,9 @@ class ISPRule(BaseRule):
         for c_m_idx in c_methods:
             active_edges = index.out_edge_ids_by_label[c_m_idx].get("calls", [])
             if not active_edges:
-                active_edges = index.out_edge_ids_by_label[c_m_idx].get("references", [])
+                active_edges = index.out_edge_ids_by_label[c_m_idx].get(
+                    "references", []
+                )
             else:
                 active_edges = active_edges + index.out_edge_ids_by_label[c_m_idx].get(
                     "references", []
@@ -229,9 +237,10 @@ class ISPRule(BaseRule):
                 if direct_resolution:
                     break
 
-            if direct_resolution:
-                used_count += 1
-            elif self.graph.vs[c_m_idx].attributes().get("name") in i_method_names:
+            if (
+                direct_resolution
+                or self.graph.vs[c_m_idx].attributes().get("name") in i_method_names
+            ):
                 used_count += 1
 
         return used_count
@@ -293,7 +302,9 @@ class LoDRule(BaseRule):
     ) -> bool:
         """Checks if any method of the class calls a non-friend class."""
         index = get_graph_index(self.graph)
-        c_methods = [node_id for node_id in sigma_c if index.vertex_types[node_id] == "method"]
+        c_methods = [
+            node_id for node_id in sigma_c if index.vertex_types[node_id] == "method"
+        ]
 
         for m_idx in c_methods:
             for target_id in index.get_out_neighbors(m_idx, "calls"):

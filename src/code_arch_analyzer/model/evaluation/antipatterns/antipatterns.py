@@ -26,7 +26,8 @@ class TheBlobAntiPattern(BaseAntiPattern):
             coupled_class_ids = {
                 index.get_other_endpoint(edge_id, vertex_id)
                 for edge_id in index.all_edge_ids[vertex_id]
-                if index.vertex_types[index.get_other_endpoint(edge_id, vertex_id)] == "class"
+                if index.vertex_types[index.get_other_endpoint(edge_id, vertex_id)]
+                == "class"
             }
             coupled_class_ids.discard(vertex_id)
 
@@ -93,7 +94,9 @@ class LavaFlowAntiPattern(BaseAntiPattern):
         }
 
         class_methods: dict[int, set[str]] = {}
-        for cls_id in index.get_vertices_of_types(("class", "abstractclass", "interface")):
+        for cls_id in index.get_vertices_of_types(
+            ("class", "abstractclass", "interface")
+        ):
             methods = set()
             for child_id in index.contains_children[cls_id]:
                 if index.vertex_types[child_id] in ("method", "function"):
@@ -121,7 +124,9 @@ class LavaFlowAntiPattern(BaseAntiPattern):
 
             is_polymorphic = False
             if index.vertex_types[vertex_id] in ("method", "function") and v_name:
-                for edge_id in index.in_edge_ids_by_label[vertex_id].get("contains", ()):
+                for edge_id in index.in_edge_ids_by_label[vertex_id].get(
+                    "contains", ()
+                ):
                     parent_cls_idx = index.edge_sources[edge_id]
                     anc_queue = deque([parent_cls_idx])
                     visited_anc = {parent_cls_idx}
@@ -129,7 +134,10 @@ class LavaFlowAntiPattern(BaseAntiPattern):
                     while anc_queue and not is_polymorphic:
                         curr_anc = anc_queue.popleft()
                         for p_edge_id in index.out_edge_ids[curr_anc]:
-                            if index.edge_labels[p_edge_id] not in ("inherits", "implements"):
+                            if index.edge_labels[p_edge_id] not in (
+                                "inherits",
+                                "implements",
+                            ):
                                 continue
                             ancestor_idx = index.edge_targets[p_edge_id]
                             if ancestor_idx in visited_anc:
@@ -171,12 +179,15 @@ class LavaFlowAntiPattern(BaseAntiPattern):
                     source_id = index.edge_sources[edge_id]
                     source_v = self.graph.vs[source_id]
                     risk_sum += (
-                        source_v.attributes().get("AntiPattern_LavaFlow_Risk", 0.0) or 0.0
+                        source_v.attributes().get("AntiPattern_LavaFlow_Risk", 0.0)
+                        or 0.0
                     )
 
                 new_risk = min(1.0, risk_sum / in_deg_use)
                 current_risk = (
-                    self.graph.vs[vertex_id].attributes().get("AntiPattern_LavaFlow_Risk", 0.0)
+                    self.graph.vs[vertex_id]
+                    .attributes()
+                    .get("AntiPattern_LavaFlow_Risk", 0.0)
                     or 0.0
                 )
 
@@ -192,7 +203,9 @@ class LavaFlowAntiPattern(BaseAntiPattern):
 
         for vertex_id in targets:
             if (
-                self.graph.vs[vertex_id].attributes().get("AntiPattern_LavaFlow_Risk", 0.0)
+                self.graph.vs[vertex_id]
+                .attributes()
+                .get("AntiPattern_LavaFlow_Risk", 0.0)
                 or 0.0
             ) >= 0.7:
                 violations.append(vertex_id)
@@ -241,11 +254,16 @@ class SpaghettiCodeAntiPattern(BaseAntiPattern):
 
         raw_pc = self.graph["PC"] if "PC" in self.graph.attributes() else 0.0
         pc = raw_pc if raw_pc is not None else 0.0
-        raw_cc = self.graph["ClustCost"] if "ClustCost" in self.graph.attributes() else 0.0
+        raw_cc = (
+            self.graph["ClustCost"] if "ClustCost" in self.graph.attributes() else 0.0
+        )
         clust_cost = raw_cc if raw_cc is not None else 0.0
 
         unique_calls = len(
-            {(index.edge_sources[eid], index.edge_targets[eid]) for eid in index.edge_ids_by_label.get("calls", ())}
+            {
+                (index.edge_sources[eid], index.edge_targets[eid])
+                for eid in index.edge_ids_by_label.get("calls", ())
+            }
         )
         threshold_cc = unique_calls * THRESHOLDS.get("ClustCost_max_ratio", 0.3)
 
@@ -255,7 +273,8 @@ class SpaghettiCodeAntiPattern(BaseAntiPattern):
         lod_violations = sum(
             1
             for class_id in class_ids
-            if "Rule_LoD" in (self.graph.vs[class_id].attributes().get("violations") or [])
+            if "Rule_LoD"
+            in (self.graph.vs[class_id].attributes().get("violations") or [])
         )
         s_micro = lod_violations / len(class_ids) if len(class_ids) > 0 else 0
 
@@ -263,9 +282,15 @@ class SpaghettiCodeAntiPattern(BaseAntiPattern):
             index.edge_ids_by_label.get("calls", ()), delete_vertices=False
         )
         components = call_subgraph.components(mode="STRONG")
-        funcs_in_cycles = sum(len(component) for component in components if len(component) > 1)
+        funcs_in_cycles = sum(
+            len(component) for component in components if len(component) > 1
+        )
 
-        s_cycles = min(1.0, funcs_in_cycles / (len(func_ids) * 0.1)) if len(func_ids) > 0 else 0
+        s_cycles = (
+            min(1.0, funcs_in_cycles / (len(func_ids) * 0.1))
+            if len(func_ids) > 0
+            else 0
+        )
 
         r_g = 0.4 * s_macro + 0.3 * s_micro + 0.3 * s_cycles
         self.graph["AntiPattern_Spaghetti_risk"] = r_g
@@ -288,7 +313,9 @@ class SwissArmyKnifeAntiPattern(BaseAntiPattern):
 
             impl_class_ids = [
                 index.edge_sources[edge_id]
-                for edge_id in index.in_edge_ids_by_label[vertex_id].get("implements", ())
+                for edge_id in index.in_edge_ids_by_label[vertex_id].get(
+                    "implements", ()
+                )
             ]
 
             ur_sum = 0

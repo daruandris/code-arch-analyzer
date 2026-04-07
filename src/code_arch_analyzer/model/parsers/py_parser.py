@@ -4,6 +4,8 @@ from code_arch_analyzer.model.parsers.base_parser import BaseParser
 
 
 class PYParser(BaseParser):
+    """Python parser with lightweight semantic classification for classes and globals."""
+
     # ==========================================
     # INIT
     # ==========================================
@@ -35,7 +37,6 @@ class PYParser(BaseParser):
         parts = self._module_name.split("/")
         self._module_name = self._build_module_hierarchy(parts, separator="/")
 
-        # Register the module itself
         self._register_node(
             {
                 "id": self._module_name,
@@ -46,8 +47,7 @@ class PYParser(BaseParser):
             }
         )
 
-        query_cursor = QueryCursor(self._query)
-        matches = query_cursor.matches(tree.root_node)
+        matches = QueryCursor(self._query).matches(tree.root_node)
         self._handle_matched_nodes(matches)
 
     def _handle_matched_nodes(self, matches):
@@ -70,7 +70,6 @@ class PYParser(BaseParser):
                     if not details:
                         continue
 
-                    # Determine node ID based on context
                     if details["type"] == "attribute":
                         class_id = self._find_enclosing_class(node)
                         node_id = (
@@ -81,7 +80,6 @@ class PYParser(BaseParser):
                     else:
                         node_id = f"{self._module_name}@{node.id}"
 
-                    # Prevent duplicates
                     if any(n["id"] == node_id for n in self._collected_nodes):
                         continue
 
@@ -106,23 +104,30 @@ class PYParser(BaseParser):
             name = name_node.text.decode("utf8") if name_node else "UnknownClass"
             return {"name": name, "type": "class"}
 
-        elif tag == "decl.function":
+        if tag == "decl.function":
             name_node = match_dict.get("decl.function.name", [None])[0]
             name = name_node.text.decode("utf8") if name_node else "UnknownFunction"
             node_type = "method" if self._is_method(node) else "function"
             return {"name": name, "type": node_type}
 
-        elif tag == "decl.attribute":
+        if tag == "decl.attribute":
             name_node = match_dict.get("decl.attribute.name", [None])[0]
             name = name_node.text.decode("utf8") if name_node else "UnknownAttr"
             return {"name": name, "type": "attribute"}
 
-        elif tag == "decl.global_attr":
+        if tag == "decl.global_attr":
+            if self._is_local_assignment(node):
+                return None
             name_node = match_dict.get("decl.global_attr.name", [None])[0]
             name = name_node.text.decode("utf8") if name_node else "UnknownAttr"
+            value_node = node.child_by_field_name("right") or node.child_by_field_name(
+                "value"
+            )
+            if value_node and value_node.type == "lambda":
+                return {"name": name, "type": "function"}
             return {"name": name, "type": "attribute"}
 
-        elif tag in ("import.stmt", "import.from_stmt"):
+        if tag in ("import.stmt", "import.from_stmt"):
             return self._extract_import(node)
 
         return None
@@ -133,7 +138,7 @@ class PYParser(BaseParser):
     def _extract_import(self, node: Node) -> dict | None:
         if node.type == "import_statement":
             return self._extract_regular_import(node)
-        elif node.type == "import_from_statement":
+        if node.type == "import_from_statement":
             return self._extract_from_import(node)
         return None
 
@@ -165,7 +170,6 @@ class PYParser(BaseParser):
         leading_dots = len(raw_source) - len(raw_source.lstrip("."))
         rest_of_source = raw_source.lstrip(".")
 
-        # Handle relative imports
         if leading_dots > 0:
             if leading_dots == 1:
                 source_path = "./" + rest_of_source.replace(".", "/")
@@ -188,6 +192,7 @@ class PYParser(BaseParser):
                 if orig:
                     names.append(orig.text.decode("utf8"))
 
+        self._imported_names.update(names)
         return {
             "name": f"{raw_source}>" + ",".join(names),
             "type": "import",
@@ -204,16 +209,29 @@ class PYParser(BaseParser):
         if args_node:
             for child in args_node.children:
                 if child.type in ("identifier", "attribute"):
-                    heritage.append(("inherits", child.text.decode("utf8")))
+                    base_name = child.text.decode("utf8")
+                    rel_type = (
+                        "implements"
+                        if self._is_protocol_name(base_name)
+                        else "inherits"
+                    )
+                    heritage.append((rel_type, base_name))
         return heritage
 
     def _determine_class_type(self, node: Node, heritage: list) -> str:
+        """Classify a Python class as concrete, abstract, or interface-like.
+
+        The tricky case is mixed inheritance. A class implementing a `Protocol`
+        should not itself become an interface if it also extends a concrete or
+        abstract base class and contains real behaviour. Therefore Protocol-based
+        classification is only promoted to `interface` when the class looks like a
+        contract definition rather than an implementation.
+        """
         base_names = [h[1] for h in heritage]
+        protocol_bases = [name for name in base_names if self._is_protocol_name(name)]
+        concrete_bases = [name for name in base_names if name not in protocol_bases]
 
-        if "Protocol" in base_names or "typing.Protocol" in base_names:
-            return "interface"
-
-        is_abc = "ABC" in base_names or "abc.ABC" in base_names
+        is_abc = any(name in ("ABC", "abc.ABC") for name in concrete_bases)
         body = node.child_by_field_name("body")
         if not body:
             return "class"
@@ -241,22 +259,39 @@ class PYParser(BaseParser):
                 if not self._check_if_method_is_empty(func_node):
                     all_methods_empty = False
 
+        if is_abc or has_abstract_decorator:
+            return "abstractclass"
+
         if has_methods and all_methods_empty:
             return "interface"
 
-        if is_abc or has_abstract_decorator:
-            return "abstractclass"
+        if protocol_bases and not concrete_bases and not has_abstract_decorator:
+            return "interface"
 
         return "class"
 
     def _check_if_method_is_empty(self, func_node: Node) -> bool:
-        """Checks if a python method consists entirely of 'pass', '...', or 'raise NotImplementedError'."""
+        """Return True for methods that only contain placeholder behaviour."""
         func_body = func_node.child_by_field_name("body")
         if not func_body:
             return False
 
         body_text = func_body.text.decode("utf8").strip()
         return body_text in ("pass", "...") or "raise NotImplementedError" in body_text
+
+    def _is_protocol_name(self, name: str) -> bool:
+        return name in ("Protocol", "typing.Protocol") or name.endswith(".Protocol")
+
+    def _is_local_assignment(self, node: Node) -> bool:
+        """Return True when an assignment is nested inside a function or lambda."""
+        current = node.parent
+        while current:
+            if current.type in ("function_definition", "lambda"):
+                return True
+            if current.type == "module":
+                return False
+            current = current.parent
+        return False
 
     # ==========================================
     # EDGE BUILDING
@@ -303,8 +338,7 @@ class PYParser(BaseParser):
         if not self._query:
             return
 
-        query_cursor = QueryCursor(self._query)
-        matches = query_cursor.matches(tree.root_node)
+        matches = QueryCursor(self._query).matches(tree.root_node)
 
         for _, match_dict in matches:
             if "call.expr" in match_dict:
@@ -325,7 +359,10 @@ class PYParser(BaseParser):
         receiver_name = None
 
         if func_node.type == "attribute":
-            target_name = func_node.child_by_field_name("attribute").text.decode("utf8")
+            attr_node = func_node.child_by_field_name("attribute")
+            if not attr_node:
+                return
+            target_name = attr_node.text.decode("utf8")
             obj_node = func_node.child_by_field_name("object")
             if obj_node:
                 receiver_name = obj_node.text.decode("utf8")
@@ -377,15 +414,15 @@ class PYParser(BaseParser):
         if not self._query:
             return
 
-        query_cursor = QueryCursor(self._query)
-        matches = query_cursor.matches(tree.root_node)
+        matches = QueryCursor(self._query).matches(tree.root_node)
 
         for _, match_dict in matches:
             if "ref.expr" in match_dict:
                 for node in match_dict["ref.expr"]:
-                    target_name = node.child_by_field_name("attribute").text.decode(
-                        "utf8"
-                    )
+                    attr_node = node.child_by_field_name("attribute")
+                    if not attr_node:
+                        continue
+                    target_name = attr_node.text.decode("utf8")
                     obj_node = node.child_by_field_name("object")
                     receiver = obj_node.text.decode("utf8") if obj_node else None
 
@@ -398,7 +435,6 @@ class PYParser(BaseParser):
 
             if "ref.identifier" in match_dict:
                 for node in match_dict["ref.identifier"]:
-                    # Skip if this identifier is actively being called (function call)
                     if (
                         node.parent
                         and node.parent.type == "call"
@@ -409,7 +445,6 @@ class PYParser(BaseParser):
                     target_name = node.text.decode("utf8")
                     caller_id = self._find_enclosing_caller(node)
 
-                    # A: Is it among the local global variables of the module?
                     local_attr_id = self._find_node_by_name_and_type(
                         target_name, ("attribute",)
                     )
@@ -418,7 +453,6 @@ class PYParser(BaseParser):
                         edge = (caller_id, local_attr_id, "references")
                         self._graph_edges.add(edge)
 
-                    # B: Or maybe it's an imported name?
                     elif target_name in getattr(self, "_imported_names", set()):
                         self._add_unresolved_reference(
                             caller_id, None, target_name, receiver_name=None
