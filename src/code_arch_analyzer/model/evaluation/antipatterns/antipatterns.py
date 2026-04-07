@@ -245,24 +245,31 @@ class _ScopedAntiPattern(BaseAntiPattern):
                 "risk": float(project_result["risk"]),
                 "scope": "project",
                 "detected_on_modules": [],
+                "detected_on_module_ids": [],
+                "affected_node_ids": [],
                 "scope_results": [],
+                "details": project_result.get("details", {}),
             }
 
         max_risk = max((result["risk"] for result in scope_results), default=0.0)
         detected_on_modules = [
             {
                 "id": result["module_id"],
+                "module_id": result["module_id"],
                 "name": result["module_name"],
                 "risk": result["risk"],
             }
             for result in scope_results
             if result["risk"] >= risk_threshold
         ]
+        detected_ids = [result["module_id"] for result in scope_results if result["risk"] >= risk_threshold]
         return {
             "violated": len(detected_on_modules) > 0,
             "risk": float(max_risk),
             "scope": "subsystems",
             "detected_on_modules": detected_on_modules,
+            "detected_on_module_ids": detected_ids,
+            "affected_node_ids": detected_ids,
             "scope_results": scope_results,
         }
 
@@ -599,16 +606,28 @@ class StovePipeSystemAntiPattern(BaseAntiPattern):
             + weights["point_to_point"] * point_to_point
             + weights["dip_density"] * dip_density
         )
+        affected_module_ids = sorted({module_id for pair in undirected_edges for module_id in pair} | dip_violating_modules)
+        point_to_point_pairs = [
+            {"source_module_id": src, "target_module_id": tgt}
+            for src, tgt in sorted(undirected_edges)
+        ]
         return {
             "violated": risk >= config["risk_threshold"],
             "risk": risk,
             "scope": "project",
-            "detected_on_modules": [],
+            "detected_on_modules": [
+                {"module_id": module_id, "id": module_id}
+                for module_id in affected_module_ids
+            ],
+            "detected_on_module_ids": affected_module_ids,
+            "affected_node_ids": affected_module_ids,
             "details": {
                 "abstraction_gap": abstraction_gap,
                 "point_to_point": point_to_point,
                 "dip_density": dip_density,
                 "code_bearing_modules": len(module_ids),
+                "point_to_point_pairs": point_to_point_pairs,
+                "dip_violating_module_ids": sorted(dip_violating_modules),
             },
         }
 

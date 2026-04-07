@@ -55,47 +55,59 @@ function buildGroup(group, metrics, nodeIndex, nodeViolations) {
 }
 
 function buildRule(ruleKey, metrics, nodeIndex, nodeViolations) {
-  const passed = !!metrics?.rules?.[ruleKey];
-  const penaltyRaw = metrics?.penalties?.[ruleKey] ?? null;
+  const backendRule = metrics?.rule_details?.[ruleKey] ?? null;
+  const passed = backendRule?.passed ?? !!metrics?.rules?.[ruleKey];
+  const penaltyRaw = backendRule?.penalty ?? metrics?.penalties?.[ruleKey] ?? null;
   const penaltyValue = typeof penaltyRaw === 'object' && penaltyRaw !== null ? penaltyRaw.with_criticality ?? 0 : penaltyRaw ?? 0;
-  const affectedIds = passed ? [] : Array.from(nodeViolations.get(ruleKey) || []);
+  const affectedIds = passed
+    ? []
+    : normalizeBackendNodeIds(backendRule?.affected_frontend_node_ids)
+        || normalizeBackendNodeIds(backendRule?.affected_nodes?.map((item) => item.frontend_id ?? item.id ?? item.vertex_index))
+        || Array.from(nodeViolations.get(ruleKey) || []);
 
   return {
     id: ruleKey,
-    label: RULE_LABELS[ruleKey] || ruleKey,
+    label: backendRule?.label || RULE_LABELS[ruleKey] || ruleKey,
     passed,
     penalty: penaltyValue,
     affectedNodeIds: affectedIds,
-    affectedNodeLabels: mapNodeLabels(affectedIds, nodeIndex),
+    affectedNodeLabels: backendRule?.affected_nodes?.length ? mapBackendNodes(backendRule.affected_nodes) : mapNodeLabels(affectedIds, nodeIndex),
     description: passed ? 'The rule passed for the current analysis.' : 'The rule was violated on one or more nodes.',
   };
 }
 
 function buildAntipattern(apKey, metrics, nodeIndex, nodeViolations) {
-  const label = ANTIPATTERN_LABELS[apKey] || apKey;
+  const backendAp = metrics?.antipattern_details?.[apKey] ?? null;
+  const label = backendAp?.label || ANTIPATTERN_LABELS[apKey] || apKey;
 
   if (apKey.startsWith('Node_')) {
     const violationName = NODE_VIOLATION_MAP[apKey];
-    const affectedIds = Array.from(nodeViolations.get(violationName) || []);
+    const affectedIds = normalizeBackendNodeIds(backendAp?.affected_frontend_node_ids)
+      || normalizeBackendNodeIds(backendAp?.affected_nodes?.map((item) => item.frontend_id ?? item.id ?? item.vertex_index))
+      || Array.from(nodeViolations.get(violationName) || []);
     return {
       id: apKey,
       label,
-      violated: affectedIds.length > 0,
-      riskPercent: affectedIds.length,
-      count: metrics?.antipatterns?.[apKey] ?? affectedIds.length,
+      violated: backendAp?.violated ?? affectedIds.length > 0,
+      riskPercent: backendAp?.risk != null ? Number(backendAp.risk) * (apKey.startsWith('Node_') ? 1 : 100) : affectedIds.length,
+      count: backendAp?.count ?? metrics?.antipatterns?.[apKey] ?? affectedIds.length,
       affectedNodeIds: affectedIds,
-      affectedNodeLabels: mapNodeLabels(affectedIds, nodeIndex),
-      description: affectedIds.length > 0 ? 'Local antipattern occurrences were found.' : 'No local antipattern occurrence was detected.',
-      details: null,
+      affectedNodeLabels: backendAp?.affected_nodes?.length ? mapBackendNodes(backendAp.affected_nodes) : mapNodeLabels(affectedIds, nodeIndex),
+      description: (backendAp?.violated ?? affectedIds.length > 0) ? 'Local antipattern occurrences were found.' : 'No local antipattern occurrence was detected.',
+      details: backendAp?.raw || backendAp || null,
     };
   }
 
-  const raw = metrics?.antipatterns?.[apKey] || { violated: false, risk: 0 };
-  const detectedIds = new Set();
+  const raw = backendAp?.raw || metrics?.antipatterns?.[apKey] || { violated: false, risk: 0 };
+  const detectedIds = new Set(normalizeBackendNodeIds(backendAp?.affected_frontend_node_ids) || []);
   const scopeResults = Array.isArray(raw.scope_results) ? raw.scope_results : [];
 
-  for (const moduleId of raw.detected_on_modules || []) {
-    detectedIds.add(String(moduleId));
+  for (const moduleInfo of raw.detected_on_modules || []) {
+    if (typeof moduleInfo === 'object' && moduleInfo !== null) {
+      detectedIds.add(String(moduleInfo.module_id ?? moduleInfo.id));
+    } else if (moduleInfo != null) {
+      detectedIds.add(String(moduleInfo));
+    }
   }
 
   if (detectedIds.size === 0 && scopeResults.length > 0) {
@@ -121,14 +133,28 @@ function buildAntipattern(apKey, metrics, nodeIndex, nodeViolations) {
   return {
     id: apKey,
     label,
-    violated: !!raw.violated,
-    riskPercent: Number(raw.risk || 0) * 100,
-    count: affectedNodeIds.length,
+    violated: backendAp?.violated ?? !!raw.violated,
+    riskPercent: Number((backendAp?.risk ?? raw.risk) || 0) * 100,
+    count: backendAp?.affected_node_count ?? affectedNodeIds.length,
     affectedNodeIds,
-    affectedNodeLabels: mapNodeLabels(affectedNodeIds, nodeIndex),
-    description: raw.violated ? 'The antipattern threshold was exceeded.' : 'The antipattern is monitored but currently below the violation threshold.',
+    affectedNodeLabels: backendAp?.affected_nodes?.length ? mapBackendNodes(backendAp.affected_nodes) : mapNodeLabels(affectedNodeIds, nodeIndex),
+    description: (backendAp?.violated ?? raw.violated) ? 'The antipattern threshold was exceeded.' : 'The antipattern is monitored but currently below the violation threshold.',
     details: raw,
   };
+}
+
+
+function mapBackendNodes(items) {
+  return (items || []).map((item) => ({
+    id: String(item.frontend_id ?? item.id ?? item.vertex_index),
+    label: item.label || item.name || String(item.frontend_id ?? item.id ?? item.vertex_index),
+    type: item.type || 'unknown',
+  }));
+}
+
+function normalizeBackendNodeIds(ids) {
+  if (!Array.isArray(ids) || ids.length === 0) return null;
+  return ids.map((id) => String(id));
 }
 
 function collectNodeViolations(nodeElements) {
