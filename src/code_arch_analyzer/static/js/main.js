@@ -1,5 +1,5 @@
-import { AppController } from './app/AppController.js';
+import { AppController } from "./app/AppController.js";
 
-document.addEventListener('DOMContentLoaded', () => {
-  new AppController();
+document.addEventListener("DOMContentLoaded", () => {
+	new AppController();
 });

@@ -232,7 +232,7 @@ class AnalyzerService:
                 stage="evaluation",
                 details=str(e),
             ) from e
-        
+
     def _generate_graph_stream(self) -> dict:
         self._report(85, "Generating Graph JSON for transfer...")
         try:

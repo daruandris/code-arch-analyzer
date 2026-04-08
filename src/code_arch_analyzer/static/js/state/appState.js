@@ -1,51 +1,51 @@
 export class AppState {
-  constructor() {
-    this.reset();
-  }
+	constructor() {
+		this.reset();
+	}
 
-  reset() {
-    this.allElements = [];
-    this.metricsRaw = null;
-    this.metricsViewModel = null;
-    this.processedElements = [];
-    this.activeHighlight = null;
-  }
+	reset() {
+		this.allElements = [];
+		this.metricsRaw = null;
+		this.metricsViewModel = null;
+		this.processedElements = [];
+		this.activeHighlight = null;
+	}
 
-  setElements(elements) {
-    this.allElements = Array.isArray(elements) ? elements : [];
-  }
+	setElements(elements) {
+		this.allElements = Array.isArray(elements) ? elements : [];
+	}
 
-  appendElements(elements) {
-    if (!Array.isArray(elements) || elements.length === 0) return;
-    this.allElements.push(...elements);
-  }
+	appendElements(elements) {
+		if (!Array.isArray(elements) || elements.length === 0) return;
+		this.allElements.push(...elements);
+	}
 
-  setMetricsRaw(metricsRaw) {
-    this.metricsRaw = metricsRaw || null;
-  }
+	setMetricsRaw(metricsRaw) {
+		this.metricsRaw = metricsRaw || null;
+	}
 
-  setMetricsViewModel(viewModel) {
-    this.metricsViewModel = viewModel || null;
-  }
+	setMetricsViewModel(viewModel) {
+		this.metricsViewModel = viewModel || null;
+	}
 
-  setProcessedElements(elements) {
-    this.processedElements = Array.isArray(elements) ? elements : [];
-  }
+	setProcessedElements(elements) {
+		this.processedElements = Array.isArray(elements) ? elements : [];
+	}
 
-  setActiveHighlight(selection) {
-    this.activeHighlight = selection || null;
-  }
+	setActiveHighlight(selection) {
+		this.activeHighlight = selection || null;
+	}
 
-  setError(error) {
-  this.error = error
-    ? {
-        subsystem: error.subsystem ?? "unknown",
-        stage: error.stage ?? null,
-        message: error.message ?? "Unknown error happened.",
-        details: error.details ?? "",
-      }
-    : null;
+	setError(error) {
+		this.error = error
+			? {
+					subsystem: error.subsystem ?? "unknown",
+					stage: error.stage ?? null,
+					message: error.message ?? "Unknown error happened.",
+					details: error.details ?? "",
+				}
+			: null;
 
-  this.notify?.();
-}
+		this.notify?.();
+	}
 }

@@ -73,6 +73,7 @@ def _generate_response(q: queue.Queue):
         if item["type"] in ("result", "error", "result_done"):
             break
 
+
 def _error_event(error: Exception, *, fallback_stage: str = "api") -> dict:
     if isinstance(error, AnalysisError):
         payload = error.to_dict()
@@ -85,6 +86,7 @@ def _error_event(error: Exception, *, fallback_stage: str = "api") -> dict:
         ).to_dict()
 
     return {"type": "error", "error": payload}
+
 
 # ==========================================
 # ROUTES
