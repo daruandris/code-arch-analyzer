@@ -8,6 +8,7 @@ from code_arch_analyzer.persistence.ai_client import GeminiClient
 from code_arch_analyzer.model.ai_manager import AIManager
 from code_arch_analyzer.model.constants import DEFAULT_EXCLUDES
 from code_arch_analyzer.persistence.github_downloader import GithubDownloader
+from code_arch_analyzer.model.error import AnalysisError
 
 # ==========================================
 # WORKER METHODS
@@ -97,14 +98,22 @@ class AnalyzerService:
                         ai_model,
                         ai_api_key,
                     )
+            except AnalysisError:
+                raise
             except Exception as e:
-                raise RuntimeError(
-                    f"Failed to download or extract GitHub repo: {e!s}"
+                raise AnalysisError(
+                    "source",
+                    "Cannot download or unzip github repository.",
+                    stage="download",
+                    details=str(e),
                 ) from e
         else:
             if not self._file_system.is_dir(path):
-                raise ValueError(
-                    f"The specified local directory does not exist or is inaccessible: {path}"
+                raise AnalysisError(
+                    "source",
+                    "Local path invalid or not accessable.",
+                    stage="input_validation",
+                    details=path,
                 )
 
             self._report(5, "Scanning local files...")
@@ -160,8 +169,11 @@ class AnalyzerService:
             self._report(55, "Static graph edges successfully connected.")
 
         except Exception as e:
-            raise RuntimeError(
-                f"Post-processing of references or parsers failed: {e!s}"
+            raise AnalysisError(
+                "edge_resolving",
+                "Resolving imports/references was unsuccessfull.",
+                stage="resolve_edges",
+                details=str(e),
             ) from e
 
     def _run_ai_analysis(
@@ -196,25 +208,41 @@ class AnalyzerService:
             self._report(70, "AI analysis completed successfully.")
 
         except Exception as e:
-            raise RuntimeError(f"AI-based edge detection failed: {e!s}") from e
+            raise AnalysisError(
+                "ai",
+                "AI-based edge and entrypoints detection failed.",
+                stage="ai_analysis",
+                details=str(e),
+            ) from e
 
     def _evaluate_metrics(self):
         self._report(70, "Evaluating architectural metrics and rules...")
-        evaluator = Evaluator(self._graph_builder.get_igraph())
-        evaluator.evaluate()
+        try:
+            evaluator = Evaluator(self._graph_builder.get_igraph())
+            evaluator.evaluate()
 
-        if hasattr(self, "_event_callback") and self._event_callback:
-            self._event_callback(
-                {"type": "metrics", "data": evaluator.get_frontend_metrics()}
-            )
-
+            if hasattr(self, "_event_callback") and self._event_callback:
+                self._event_callback(
+                    {"type": "metrics", "data": evaluator.get_frontend_metrics()}
+                )
+        except Exception as e:
+            raise AnalysisError(
+                "evaluation",
+                "Evaluating metrcis and rules was unsuccessfull.",
+                stage="evaluation",
+                details=str(e),
+            ) from e
+        
     def _generate_graph_stream(self) -> dict:
         self._report(85, "Generating Graph JSON for transfer...")
         try:
             return self._graph_builder.build_graph_stream(batch_size=2000)
         except Exception as e:
-            raise RuntimeError(
-                f"Failed to convert graph to cytoscape format: {e!s}"
+            raise AnalysisError(
+                "graph_building",
+                "Cannot transform graph into frontend format.",
+                stage="graph_export",
+                details=str(e),
             ) from e
 
     # ==========================================
@@ -257,7 +285,12 @@ class AnalyzerService:
                 self._file_system.scan_directory(path, include, exclude)
             )
         except Exception as e:
-            raise RuntimeError(f"Failed to scan directory: {e!s}") from e
+            raise AnalysisError(
+                "parsing",
+                "Failed to scan directory.",
+                stage="scan_directory",
+                details=str(e),
+            ) from e
 
         total_files = len(files_to_scan)
         if not total_files:
@@ -301,13 +334,19 @@ class AnalyzerService:
             return
 
         if "error" in result:
-            raise RuntimeError(
-                f"Failed to parse '{result['rel_path']}': {result['error']}"
+            raise AnalysisError(
+                "parsing",
+                f"Proble processing file: {result['rel_path']}",
+                stage="parse_file",
+                details=result["error"],
             )
 
         try:
             self._register_result(result)
         except Exception as e:
-            raise RuntimeError(
-                f"Error registering graph elements for files: {e!s}"
+            raise AnalysisError(
+                "graph_building",
+                f"Cannot build the graph from the registered elements: {result['rel_path']}",
+                stage="register_graph_elements",
+                details=str(e),
             ) from e

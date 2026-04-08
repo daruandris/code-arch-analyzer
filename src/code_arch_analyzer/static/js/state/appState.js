@@ -35,4 +35,17 @@ export class AppState {
   setActiveHighlight(selection) {
     this.activeHighlight = selection || null;
   }
+
+  setError(error) {
+  this.error = error
+    ? {
+        subsystem: error.subsystem ?? "unknown",
+        stage: error.stage ?? null,
+        message: error.message ?? "Unknown error happened.",
+        details: error.details ?? "",
+      }
+    : null;
+
+  this.notify?.();
+}
 }

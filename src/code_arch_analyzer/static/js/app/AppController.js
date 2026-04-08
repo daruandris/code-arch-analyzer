@@ -203,6 +203,33 @@ export class AppController {
 
   async _analyzeProject(sourceType, sourcePath) {
     if (this.isAnalyzing) return;
+    const toStructuredError = (raw) => {
+      const src = raw?.error ?? raw ?? {};
+      const message =
+        src.message ||
+        src.error ||
+        'Unknown error occurred during analysis.';
+
+      const error = new Error(message);
+      error.subsystem = src.subsystem || 'unknown';
+      error.stage = src.stage || null;
+      error.details = src.details || '';
+      return error;
+    };
+
+    const formatErrorMessage = (error) => {
+      const subsystem = error?.subsystem ? `[${error.subsystem}] ` : '';
+      return `${subsystem}${error.message || 'Unknown error occurred.'}`;
+    };
+
+    const formatErrorDetails = (error) => {
+      const parts = [];
+
+      if (error?.stage) parts.push(`Stage: ${error.stage}`);
+      if (error?.details) parts.push(error.details);
+
+      return parts.join('\n\n');
+    };
     this.isAnalyzing = true;
     this.state.reset();
     this.ui.downloadBtn.disabled = true;
@@ -225,9 +252,7 @@ export class AppController {
         }
 
         if (data.type === 'error') {
-          const error = new Error(data.message);
-          error.details = data.details || '';
-          throw error;
+           throw toStructuredError(data);
         }
 
         if (data.type === 'metrics') {
@@ -249,7 +274,13 @@ export class AppController {
           }
 
           if (this.state.allElements.length === 0) {
-            throw new Error('The analysis finished successfully, but no code element remained after filtering.');
+            throw toStructuredError({
+              subsystem: 'graph_building',
+              stage: 'result_processing',
+              message:
+                'The analysis finished successfully, but no code element was found.',
+              details: '',
+            });
           }
 
           this._updateProgress(90, 'Preparing graph on client side...');
@@ -275,12 +306,20 @@ export class AppController {
           setTimeout(() => this._setUIState('graph'), 250);
         }
       });
-    } catch (error) {
-      console.error(error);
-      this._setUIState('error', error.message, error.details || '');
+    } catch (rawError) {
+      const error = toStructuredError(rawError);
+      console.error('Analysis failed:', error);
+
+      this._setUIState(
+        'error',
+        formatErrorMessage(error),
+        formatErrorDetails(error)
+      );
+
       this.ui.downloadBtn.disabled = true;
     } finally {
       this.isAnalyzing = false;
+      this._updateProgress(0, '');
       if (submitBtn) {
         submitBtn.disabled = false;
         submitBtn.innerText = 'Start';

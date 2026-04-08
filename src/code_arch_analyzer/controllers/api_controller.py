@@ -4,6 +4,7 @@ import threading
 import traceback
 from flask import Blueprint, request, jsonify, Response
 from code_arch_analyzer.model.analyzer_service import AnalyzerService
+from code_arch_analyzer.model.error import AnalysisError
 
 api_bp = Blueprint("api", __name__)
 
@@ -61,8 +62,7 @@ def _analyze_worker(q: queue.Queue, config: dict):
         _process_analysis_result(result, q)
 
     except Exception as e:
-        error_details = traceback.format_exc()
-        q.put({"type": "error", "message": str(e), "details": error_details})
+        q.put(_error_event(e, fallback_stage="worker"))
 
 
 def _generate_response(q: queue.Queue):
@@ -73,6 +73,18 @@ def _generate_response(q: queue.Queue):
         if item["type"] in ("result", "error", "result_done"):
             break
 
+def _error_event(error: Exception, *, fallback_stage: str = "api") -> dict:
+    if isinstance(error, AnalysisError):
+        payload = error.to_dict()
+    else:
+        payload = AnalysisError(
+            "unknown",
+            "Unexpected error during analysis.",
+            stage=fallback_stage,
+            details=traceback.format_exc(),
+        ).to_dict()
+
+    return {"type": "error", "error": payload}
 
 # ==========================================
 # ROUTES
@@ -90,11 +102,22 @@ def analyze():
     config = _extract_analysis_config(data)
 
     if not config["source_path"]:
-        return jsonify({"error": "Missing path or URL", "details": ""}), 400
+        payload = _error_event(
+            AnalysisError(
+                "source",
+                "Missing source path or URL.",
+                stage="request_validation",
+            )
+        )
+        return Response(
+            f"{json.dumps(payload)}\n",
+            status=400,
+            mimetype="application/x-ndjson",
+        )
 
     q = queue.Queue()
 
     # Start analysis in a separate thread to allow real-time streaming of the response
-    threading.Thread(target=_analyze_worker, args=(q, config)).start()
+    threading.Thread(target=_analyze_worker, args=(q, config), daemon=True).start()
 
     return Response(_generate_response(q), mimetype="application/x-ndjson")

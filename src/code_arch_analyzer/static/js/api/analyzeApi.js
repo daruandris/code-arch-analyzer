@@ -6,13 +6,21 @@ export async function streamAnalyze(payload, onMessage) {
   });
 
   if (!response.ok) {
-    const errorData = await response.json().catch(() => ({}));
-    throw new Error(errorData.error || 'Network error during analysis request.');
-  }
+  const rawText = await response.text();
 
-  if (!response.body) {
-    throw new Error('Streaming response is not available in this environment.');
+  try {
+    const firstLine = rawText.trim().split("\n")[0];
+    throw normalizeAnalysisError(JSON.parse(firstLine));
+  } catch (parseErr) {
+    if (parseErr?.subsystem) throw parseErr;
+
+    throw normalizeAnalysisError({
+      message: rawText || `HTTP ${response.status}`,
+      subsystem: "api",
+      stage: "http_response",
+    });
   }
+}
 
   const reader = response.body.getReader();
   const decoder = new TextDecoder();
@@ -26,13 +34,28 @@ export async function streamAnalyze(payload, onMessage) {
       buffer = lines.pop() || '';
       for (const line of lines) {
         if (!line.trim()) continue;
-        onMessage(JSON.parse(line));
+        const event = JSON.parse(line);
+        if (event.type === "error") {
+          throw normalizeAnalysisError(event);
+        }
+        await onMessage(event);
       }
     }
     if (done) break;
   }
 
   if (buffer.trim()) {
-    onMessage(JSON.parse(buffer));
+    await onMessage(JSON.parse(buffer));
   }
+}
+
+function normalizeAnalysisError(raw) {
+  const e = raw?.error ?? raw ?? {};
+
+  return {
+    subsystem: e.subsystem ?? "unknown",
+    stage: e.stage ?? null,
+    message: e.message ?? e.error ?? "Ismeretlen hiba történt.",
+    details: e.details ?? "",
+  };
 }
