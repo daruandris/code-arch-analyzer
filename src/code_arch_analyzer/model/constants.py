@@ -222,4 +222,5 @@ DEFAULT_EXCLUDES = [
     "*IntegrationTests*",
     "ExternalAccess",
     "Samples",
+    "testFixtures",
 ]

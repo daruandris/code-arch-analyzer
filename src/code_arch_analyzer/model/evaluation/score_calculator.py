@@ -16,7 +16,7 @@ from code_arch_analyzer.model.evaluation.graph_utils import (
     get_module_category,
     is_data_class,
 )
-
+ 
 
 class ScoreCalculator:
     def __init__(self, graph: ig.Graph):
@@ -365,16 +365,19 @@ class ScoreCalculator:
     def calculate_p_pc(self) -> float | None:
         pc = self.graph["PC"] if "PC" in self.graph.attributes() else None
         module_count = len(self._get_code_bearing_module_ids())
+        
+        # Ha nincs PC érték, vagy a gráf túl kicsi, nem értékeljük
         if pc is None or module_count <= 1:
             return None
 
-        vmax_sq = float(module_count**2)
-        numerator = math.log1p(pc * vmax_sq)
-        denominator = math.log1p(vmax_sq)
-        if denominator <= 0.0:
-            return None
-
-        score = (1.0 - (numerator / denominator)) * 100.0
+        # Hatványfüggvényes (power-law) normalizálás a méretfüggetlenségért
+        # gamma: tolerancia-kitevő, ami a csúcsok számának 10-es alapú logaritmusa
+        gamma = max(1.0, math.log10(module_count))
+        
+        # Pontszám számítása: 100 * (1 - PC^gamma)
+        score = 100.0 * (1.0 - math.pow(pc, gamma))
+        
+        # Biztonsági vágás (clamping) 0 és 100 közé
         return max(0.0, min(100.0, score))
 
     def calculate_p_clustcost(self) -> float | None:

@@ -687,23 +687,6 @@ class Evaluator:
         group_details, rule_details, antipattern_details = self._build_group_details(
             percentages, penalties, antipatterns
         )
-        print(
-            {
-                "percentages": percentages,
-                "rules": rules_status,
-                "penalties": penalties,
-                "antipatterns": antipatterns,
-                "attributes": attributes,
-                "attributes_without_criticality": attributes_without_criticality,
-                "rule_details": rule_details,
-                "antipattern_details": antipattern_details,
-                "group_details": group_details,
-                "metadata": {
-                    "node_count": self.graph.vcount(),
-                    "edge_count": self.graph.ecount(),
-                },
-            }
-        )
         return {
             "percentages": percentages,
             "rules": rules_status,

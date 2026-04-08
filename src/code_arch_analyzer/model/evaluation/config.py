@@ -36,7 +36,7 @@ PARAMS = {
 }
 
 NORMALIZATION_PARAMS = {
-    "clustcoef_exponent": 0.5,
+    "clustcoef_exponent": 0.8,
     "lcom4_gamma": 0.5,
     "tcc_k": 4.5,
     "mq_k": 10.0,
@@ -61,18 +61,18 @@ CRITICALITY_CONFIG = {
 
 PENALTY_CONFIG = {
     "metric_beta": {
-        "NOM": 0.30,
-        "NOC": 0.25,
-        "DIT": 0.25,
-        "CBO": 0.45,
-        "RFC": 0.45,
+        "NOM": 0.25,
+        "NOC": 0.45,
+        "DIT": 0.35,
+        "CBO": 0.25,
+        "RFC": 0.25,
     },
     "rule_beta": {
         "Rule_ADP": 0.9,
-        "Rule_SDP": 0.8,
-        "Rule_DIP": 0.6,
-        "Rule_ISP": 0.4,
-        "Rule_LoD": 0.35,
+        "Rule_SDP": 0.5,
+        "Rule_DIP": 0.2,
+        "Rule_ISP": 0.2,
+        "Rule_LoD": 0.1,
     },
     "criticality_enabled": {
         "metrics": {
