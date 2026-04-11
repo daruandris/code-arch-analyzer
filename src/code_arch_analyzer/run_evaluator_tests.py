@@ -124,7 +124,7 @@ def main():
 
     for idx, (proj_id, proj_key, git_link) in enumerate(projects, 1):
         print(f"\n{'=' * 60}")
-        print(f" TESZT {idx}/{args.n}: {proj_key}")
+        print(f" TESZT {idx}/{args.n}: {proj_key}", flush=True)
 
         db_expectations, revision_hash = get_db_expectations(cursor, proj_id)
 
@@ -175,17 +175,45 @@ def main():
 
         print("\n>>> SAJÁT ESZKÖZ EREDMÉNYEI (CLI KIVONAT) <<<")
         if captured_metrics:
-            summary = {
-                "Global standardized metrics": captured_metrics.get("percentages", {}),
-                "Global Antipatterns": captured_metrics.get("antipatterns", {}),
-                "Penalties": captured_metrics.get("penalties", {}),
-                "Attributes (P1-P7)": captured_metrics.get("attributes", {}),
-            }
+            summary = build_minimal_summary(captured_metrics)
             print(json.dumps(summary, indent=4, ensure_ascii=False))
         else:
             print("Nem érkezett metrika az eszköztől.")
 
     conn.close()
+
+def build_minimal_summary(captured_metrics):
+    rule_details = captured_metrics.get("rule_details", {})
+    antipatterns = captured_metrics.get("antipatterns", {})
+
+    return {
+        "Attributes": captured_metrics.get("attributes", {}),
+        "Percentages": captured_metrics.get("percentages", {}),
+        "Rule violations count": {
+            rule_name: details.get("affected_node_count", 0)
+            for rule_name, details in rule_details.items()
+        },
+        "Node antipattern violations count": {
+            "Node_TheBlob_Count": antipatterns.get("Node_TheBlob_Count", 0),
+            "Node_LavaFlow_Count": antipatterns.get("Node_LavaFlow_Count", 0),
+            "Node_SwissArmyKnife_Count": antipatterns.get(
+                "Node_SwissArmyKnife_Count", 0
+            ),
+        },
+        "Global antipatterns passed": {
+            "Global_FunctionalDecomp": not bool(
+                (antipatterns.get("Global_FunctionalDecomp") or {}).get(
+                    "violated", False
+                )
+            ),
+            "Global_Spaghetti": not bool(
+                (antipatterns.get("Global_Spaghetti") or {}).get("violated", False)
+            ),
+            "Global_StovePipe": not bool(
+                (antipatterns.get("Global_StovePipe") or {}).get("violated", False)
+            ),
+        },
+    }
 
 
 if __name__ == "__main__":
