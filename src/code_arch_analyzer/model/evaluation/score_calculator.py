@@ -1,6 +1,17 @@
-import igraph as ig
 import math
-from code_arch_analyzer.model.evaluation.config import PARAMS, THRESHOLDS
+
+import igraph as ig
+
+from code_arch_analyzer.model.evaluation.config import (
+    CRITICALITY_CONFIG,
+    MODULE_DEPENDENCY_EDGE_LABELS,
+    NORMALIZATION_PARAMS,
+    PARAMS,
+    PENALTY_CONFIG,
+    QUALITY_ATTRIBUTE_CONFIG,
+    THRESHOLDS,
+)
+from code_arch_analyzer.model.evaluation.graph_index import get_graph_index
 from code_arch_analyzer.model.evaluation.graph_utils import (
     get_module_category,
     is_data_class,
@@ -8,475 +19,607 @@ from code_arch_analyzer.model.evaluation.graph_utils import (
 
 
 class ScoreCalculator:
-    def __init__(self, graph: ig.Graph, alpha: float = 1.0):
+    def __init__(self, graph: ig.Graph):
         self.graph = graph
-        self.alpha = alpha  # Büntetés szorzója (penalizációs faktor)
-        self.rule_weights = {
-            "Rule_SDP": 0.8,
-            "Rule_DIP": 0.6,
-            "Rule_ISP": 0.5,
-            "Rule_LoD": 0.4,
-        }
+        self.max_nr_func = 0.0
+        self.max_bc_class = 0.0
+        self.max_nr_mod = 0.0
+        self.max_bc_mod = 0.0
+        self.max_coreness = 0.0
+        self._criticality_cache_dirty = True
+
+    def _get_class_vertices(self) -> list[ig.Vertex]:
+        index = get_graph_index(self.graph)
+        return [
+            self.graph.vs[vertex_id]
+            for vertex_id in index.get_vertices_of_types(
+                ("class", "abstractclass", "interface")
+            )
+        ]
+
+    def _get_code_bearing_module_ids(self) -> list[int]:
+        index = get_graph_index(self.graph)
+        return [
+            module_id
+            for module_id in index.vertices_by_type.get("module", [])
+            if get_module_category(self.graph, module_id) == "code_bearing"
+        ]
+
+    def _get_code_bearing_modules(self) -> list[ig.Vertex]:
+        return [
+            self.graph.vs[module_id]
+            for module_id in self._get_code_bearing_module_ids()
+        ]
+
+    @staticmethod
+    def _first_present_attr(v: ig.Vertex, *names: str, default=0.0):
+        attrs = v.attributes()
+        for name in names:
+            if name in attrs:
+                value = attrs.get(name)
+                return default if value is None else value
+        return default
+
+    def mark_criticality_cache_dirty(self):
+        self._criticality_cache_dirty = True
+
+    def refresh_criticality_cache(self):
         self._precompute_max_criticality()
 
-    def _get_class_vertices(self) -> list:
-        return [
-            v
-            for v in self.graph.vs
-            if v["type"] in ["class", "abstractclass", "interface"]
-        ]
-
-    def _get_code_bearing_modules(self) -> list:
-        # Csak a tényleges kódot tartalmazó modulok kigyűjtése [cite: 349]
-        return [
-            v
-            for v in self.graph.vs
-            if v["type"] == "module"
-            and get_module_category(self.graph, v.index) == "code_bearing"
-        ]
+    def _ensure_criticality_cache(self):
+        if self._criticality_cache_dirty:
+            self._precompute_max_criticality()
 
     def _precompute_max_criticality(self):
+        index = get_graph_index(self.graph)
+        func_ids = index.get_vertices_of_types(("function", "method"))
+        class_vertices = self._get_class_vertices()
+        modules = [
+            self.graph.vs[vertex_id]
+            for vertex_id in index.vertices_by_type.get("module", [])
+        ]
+
         self.max_nr_func = max(
             [
-                v.attributes().get("NodeRank", 0.0) or 0.0
-                for v in self.graph.vs
-                if v["type"] in ["function", "method"]
+                self._first_present_attr(
+                    self.graph.vs[vertex_id], "FunctionNR", "NodeRank", default=0.0
+                )
+                for vertex_id in func_ids
             ],
             default=0.0,
         )
         self.max_bc_class = max(
             [
-                v.attributes().get("ClassBC", 0.0) or 0.0
-                for v in self._get_class_vertices()
+                self._first_present_attr(v, "ClassBC", default=0.0)
+                for v in class_vertices
             ],
             default=0.0,
         )
-        modules = [v for v in self.graph.vs if v["type"] == "module"]
         self.max_nr_mod = max(
-            [v.attributes().get("NodeRank", 0.0) or 0.0 for v in modules], default=0.0
+            [
+                self._first_present_attr(v, "ModuleNR", "NodeRank", default=0.0)
+                for v in modules
+            ],
+            default=0.0,
         )
         self.max_bc_mod = max(
-            [v.attributes().get("BC", 0.0) or 0.0 for v in modules], default=0.0
+            [
+                self._first_present_attr(v, "ModuleBC", "BC", default=0.0)
+                for v in modules
+            ],
+            default=0.0,
         )
         self.max_coreness = max(
-            [v.attributes().get("Coreness", 0.0) or 0.0 for v in modules], default=0.0
+            [self._first_present_attr(v, "Coreness", default=0.0) for v in modules],
+            default=0.0,
         )
+        self._criticality_cache_dirty = False
+
+    def _calculate_weighted_average(
+        self, components: list[tuple[float, float | None]]
+    ) -> float | None:
+        valid_components = [(w, v) for w, v in components if v is not None and w > 0.0]
+        if not valid_components:
+            return None
+
+        total_weight = sum(w for w, _ in valid_components)
+        if total_weight <= 0.0:
+            return None
+
+        return sum((w / total_weight) * v for w, v in valid_components)
 
     # --- KRITIKUSSÁG (X) SZÁMÍTÁSA ---
 
+    def _get_alpha_for_vertex(self, v: ig.Vertex) -> float:
+        return CRITICALITY_CONFIG["alpha_by_type"].get(v["type"], 0.0)
+
     def _get_x_func(self, v: ig.Vertex) -> float:
-        nr = v.attributes().get("NodeRank", 0.0) or 0.0
+        self._ensure_criticality_cache()
+        nr = self._first_present_attr(v, "FunctionNR", "NodeRank", default=0.0)
         if self.max_nr_func <= 0.0:
             return 0.0
-        return math.log(1.0 + nr) / math.log(1.0 + self.max_nr_func)
+        return math.log1p(nr) / math.log1p(self.max_nr_func)
 
     def _get_x_class(self, v: ig.Vertex) -> float:
-        bc = v.attributes().get("ClassBC", 0.0) or 0.0
+        self._ensure_criticality_cache()
+        bc = self._first_present_attr(v, "ClassBC", default=0.0)
         if self.max_bc_class <= 0.0:
             return 0.0
-        return math.log(1.0 + bc) / math.log(1.0 + self.max_bc_class)
+        return math.log1p(bc) / math.log1p(self.max_bc_class)
 
     def _get_x_mod(self, v: ig.Vertex) -> float:
-        w1, w2, w3 = 0.4, 0.4, 0.2  # [cite: 371]
-        nr = v.attributes().get("NodeRank", 0.0) or 0.0
-        bc = v.attributes().get("BC", 0.0) or 0.0
-        core = v.attributes().get("Coreness", 0.0) or 0.0
+        self._ensure_criticality_cache()
+        w1, w2, w3 = CRITICALITY_CONFIG["module_weights"]
+        nr = self._first_present_attr(v, "ModuleNR", "NodeRank", default=0.0)
+        bc = self._first_present_attr(v, "ModuleBC", "BC", default=0.0)
+        core = self._first_present_attr(v, "Coreness", default=0.0)
 
         t1 = (
-            (math.log(1.0 + nr) / math.log(1.0 + self.max_nr_mod))
-            if self.max_nr_mod > 0
-            else 0.0
+            math.log1p(nr) / math.log1p(self.max_nr_mod) if self.max_nr_mod > 0 else 0.0
         )
         t2 = (
-            (math.log(1.0 + bc) / math.log(1.0 + self.max_bc_mod))
-            if self.max_bc_mod > 0
-            else 0.0
+            math.log1p(bc) / math.log1p(self.max_bc_mod) if self.max_bc_mod > 0 else 0.0
         )
         t3 = (core / self.max_coreness) if self.max_coreness > 0 else 0.0
 
         return w1 * t1 + w2 * t2 + w3 * t3
 
+    def _get_x_value(self, v: ig.Vertex) -> float:
+        v_type = v["type"]
+        if v_type in {"class", "abstractclass", "interface"}:
+            return self._get_x_class(v)
+        if v_type in {"function", "method"}:
+            return self._get_x_func(v)
+        if v_type == "module":
+            return self._get_x_mod(v)
+        return 0.0
+
     # --- BÜNTETÉSEK (PENALTIES) SZÁMÍTÁSA ---
 
-    def _calculate_class_penalty(
-        self, v: ig.Vertex, metric_value: float, threshold: float
-    ) -> float:
-        if metric_value <= threshold or threshold == 0.0:
+    def _calculate_delta_metric(self, metric_value: float, threshold: float) -> float:
+        if threshold <= 0.0:
             return 0.0
+        overrun_ratio = max(0.0, (metric_value - threshold) / threshold)
+        return math.log1p(overrun_ratio)
 
-        delta_m = (metric_value - threshold) / threshold  # [cite: 367]
-        x_class = self._get_x_class(v)
+    def _metric_uses_criticality(self, metric_name: str) -> bool:
+        return PENALTY_CONFIG["criticality_enabled"]["metrics"].get(metric_name, False)
 
-        pen_m = delta_m * (1.0 + self.alpha * x_class)  # [cite: 372]
-
-        # Opcionális vizualizációs / aggregációs adat mentése
-        if "penalties" not in v.attributes() or v["penalties"] is None:
-            v["penalties"] = 0.0
-        v["penalties"] += pen_m
-
-        return pen_m
+    def _rule_uses_criticality(self, rule_name: str) -> bool:
+        return PENALTY_CONFIG["criticality_enabled"]["rules"].get(rule_name, False)
 
     def _calculate_metric_penalty_for_node(
-        self, v: ig.Vertex, metric_name: str, threshold: float
+        self,
+        v: ig.Vertex,
+        metric_name: str,
+        threshold: float,
+        apply_criticality: bool = True,
     ) -> float:
         val = v.attributes().get(metric_name, 0.0) or 0.0
-        if val <= threshold or threshold == 0.0:
+        delta_m = self._calculate_delta_metric(val, threshold)
+        if delta_m <= 0.0:
             return 0.0
 
-        # Delta M kiszámítása
-        delta_m = (val - threshold) / threshold
+        beta = PENALTY_CONFIG["metric_beta"].get(metric_name, 1.0)
+        penalty = delta_m * beta
 
-        # NOC és DIT mentesül a kritikusság alól
-        if metric_name in ["NOC", "DIT"]:
-            return delta_m
+        if apply_criticality and self._metric_uses_criticality(metric_name):
+            penalty *= 1.0 + (self._get_alpha_for_vertex(v) * self._get_x_value(v))
 
-        # Többi metrika esetén szorzunk a kritikussággal
-        x_val = 0.0
-        if v["type"] in ["class", "abstractclass", "interface"]:
-            x_val = self._get_x_class(v)
-        elif v["type"] in ["function", "method"]:
-            x_val = self._get_x_func(v)
-        elif v["type"] == "module":
-            x_val = self._get_x_mod(v)
+        return penalty
 
-        return delta_m * (1.0 + self.alpha * x_val)
-
-    def _calculate_rule_penalty_for_node(self, v: ig.Vertex, rule_name: str) -> float:
+    def _calculate_rule_penalty_for_node(
+        self,
+        v: ig.Vertex,
+        rule_name: str,
+        apply_criticality: bool = True,
+    ) -> float:
         violations = v.attributes().get("violations", []) or []
         if rule_name not in violations:
             return 0.0
 
-        beta = self.rule_weights.get(rule_name, 0.5)
+        beta = PENALTY_CONFIG["rule_beta"].get(rule_name, 1.0)
+        penalty = beta
 
-        x_val = 0.0
-        if v["type"] in ["class", "abstractclass", "interface"]:
-            x_val = self._get_x_class(v)
-        elif v["type"] == "module":
-            x_val = self._get_x_mod(v)
+        if apply_criticality and self._rule_uses_criticality(rule_name):
+            penalty *= 1.0 + (self._get_alpha_for_vertex(v) * self._get_x_value(v))
 
-        return beta * (1.0 + self.alpha * x_val)
+        return penalty
 
     def get_global_metric_penalty(
-        self, metric_name: str, threshold: float, node_types: list
+        self,
+        metric_name: str,
+        threshold: float,
+        node_types: list[str],
+        apply_criticality: bool = True,
+        as_percentage: bool = True,
     ) -> float:
-        targets = self.graph.vs.select(type_in=node_types)
-        if len(targets) == 0:
+        index = get_graph_index(self.graph)
+        target_ids = index.get_vertices_of_types(tuple(node_types))
+        if not target_ids:
             return 0.0
 
         total_penalty = sum(
-            self._calculate_metric_penalty_for_node(v, metric_name, threshold)
-            for v in targets
+            self._calculate_metric_penalty_for_node(
+                self.graph.vs[vertex_id],
+                metric_name,
+                threshold,
+                apply_criticality=apply_criticality,
+            )
+            for vertex_id in target_ids
         )
-        pen_g = (total_penalty / len(targets)) * 100.0
-        return min(100.0, pen_g)
+        pen_g = min(1.0, total_penalty / len(target_ids))
+        return pen_g * 100.0 if as_percentage else pen_g
 
-    def get_global_rule_penalty(self, rule_name: str, node_types: list) -> float:
-        targets = self.graph.vs.select(type_in=node_types)
-        if len(targets) == 0:
+    def get_global_rule_penalty(
+        self,
+        rule_name: str,
+        node_types: list[str],
+        apply_criticality: bool = True,
+        as_percentage: bool = True,
+    ) -> float:
+        index = get_graph_index(self.graph)
+        target_ids = index.get_vertices_of_types(tuple(node_types))
+        if not target_ids:
             return 0.0
 
         total_penalty = sum(
-            self._calculate_rule_penalty_for_node(v, rule_name) for v in targets
+            self._calculate_rule_penalty_for_node(
+                self.graph.vs[vertex_id],
+                rule_name,
+                apply_criticality=apply_criticality,
+            )
+            for vertex_id in target_ids
         )
-        pen_g = (total_penalty / len(targets)) * 100.0
-        return min(100.0, pen_g)
+        pen_g = min(1.0, total_penalty / len(target_ids))
+        return pen_g * 100.0 if as_percentage else pen_g
 
     # =========================================================
     # --- P_ NORMALIZÁLT METRIKÁK (LOKÁLIS ÉS MODULSZINTŰ) ---
     # =========================================================
-    def calculate_p_clustcoef(self) -> float:
+
+    def calculate_p_clustcoef(self) -> float | None:
+        exponent = NORMALIZATION_PARAMS["clustcoef_exponent"]
+        index = get_graph_index(self.graph)
         valid_funcs = [
-            v
-            for v in self.graph.vs
-            if v["type"] in ["function", "method"]
-            and v.attributes().get("FO", 0.0) >= 2.0
+            self.graph.vs[vertex_id]
+            for vertex_id in index.get_vertices_of_types(("function", "method"))
+            if (self.graph.vs[vertex_id].attributes().get("FO") or 0.0) >= 2.0
         ]
-
         if not valid_funcs:
-            return 100.0
+            return None
 
-        total_cc = sum(v.attributes().get("ClustCoef", 0.0) or 0.0 for v in valid_funcs)
-        avg_cc = total_cc / len(valid_funcs)
+        valid_cc = [
+            v.attributes().get("ClustCoef")
+            for v in valid_funcs
+            if v.attributes().get("ClustCoef") is not None
+        ]
+        if not valid_cc:
+            return None
 
-        return (1.0 - avg_cc) * 100.0
+        avg_cc = sum(valid_cc) / len(valid_cc)
+        return max(0.0, min(100.0, (1.0 - (avg_cc**exponent)) * 100.0))
 
-    def calculate_p_lcom4(self) -> float:
-        gamma = 0.5
+    def calculate_p_lcom4(self) -> float | None:
+        gamma = NORMALIZATION_PARAMS["lcom4_gamma"]
         valid_classes = [
             v
             for v in self.graph.vs
-            # CSAK 'class' típus! abstractclass is ki van zárva a doksi szerint
             if v["type"] == "class" and not is_data_class(self.graph, v.index)
         ]
-
         if not valid_classes:
-            return 100.0
+            return None
 
         total_score = 0.0
+        valid_count = 0
         for v in valid_classes:
-            lcom4 = max(1.0, v.attributes().get("LCOM4", 1.0))
-            score = 100.0 * math.exp(-gamma * (lcom4 - 1.0))
-            total_score += score
+            lcom4_val = v.attributes().get("LCOM4")
+            if lcom4_val is None:
+                continue
 
-        return total_score / len(valid_classes)
+            lcom4 = max(1.0, lcom4_val)
+            total_score += 100.0 * math.exp(-gamma * (lcom4 - 1.0))
+            valid_count += 1
 
-    def calculate_p_tcc(self) -> float:
+        if valid_count == 0:
+            return None
+        return total_score / valid_count
+
+    def calculate_p_tcc(self) -> float | None:
         valid_classes = [
             v
             for v in self._get_class_vertices()
-            if v.attributes().get("NOM", 0.0) >= 2.0
+            if (v.attributes().get("NOM") or 0.0) >= 2.0
         ]
-
         if not valid_classes:
-            return 100.0
+            return None
 
-        total_tcc = sum(
-            (
-                v.attributes().get("TCC")
-                if v.attributes().get("TCC") is not None
-                else 0.0
-            )
+        valid_tcc = [
+            v.attributes().get("TCC")
             for v in valid_classes
-        )
-        k = 4.5
-        avg = total_tcc / len(valid_classes)
-        return (1 - math.exp(-k * avg)) * 100.0
+            if v.attributes().get("TCC") is not None
+        ]
+        if not valid_tcc:
+            return None
 
-    def calculate_p_d(self) -> float:
-        modules = self._get_code_bearing_modules()
-        valid_modules = []
+        k = NORMALIZATION_PARAMS["tcc_k"]
+        avg_tcc = sum(valid_tcc) / len(valid_tcc)
+        return (1.0 - math.exp(-k * avg_tcc)) * 100.0
 
-        for m in modules:
-            class_count = sum(
-                1
-                for edge_id in self.graph.incident(m.index, mode="out")
-                if self.graph.es[edge_id]["label"] == "contains"
-                and self.graph.vs[self.graph.es[edge_id].target]["type"]
-                in ["class", "abstractclass", "interface"]
-            )
-            if class_count > 0:
-                valid_modules.append(m)
+    def calculate_p_d(self) -> float | None:
+        valid_d_values = [
+            v.attributes().get("D")
+            for v in self._get_code_bearing_modules()
+            if v.attributes().get("D") is not None
+        ]
+        if not valid_d_values:
+            return None
 
-        if not valid_modules:
-            return 100.0
-
-        avg_d = sum(v.attributes().get("D", 0.0) for v in modules) / len(modules)
-        return (1.0 - avg_d) * 100.0
-
-    def calculate_p_mr(self) -> float:
-        modules = self._get_code_bearing_modules()
-        if not modules:
-            return 100.0
-
-        kopt = 0.8  # [cite: 356]
-        total_score = 0.0
-        valid_count = 0
-
-        for v in modules:
-            mr = v.attributes().get("Mr", 0.0)
-            if mr == -1.0:  # Végtelen (nincs külső csatolás)
-                total_score += 100.0
-                valid_count += 1
-            elif mr >= 0:
-                total_score += 100.0 * (1.0 - math.exp(-kopt * mr))
-                valid_count += 1
-
-        if valid_count == 0:
-            return 100.0
-        return total_score / valid_count
+        avg_d = sum(valid_d_values) / len(valid_d_values)
+        return max(0.0, min(100.0, (1.0 - avg_d) * 100.0))
 
     # ==================================
     # --- GLOBÁLIS METRIKÁK (P_G) ---
     # ==================================
 
-    def calculate_p_pc(self) -> float:
-        pc = self.graph["PC"] if "PC" in self.graph.attributes() else 0.0
-        return (1.0 - pc) * 100.0
+    def calculate_p_pc(self) -> float | None:
+        pc = self.graph["PC"] if "PC" in self.graph.attributes() else None
+        module_count = len(self._get_code_bearing_module_ids())
 
-    def calculate_p_clustcost(self) -> float:
-        clc = self.graph["ClustCost"] if "ClustCost" in self.graph.attributes() else 0.0
+        # Ha nincs PC érték, vagy a gráf túl kicsi, nem értékeljük
+        if pc is None or module_count <= 1:
+            return None
 
-        # Összes függvény/metódus a projektben
-        v_func_total = len(
-            [v for v in self.graph.vs if v["type"] in ["function", "method"]]
+        # Hatványfüggvényes (power-law) normalizálás a méretfüggetlenségért
+        # gamma: tolerancia-kitevő, ami a csúcsok számának 10-es alapú logaritmusa
+        gamma = max(1.0, math.log10(module_count))
+
+        # Pontszám számítása: 100 * (1 - PC^gamma)
+        score = 100.0 * (1.0 - math.pow(pc, gamma))
+
+        # Biztonsági vágás (clamping) 0 és 100 közé
+        return max(0.0, min(100.0, score))
+
+    def calculate_p_clustcost(self) -> float | None:
+        clc = (
+            self.graph["ClustCost"] if "ClustCost" in self.graph.attributes() else None
+        )
+        if clc is None:
+            return None
+
+        index = get_graph_index(self.graph)
+        v_func_total = len(index.get_vertices_of_types(("function", "method")))
+        e_call_unique = len(
+            {
+                (index.edge_sources[edge_id], index.edge_targets[edge_id])
+                for edge_id in index.edge_ids_by_label.get("calls", ())
+            }
         )
 
-        # Egyedi hívások megszámlálása
-        unique_calls = set()
-        for e in self.graph.es.select(label="calls"):
-            unique_calls.add((e.source, e.target))
-        e_call_unique = len(unique_calls)
-
-        # Ha nincs hívás, vagy nincs függvény -> Tökéletes költség (100%)
         if e_call_unique == 0 or v_func_total == 0:
-            return 100.0
+            return None
 
         lam = PARAMS.get("lambda_cost", 2)
-        # Az elméleti legrosszabb eset (minden hívás modulon kívüli) a viszonyítási alap
         max_possible_cost = e_call_unique * (v_func_total**lam)
 
         ratio = clc / max_possible_cost if max_possible_cost > 0 else 0.0
         score = (1.0 - ratio) * 100.0
         return max(0.0, min(100.0, score))
 
-    def calculate_p_mq(self) -> float:
-        mq = self.graph["MQ"] if "MQ" in self.graph.attributes() else 0.0
-        v_mod = len(self._get_code_bearing_modules())
+    def calculate_p_mq(self) -> float | None:
+        mq = self.graph["MQ"] if "MQ" in self.graph.attributes() else None
+        v_mod = len(self._get_code_bearing_module_ids())
+        if mq is None or v_mod <= 1:
+            return None
 
-        if v_mod == 0:
-            return 100.0
+        mq_avg = mq / v_mod
+        k = NORMALIZATION_PARAMS["mq_k"]
+        mu = NORMALIZATION_PARAMS["mq_mu"]
+        score = 100.0 / (1.0 + math.exp(-k * (mq_avg - mu)))
+        return max(0.0, min(100.0, score))
 
-        return (mq / v_mod) * 100.0
+    def _build_module_dependency_edges(self) -> tuple[list[int], set[tuple[int, int]]]:
+        index = get_graph_index(self.graph)
+        module_ids = self._get_code_bearing_module_ids()
+        module_set = set(module_ids)
+        edges: set[tuple[int, int]] = set()
 
-    def calculate_p_cs(self) -> float:
-        cs = self.graph["CS"] if "CS" in self.graph.attributes() else 0.0
-        return max(0.0, (1.0 - cs) * 100.0)
+        for edge_id, label in enumerate(index.edge_labels):
+            if label not in MODULE_DEPENDENCY_EDGE_LABELS:
+                continue
+            src_mod = index.get_enclosing_module(index.edge_sources[edge_id])
+            tgt_mod = index.get_enclosing_module(index.edge_targets[edge_id])
+            if (
+                src_mod is None
+                or tgt_mod is None
+                or src_mod == tgt_mod
+                or src_mod not in module_set
+                or tgt_mod not in module_set
+            ):
+                continue
+            edges.add((src_mod, tgt_mod))
 
-    def calculate_p_degeneracy(self) -> float:
+        return module_ids, edges
+
+    def _get_module_dependency_dmax(self) -> float:
+        module_ids, edges = self._build_module_dependency_edges()
+        if not module_ids:
+            return 0.0
+
+        degree_map = {module_id: 0 for module_id in module_ids}
+        undirected_edges = {tuple(sorted(edge)) for edge in edges}
+        for src_mod, tgt_mod in undirected_edges:
+            degree_map[src_mod] += 1
+            degree_map[tgt_mod] += 1
+        return float(max(degree_map.values(), default=0))
+
+    def calculate_p_degeneracy(self) -> float | None:
         deg = (
-            self.graph["Degeneracy"] if "Degeneracy" in self.graph.attributes() else 0.0
+            self.graph["Degeneracy"]
+            if "Degeneracy" in self.graph.attributes()
+            else None
         )
-        v_mod = len(self._get_code_bearing_modules())
-        delta = 1.0  # Hangolható
+        if deg is None:
+            return None
 
-        if v_mod == 0:
-            return 100.0
-        return 100.0 * math.exp(-delta * (deg / v_mod))
+        d_max = self._get_module_dependency_dmax()
+        if d_max <= 0.0:
+            return None
 
-    def calculate_p_q(self) -> float:
-        logical_units = [
-            v
-            for v in self.graph.vs
-            if v["type"] in ["class", "abstractclass", "function"]
+        delta = NORMALIZATION_PARAMS["degeneracy_delta"]
+        return 100.0 * math.exp(-delta * (deg / d_max))
+
+    def calculate_p_q(self) -> float | None:
+        q = self.graph["Q"] if "Q" in self.graph.attributes() else None
+        if q is None:
+            return None
+
+        alpha = NORMALIZATION_PARAMS["q_alpha"]
+        midpoint = NORMALIZATION_PARAMS["q_midpoint"]
+        return 100.0 / (1.0 + math.exp(-alpha * (q - midpoint)))
+
+    # =========================================================
+    # --- VÉGSŐ MINŐSÉGI ATTRIBÚTUMOK (P1 - P4) ---
+    # =========================================================
+
+    def _get_penalty_ratio(self, value: float | None) -> float:
+        if value is None:
+            return 0.0
+        return max(0.0, min(1.0, value))
+
+    def _get_complexity_weight_factor(self) -> float:
+        valid_d_count = len(
+            [
+                module
+                for module in self._get_code_bearing_modules()
+                if module.attributes().get("D") is not None
+            ]
+        )
+        lambda_weight = NORMALIZATION_PARAMS["d_weight_lambda"]
+        return 1.0 - math.exp(-lambda_weight * valid_d_count)
+
+    def calculate_p1_modularity(self) -> float | None:
+        weights = QUALITY_ATTRIBUTE_CONFIG["P1_Modularity"]
+        components = [
+            (weights["P_Q"], self.calculate_p_q()),
+            (weights["P_MQ"], self.calculate_p_mq()),
+            (weights["P_ClustCost"], self.calculate_p_clustcost()),
         ]
-        if not logical_units:
-            return 100.0
-        q = self.graph["Q"] if "Q" in self.graph.attributes() else 0.0
-        alpha = 10.0
+        return self._calculate_weighted_average(components)
 
-        return 100.0 * (1.0 / (1.0 + math.exp(-alpha * (q - 0.15))))
-
-    def calculate_p_dl(self) -> float:
-        dl_norm = self.graph["DL"] if "DL" in self.graph.attributes() else 0.0
-        return dl_norm * 100.0
-
-    # =========================================================
-    # --- VÉGSŐ MINŐSÉGI ATTRIBÚTUMOK (P1 - P7) ---
-    # =========================================================
-
-    def calculate_p1_modularity(self) -> float:
-        p_q = self.calculate_p_q()
-        p_mq = self.calculate_p_mq()
-        p_dl = self.calculate_p_dl()
-        p_clustcost = self.calculate_p_clustcost()
-
-        p1 = 0.35 * max(p_q, p_mq) + 0.35 * p_dl + 0.3 * p_clustcost
-        return max(0.0, min(100.0, p1))
-
-    def calculate_p2_complexity(self) -> float:
-        p_tcc = self.calculate_p_tcc()
-        p_lcom4 = self.calculate_p_lcom4()
-        p_clustcoef = (
-            self.calculate_p_clustcoef()
-        )  # Dokumentumban PTCG-ként jelölve, valószínűleg ClustCoef
-
-        pen_cbo = self.get_global_metric_penalty(
-            "CBO", THRESHOLDS["CBO_max"], ["class"]
-        )
-        pen_rfc = self.get_global_metric_penalty(
-            "RFC", THRESHOLDS["RFC_max"], ["class"]
-        )
-        pen_nom = self.get_global_metric_penalty(
-            "NOM", THRESHOLDS["NOM_max"], ["class", "interface", "abstractclass"]
-        )
-
-        p2 = (
-            0.4 * p_tcc
-            + 0.3 * p_lcom4
-            + 0.3 * p_clustcoef
-            - 0.4 * pen_cbo
-            - 0.4 * pen_rfc
-            - 0.2 * pen_nom
-        )
-        return max(0.0, min(100.0, p2))
-
-    def calculate_p3_understandability(self) -> float:
-        p_d = self.calculate_p_d()
-        p_clustcoef = self.calculate_p_clustcoef()
-
-        pen_dit = self.get_global_metric_penalty(
-            "DIT", THRESHOLDS["DIT_max"], ["class"]
-        )
-        pen_noc = self.get_global_metric_penalty(
-            "NOC", THRESHOLDS["NOC_max"], ["class"]
-        )
-
-        p3 = 0.6 * p_d + 0.4 * p_clustcoef - 0.5 * pen_dit - 0.5 * pen_noc
-        return max(0.0, min(100.0, p3))
-
-    def calculate_p4_reusability(self) -> float:
-        p_q = self.calculate_p_q()
-        p_mq = self.calculate_p_mq()
-        p_dl = self.calculate_p_dl()
-        p_clustcost = self.calculate_p_clustcost()
-        p_d = self.calculate_p_d()
-
-        pen_cbo = self.get_global_metric_penalty(
-            "CBO", THRESHOLDS["CBO_max"], ["class"]
-        )
-        pen_dip = self.get_global_rule_penalty("Rule_DIP", ["class", "module"])
-        pen_isp = self.get_global_rule_penalty(
-            "Rule_ISP", ["interface", "abstractclass"]
-        )
-
-        p4 = (
-            0.175 * max(p_q, p_mq)
-            + 0.175 * p_dl
-            + 0.15 * p_clustcost
-            + 0.5 * p_d
-            - pen_cbo
-            - pen_dip
-            - (pen_isp * 0.5)
-        )
-        return max(0.0, min(100.0, p4))
-
-    def calculate_p5_adaptability(self) -> float:
-        p_degeneracy = self.calculate_p_degeneracy()
-        p_d = self.calculate_p_d()
-        pen_cbo = self.get_global_metric_penalty(
-            "CBO", THRESHOLDS["CBO_max"], ["class"]
-        )
-
-        p5 = 0.7 * p_degeneracy + 0.3 * p_d - pen_cbo
-        return max(0.0, min(100.0, p5))
-
-    def calculate_p6_testability(self) -> float:
-        p_lcom4 = self.calculate_p_lcom4()
-        p_tcc = self.calculate_p_tcc()
-        pen_lod = self.get_global_rule_penalty("Rule_LoD", ["class"])
-
-        p6 = 0.5 * p_lcom4 + 0.5 * p_tcc - pen_lod
-        return max(0.0, min(100.0, p6))
-
-    def calculate_p7_resilience(self) -> float:
+    def calculate_p2_structural_complexity(self) -> float | None:
+        weights = QUALITY_ATTRIBUTE_CONFIG["P2_StructuralComplexity"]
         p_pc = self.calculate_p_pc()
-        p_degeneracy = self.calculate_p_degeneracy()
+        p_clustcoef = self.calculate_p_clustcoef()
+        p_d = self.calculate_p_d()
+        w_d = self._get_complexity_weight_factor()
 
-        pen_sdp = self.get_global_rule_penalty("Rule_SDP", ["module"])
-        pen_cbo = self.get_global_metric_penalty(
-            "CBO", THRESHOLDS["CBO_max"], ["class"]
+        components = [
+            (weights["P_PC"], p_pc),
+            (weights["P_ClustCoef"], p_clustcoef),
+            (weights["P_D"] * w_d, p_d),
+        ]
+        return self._calculate_weighted_average(components)
+
+    def calculate_p3_oo_design_quality(
+        self, apply_criticality: bool = True
+    ) -> float | None:
+        weights = QUALITY_ATTRIBUTE_CONFIG["P3_OODesignQuality"]
+        p3_base = self._calculate_weighted_average(
+            [
+                (weights["P_TCC"], self.calculate_p_tcc()),
+                (weights["P_LCOM4"], self.calculate_p_lcom4()),
+            ]
         )
+        if p3_base is None:
+            return None
 
-        p7_raw = 0.7 * p_pc + 0.3 * p_degeneracy - pen_sdp - pen_cbo
-        p7_raw = max(0.0, min(100.0, p7_raw))
-
-        # ADP szabály megsértésének ellenőrzése (csak a legvégén felez)
-        adp_passed = (
-            self.graph["Rule_ADP_passed"]
-            if "Rule_ADP_passed" in self.graph.attributes()
-            else True
+        penalty_sum = sum(
+            [
+                self.get_global_metric_penalty(
+                    "CBO",
+                    THRESHOLDS["CBO_max"],
+                    ["class"],
+                    apply_criticality=apply_criticality,
+                    as_percentage=False,
+                ),
+                self.get_global_metric_penalty(
+                    "RFC",
+                    THRESHOLDS["RFC_max"],
+                    ["class"],
+                    apply_criticality=apply_criticality,
+                    as_percentage=False,
+                ),
+                self.get_global_metric_penalty(
+                    "NOM",
+                    THRESHOLDS["NOM_max"],
+                    ["class", "interface", "abstractclass"],
+                    apply_criticality=apply_criticality,
+                    as_percentage=False,
+                ),
+                self.get_global_rule_penalty(
+                    "Rule_DIP",
+                    ["class", "module"],
+                    apply_criticality=apply_criticality,
+                    as_percentage=False,
+                ),
+                self.get_global_rule_penalty(
+                    "Rule_ISP",
+                    ["interface", "abstractclass"],
+                    apply_criticality=apply_criticality,
+                    as_percentage=False,
+                ),
+                self.get_global_rule_penalty(
+                    "Rule_LoD",
+                    ["class"],
+                    apply_criticality=apply_criticality,
+                    as_percentage=False,
+                ),
+            ]
         )
-        if not adp_passed:
-            return p7_raw / 2.0
+        attenuation = 1.0 - min(1.0, penalty_sum)
+        return max(0.0, min(100.0, p3_base * attenuation))
 
-        return p7_raw
+    def calculate_p4_system_risk(self, apply_criticality: bool = True) -> float | None:
+        p4_base = self.calculate_p_degeneracy()
+        if p4_base is None:
+            return None
+
+        penalty_sum = sum(
+            [
+                self.get_global_rule_penalty(
+                    "Rule_ADP",
+                    ["module"],
+                    apply_criticality=apply_criticality,
+                    as_percentage=False,
+                ),
+                self.get_global_rule_penalty(
+                    "Rule_SDP",
+                    ["module"],
+                    apply_criticality=apply_criticality,
+                    as_percentage=False,
+                ),
+            ]
+        )
+        attenuation = 1.0 - min(1.0, penalty_sum)
+        return max(0.0, min(100.0, p4_base * attenuation))
+
+    # --- Visszafelé kompatibilis aliasok a régi hívási pontokhoz ---
+
+    def calculate_p2_complexity(self) -> float | None:
+        return self.calculate_p2_structural_complexity()
+
+    def calculate_p3_understandability(self) -> float | None:
+        return self.calculate_p3_oo_design_quality(apply_criticality=True)
+
+    def calculate_p4_reusability(self) -> float | None:
+        return self.calculate_p4_system_risk(apply_criticality=True)
+
+    def calculate_p5_adaptability(self) -> float | None:
+        return None
+
+    def calculate_p6_testability(self) -> float | None:
+        return None
+
+    def calculate_p7_resilience(self) -> float | None:
+        return None

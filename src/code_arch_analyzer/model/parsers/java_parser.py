@@ -4,18 +4,34 @@ from code_arch_analyzer.model.parsers.base_parser import BaseParser
 
 
 class JAVAParser(BaseParser):
+    # ==========================================
+    # INIT
+    # ==========================================
     def __init__(self, file_system):
         super().__init__(file_system)
         self._language = Language(tsjava.language())
         self._parser = Parser(self._language)
+
         query_str = self._load_query("java.scm")
         if query_str:
             self._query = Query(self._language, query_str)
 
+    # ==========================================
+    # NODE PROCESSING & HIERARCHY
+    # ==========================================
     def _process_nodes(self, tree):
         if not self._query:
             return
 
+        self._determine_java_module_hierarchy(tree)
+
+        query_cursor = QueryCursor(self._query)
+        matches = query_cursor.matches(tree.root_node)
+
+        self._handle_matched_nodes(matches)
+
+    def _determine_java_module_hierarchy(self, tree):
+        """Calculates the module hierarchy based on Java package declarations and physical directory."""
         pkg_node = next(
             (c for c in tree.root_node.children if c.type == "package_declaration"),
             None,
@@ -24,7 +40,7 @@ class JAVAParser(BaseParser):
         dir_name = self._file_system.dirname(self._module_name)
         base_dir_parts = []
 
-        # 1. Alap mappa (package feletti rész) meghatározása
+        # 1. Determine base directory (everything above the package path)
         if dir_name and dir_name != ".":
             if pkg_node:
                 pkg_text = (
@@ -34,7 +50,8 @@ class JAVAParser(BaseParser):
                     .strip()
                 )
                 pkg_path = pkg_text.replace(".", "/")
-                # Ha a fizikai mappa pontosan leképezi a package-et (pl. src/com/cc -> com/cc)
+
+                # If physical path perfectly mirrors the package (e.g., src/com/cc -> com/cc)
                 if dir_name.replace("\\", "/").endswith(pkg_path):
                     base_dir = dir_name[: -len(pkg_path)].rstrip("/")
                     if base_dir:
@@ -44,12 +61,14 @@ class JAVAParser(BaseParser):
             else:
                 base_dir_parts = dir_name.split("/")
 
-        # 2. Mappa modulok felépítése
-        parent_mod = None
-        if base_dir_parts:
-            parent_mod = self._build_module_hierarchy(base_dir_parts, separator="/")
+        # 2. Build base directory modules
+        parent_mod = (
+            self._build_module_hierarchy(base_dir_parts, separator="/")
+            if base_dir_parts
+            else None
+        )
 
-        # 3. Package modulok felépítése (A mappa alá fűzve!)
+        # 3. Build package modules (Appended below the base directory)
         if pkg_node:
             pkg_text = (
                 pkg_node.text.decode("utf8")
@@ -58,8 +77,8 @@ class JAVAParser(BaseParser):
                 .strip()
             )
             parts = pkg_text.split(".")
-
             prefix = f"{parent_mod}/module_" if parent_mod else "module_"
+
             self._module_name = self._build_module_hierarchy(
                 parts, separator=".", prefix=prefix, start_parent_id=parent_mod
             )
@@ -69,8 +88,7 @@ class JAVAParser(BaseParser):
         else:
             self._module_name = parent_mod
 
-        query_cursor = QueryCursor(self._query)
-        matches = query_cursor.matches(tree.root_node)
+    def _handle_matched_nodes(self, matches):
         processed_ids = set()
 
         for _, match_dict in matches:
@@ -87,53 +105,50 @@ class JAVAParser(BaseParser):
                         continue
 
                     details = self._create_node_details(tag, node)
-                    if details:
-                        processed_ids.add(node.id)
+                    if not details:
+                        continue
 
-                        parent_class_id = self._find_enclosing_class(node)
-                        base_prefix = (
-                            f"{parent_class_id}@"
-                            if parent_class_id
-                            else f"{self._module_name}@"
-                        )
+                    processed_ids.add(node.id)
+                    self._assign_java_node_id_and_heritage(details, node)
 
-                        if details["type"] in ("class", "abstractclass", "interface"):
-                            if parent_class_id:
-                                fqn = f"{parent_class_id}.{details['name']}"
-                            else:
-                                mod_prefix = self._module_name.replace("module_", "")
-                                fqn = (
-                                    f"{mod_prefix}.{details['name']}"
-                                    if mod_prefix != "root"
-                                    else details["name"]
-                                )
+    def _assign_java_node_id_and_heritage(self, details: dict, node: Node):
+        """Calculates FQN, ID, and extracts heritage based on the Java context."""
+        parent_class_id = self._find_enclosing_class(node)
+        base_prefix = (
+            f"{parent_class_id}@" if parent_class_id else f"{self._module_name}@"
+        )
 
-                            details["id"] = f"class_{fqn}"
-                            details["heritage"] = self._extract_heritage(node)
-                        elif details["type"] == "import":
-                            details["id"] = (
-                                f"import_{details['import_source']}_{node.id}"
-                            )
-                            details["module_id"] = self._module_name
-                        else:
-                            p_count = (
-                                f"_{details['param_count']}args"
-                                if "param_count" in details
-                                else ""
-                            )
-                            details["id"] = (
-                                f"{base_prefix}{details['type']}_{details['name']}{p_count}"
-                            )
+        if details["type"] in ("class", "abstractclass", "interface"):
+            if parent_class_id:
+                fqn = f"{parent_class_id}.{details['name']}"
+            else:
+                mod_prefix = self._module_name.replace("module_", "")
+                fqn = (
+                    f"{mod_prefix}.{details['name']}"
+                    if mod_prefix != "root"
+                    else details["name"]
+                )
 
-                        details["ts_node"] = node
-                        details.setdefault(
-                            "is_exported", "public" in self._get_modifiers(node)
-                        )
-                        details.setdefault("imported_names", [])
+            details["id"] = f"class_{fqn}"
+            details["heritage"] = self._extract_heritage(node)
 
-                        self._collected_nodes.append(details)
+        elif details["type"] == "import":
+            details["id"] = f"import_{details['import_source']}_{node.id}"
+            details["module_id"] = self._module_name
 
-    def _create_node_details(self, tag, node: Node):
+        else:
+            p_count = (
+                f"_{details['param_count']}args" if "param_count" in details else ""
+            )
+            details["id"] = f"{base_prefix}{details['type']}_{details['name']}{p_count}"
+
+        details["ts_node"] = node
+        details.setdefault("is_exported", "public" in self._get_modifiers(node))
+        details.setdefault("imported_names", [])
+
+        self._register_node(details)
+
+    def _create_node_details(self, tag: str, node: Node) -> dict | None:
         if tag == "decl.class":
             name = node.child_by_field_name("name").text.decode("utf8")
             is_abstract = "abstract" in self._get_modifiers(node)
@@ -223,31 +238,34 @@ class JAVAParser(BaseParser):
 
         return None
 
+    # ==========================================
+    # UTILITIES
+    # ==========================================
     def _get_modifiers(self, node: Node) -> list:
-        mods = []
-        for child in node.children:
-            if child.type == "modifiers":
-                for m in child.children:
-                    mods.append(m.text.decode("utf8"))
-        return mods
+        return [
+            m.text.decode("utf8")
+            for child in node.children
+            if child.type == "modifiers"
+            for m in child.children
+        ]
 
     def _get_method_signature(self, node: Node) -> str:
         params_node = node.child_by_field_name("parameters")
         if not params_node:
             return ""
 
-        param_types = []
-        for child in params_node.children:
-            if child.type in ("formal_parameter", "receiver_parameter"):
-                type_node = child.child_by_field_name("type")
-                if type_node:
-                    param_types.append(type_node.text.decode("utf8"))
+        param_types = [
+            child.child_by_field_name("type").text.decode("utf8")
+            for child in params_node.children
+            if child.type in ("formal_parameter", "receiver_parameter")
+            and child.child_by_field_name("type")
+        ]
         return ",".join(param_types)
 
     def _extract_heritage(self, node: Node) -> list:
+        """Extract Java inheritance while preserving interface-extends-interface as `inherits`."""
         heritage = []
 
-        # Anonim osztályok kezelése
         if node.type == "object_creation_expression":
             type_node = node.child_by_field_name("type")
             if type_node:
@@ -264,15 +282,50 @@ class JAVAParser(BaseParser):
                     break
 
         interfaces_node = node.child_by_field_name("interfaces")
+        if not interfaces_node:
+            interfaces_node = next(
+                (
+                    child
+                    for child in node.children
+                    if child.type
+                    in (
+                        "super_interfaces",
+                        "extends_interfaces",
+                        "implements_interfaces",
+                    )
+                ),
+                None,
+            )
         if interfaces_node:
+            rel_type = (
+                "inherits" if node.type == "interface_declaration" else "implements"
+            )
             for child in interfaces_node.children:
                 if child.type == "type_list":
                     for type_node in child.children:
                         if type_node.is_named:
                             text = type_node.text.decode("utf8").split("<")[0].strip()
-                            heritage.append(("implements", text))
+                            heritage.append((rel_type, text))
+                elif child.is_named:
+                    text = child.text.decode("utf8").split("<")[0].strip()
+                    if text and text not in ("extends", "implements"):
+                        heritage.append((rel_type, text))
+
         return heritage
 
+    def _find_class_by_name(self, name: str) -> str | None:
+        for node in self._collected_nodes:
+            if node.get("name") == name and node.get("type") in (
+                "class",
+                "abstractclass",
+                "interface",
+            ):
+                return node["id"]
+        return None
+
+    # ==========================================
+    # EDGE BUILDING
+    # ==========================================
     def _build_edges(self):
         extra_nodes = []
         for node in self._collected_nodes:
@@ -292,16 +345,21 @@ class JAVAParser(BaseParser):
                         target_id = self._ensure_external_node(
                             heritage_name, extra_nodes
                         )
-                    self._graph_edges.append((node["id"], target_id, rel_type))
 
-            self._graph_edges.append((parent_id, node["id"], "contains"))
+                    self._graph_edges.add((node["id"], target_id, rel_type))
+
+            self._graph_edges.add((parent_id, node["id"], "contains"))
             self._graph_nodes.append(node)
 
         self._graph_nodes.extend(extra_nodes)
 
+    # ==========================================
+    # CALLS & REFERENCES
+    # ==========================================
     def _process_calls(self, tree):
         if not self._query:
             return
+
         query_cursor = QueryCursor(self._query)
         matches = query_cursor.matches(tree.root_node)
 
@@ -312,70 +370,65 @@ class JAVAParser(BaseParser):
             if not expr_nodes or not target_nodes:
                 continue
 
-            expr_node = expr_nodes[0]
-            target_node = target_nodes[0]
+            self._handle_single_call(expr_nodes[0], target_nodes[0])
 
-            target_name = target_node.text.decode("utf8").split("<")[0]
-            caller_id = self._find_enclosing_caller(expr_node)
-            is_new = expr_node.type == "object_creation_expression"
+    def _handle_single_call(self, expr_node: Node, target_node: Node):
+        target_name = target_node.text.decode("utf8").split("<")[0]
+        caller_id = self._find_enclosing_caller(expr_node)
+        is_new = expr_node.type == "object_creation_expression"
 
-            arg_count = 0
-            args_node = expr_node.child_by_field_name("arguments")
-            if args_node:
-                arg_count = sum(1 for c in args_node.children if c.is_named)
+        arg_count = 0
+        args_node = expr_node.child_by_field_name("arguments")
+        if args_node:
+            arg_count = sum(1 for c in args_node.children if c.is_named)
 
-            receiver_name = None
-            if expr_node.type == "method_invocation":
-                obj_node = expr_node.child_by_field_name("object")
-                if obj_node:
-                    receiver_name = obj_node.text.decode("utf8")
+        receiver_name = None
+        if expr_node.type == "method_invocation":
+            obj_node = expr_node.child_by_field_name("object")
+            if obj_node:
+                receiver_name = obj_node.text.decode("utf8")
 
-            self._add_unresolved_call(
-                caller_id, target_name, receiver_name, arg_count, is_new
-            )
+        self._add_unresolved_call(
+            caller_id, target_name, receiver_name, arg_count, is_new
+        )
 
     def _process_references(self, tree):
         if not self._query:
             return
+
         query_cursor = QueryCursor(self._query)
         matches = query_cursor.matches(tree.root_node)
 
         for _, match_dict in matches:
             if "ref.expr" in match_dict:
-                for node in match_dict["ref.expr"]:
-                    target_name = node.child_by_field_name("field").text.decode("utf8")
-                    obj_node = node.child_by_field_name("object")
-                    receiver = obj_node.text.decode("utf8") if obj_node else None
-                    caller_id = self._find_enclosing_caller(node)
-                    class_id = self._find_enclosing_class(node)
-
-                    self._add_unresolved_reference(
-                        caller_id, class_id, target_name, receiver
-                    )
-
+                self._handle_ref_expr_nodes(match_dict["ref.expr"])
             if "ref.bare" in match_dict:
-                for node in match_dict["ref.bare"]:
-                    if node.parent and node.parent.type == "field_access":
-                        continue
+                self._handle_ref_bare_nodes(match_dict["ref.bare"])
 
-                    target_name = node.text.decode("utf8")
-                    class_id = self._find_enclosing_class(node)
+    def _handle_ref_expr_nodes(self, nodes):
+        for node in nodes:
+            target_name = node.child_by_field_name("field").text.decode("utf8")
+            obj_node = node.child_by_field_name("object")
+            receiver = obj_node.text.decode("utf8") if obj_node else None
 
-                    if class_id and self._is_known_attribute(class_id, target_name):
-                        caller_id = self._find_enclosing_caller(node)
-                        self._add_unresolved_reference(
-                            caller_id, class_id, target_name, receiver_name="this"
-                        )
+            caller_id = self._find_enclosing_caller(node)
+            class_id = self._find_enclosing_class(node)
 
-    def _find_class_by_name(self, name: str):
-        for node in self._collected_nodes:
-            if node.get("name") == name and node.get("type") in (
-                "class",
-                "abstractclass",
-                "interface",
-            ):
-                return node["id"]
-        return None
+            self._add_unresolved_reference(caller_id, class_id, target_name, receiver)
+
+    def _handle_ref_bare_nodes(self, nodes):
+        for node in nodes:
+            if node.parent and node.parent.type == "field_access":
+                continue
+
+            target_name = node.text.decode("utf8")
+            class_id = self._find_enclosing_class(node)
+
+            if class_id and self._is_known_attribute(class_id, target_name):
+                caller_id = self._find_enclosing_caller(node)
+                self._add_unresolved_reference(
+                    caller_id, class_id, target_name, receiver_name="this"
+                )
 
     def _add_unresolved_call(
         self,
@@ -385,6 +438,7 @@ class JAVAParser(BaseParser):
         arg_count: int | None = None,
         is_new: bool = False,
     ):
+        """Overrides BaseParser's behavior to handle Java's implicit 'this' and 'super' resolution."""
         self_keywords = ("this", "super")
         arg_str = str(arg_count) if arg_count is not None else "UNKNOWN"
 
@@ -403,10 +457,35 @@ class JAVAParser(BaseParser):
                 if caller_id and "@" in caller_id
                 else None
             )
+
             if class_id and class_id.startswith("class_"):
                 target_id = f"UNRESOLVED_THIS:{target_name}:{caller_id}:{arg_str}"
             else:
                 target_id = f"UNRESOLVED_FUNC:{target_name}:UNKNOWN:{arg_str}"
 
-        edge = (caller_id, target_id, "calls")
-        self._graph_edges.append(edge)
+        self._graph_edges.add((caller_id, target_id, "calls"))
+
+    def post_process(self, graph_builder):
+        """Normalize Java interface heritage after the global graph has been built.
+
+        Raw parsing already marks interface `extends` as `inherits`, but later graph
+        phases may still leave an `implements` edge between two interface nodes.
+        This pass canonicalises the final graph so interface-to-interface relations
+        always use `inherits`.
+        """
+        nodes = {n["id"]: n for n in graph_builder.get_nodes()}
+        new_edges = []
+        changed = False
+        for src, trg, label, weight in graph_builder.get_edges():
+            src_type = nodes.get(src, {}).get("type")
+            trg_type = nodes.get(trg, {}).get("type")
+            if (
+                label == "implements"
+                and src_type == "interface"
+                and trg_type == "interface"
+            ):
+                label = "inherits"
+                changed = True
+            new_edges.append((src, trg, label, weight))
+        if changed:
+            graph_builder.set_edges(new_edges)

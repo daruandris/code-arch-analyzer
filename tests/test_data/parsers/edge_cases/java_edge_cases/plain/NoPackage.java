@@ -1,0 +1,4 @@
+class NoPackageClass {
+    void work() {
+    }
+}

@@ -4,4 +4,4 @@ Project Directory Structure:
 Identified Components (Valid Source and Target IDs):
 {nodes_str}
 
-Please analyze the architecture, use the `read_file` tool to inspect files where semantic boundaries cross, and return the discovered edges in the requested JSON format.
+Please analyze the architecture, use the `read_file` tool to inspect files where semantic boundaries cross, and return the discovered edges and entry points in the requested JSON format.

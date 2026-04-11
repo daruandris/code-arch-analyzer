@@ -32,6 +32,14 @@ jobs:
 
     - name: Run Ruff (Warnings)
       run: ruff check . --config ruff-warnings.toml --exit-zero
+
+    - name: Setup Biome
+      uses: biomejs/setup-biome@v2
+      with:
+        version: latest
+
+    - name: Run Biome
+      run: biome ci src/code_arch_analyzer/static/js
   test:
     needs: lint
     runs-on: ubuntu-latest

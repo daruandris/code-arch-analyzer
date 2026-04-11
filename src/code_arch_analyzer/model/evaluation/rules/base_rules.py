@@ -13,3 +13,13 @@ class BaseRule(ABC):
     @abstractmethod
     def get_violations(self) -> list[int]:
         pass
+
+    def get_violation_details(self) -> list[dict]:
+        return [
+            {
+                "node_ids": [node_id],
+                "edge_specs": [],
+                "include_edges_between_nodes": False,
+            }
+            for node_id in (self.get_violations() or [])
+        ]

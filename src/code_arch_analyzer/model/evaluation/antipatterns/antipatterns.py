@@ -1,182 +1,714 @@
+from __future__ import annotations
+from collections import deque
+import igraph as ig
 from code_arch_analyzer.model.evaluation.antipatterns.base_antipattern import (
     BaseAntiPattern,
 )
-from code_arch_analyzer.model.evaluation.config import THRESHOLDS
+from code_arch_analyzer.model.evaluation.config import (
+    ANTIPATTERN_CONFIG,
+    PARAMS,
+    THRESHOLDS,
+)
+from code_arch_analyzer.model.evaluation.graph_index import get_graph_index
+from code_arch_analyzer.model.evaluation.graph_utils import (
+    build_module_scope_subgraph,
+    get_module_category,
+    get_subsystem_scope_modules,
+    get_top_level_meaningful_modules,
+    is_data_class,
+)
+from code_arch_analyzer.model.evaluation.metrics.global_metrics import (
+    ClustCostMetric,
+    PCMetric,
+)
 
 
 class TheBlobAntiPattern(BaseAntiPattern):
+    def get_occurrence_details(self) -> list[dict]:
+        return [
+            {
+                "node_ids": [node_id],
+                "edge_specs": [],
+                "include_edges_between_nodes": False,
+            }
+            for node_id in (self.detect() or [])
+        ]
+
     def detect(self) -> list[int]:
         violations = []
         nom_max = THRESHOLDS["NOM_max"]
         cbo_max = THRESHOLDS["CBO_max"]
+        index = self.graph_index
 
-        for v in self.graph.vs.select(
-            type_in=["class"]
-        ):  # Csak konkrét osztályok [cite: 309]
+        for vertex_id in index.vertices_by_type.get("class", ()):
+            v = self.graph.vs[vertex_id]
             nom = v.attributes().get("NOM", 0) or 0
             cbo = v.attributes().get("CBO", 0) or 0
             tcc = v.attributes().get("TCC", 1) or 1
 
-            # Méret és csatolás [cite: 310]
             s_size = min(1.0, max(0.0, (nom - nom_max) / nom_max)) if nom_max > 0 else 0
             s_coup = min(1.0, max(0.0, (cbo - cbo_max) / cbo_max)) if cbo_max > 0 else 0
-
-            # Kohézió hiánya [cite: 311]
             s_coh = 1.0 - tcc
 
-            # Környezet degradálása (N(c) szomszédok átlagos NOM-ja) [cite: 312]
-            neighbors = self.graph.neighborhood(v.index, order=1, mode="all")
-            coupled_classes = [
-                self.graph.vs[n]
-                for n in neighbors
-                if n != v.index and self.graph.vs[n]["type"] == "class"
-            ]
+            coupled_class_ids = {
+                index.get_other_endpoint(edge_id, vertex_id)
+                for edge_id in index.all_edge_ids[vertex_id]
+                if index.vertex_types[index.get_other_endpoint(edge_id, vertex_id)]
+                == "class"
+            }
+            coupled_class_ids.discard(vertex_id)
 
-            mu_n = 0
-            if coupled_classes:
+            mu_n = 0.0
+            if coupled_class_ids:
                 mu_n = sum(
-                    (n.attributes().get("NOM", 0) or 0) for n in coupled_classes
-                ) / len(coupled_classes)
+                    (self.graph.vs[n].attributes().get("NOM", 0) or 0)
+                    for n in coupled_class_ids
+                ) / len(coupled_class_ids)
             s_surr = max(0.0, 1.0 - (2 * mu_n) / nom_max) if nom_max > 0 else 0.0
 
-            # Kockázati tényező kiszámítása [cite: 313]
             r = 0.4 * s_size + 0.3 * s_coup + 0.15 * s_coh + 0.15 * s_surr
 
             v["AntiPattern_TheBlob_Risk"] = r
             if r >= 0.7:
-                violations.append(v.index)
+                violations.append(vertex_id)
 
         return violations
 
 
 class LavaFlowAntiPattern(BaseAntiPattern):
+    def get_occurrence_details(self) -> list[dict]:
+        node_ids = sorted(set(self.detect() or []))
+        if not node_ids:
+            return []
+        return [
+            {
+                "node_ids": node_ids,
+                "edge_specs": [],
+                "include_edges_between_nodes": True,
+            }
+        ]
+
     def detect(self) -> list[int]:
         violations = []
-        targets = self.graph.vs.select(type_in=["function", "method", "class"])
+        index = self.graph_index
+        targets = index.get_vertices_of_types(
+            ("function", "method", "class", "abstractclass", "interface")
+        )
 
-        # Kezdeti állapot
-        for v in targets:
-            in_deg = self.graph.degree(
-                v.index, mode="in"
-            )  # Leegyszerűsítve az InDegUse-t
-            # Heurisztika: 'main' nevezetűeket ne büntessük egyből
-            is_entry = v["name"] == "main" if "name" in v.attributes() else False
-            v["AntiPattern_LavaFlow_Risk"] = (
-                1.0 if in_deg == 0 and not is_entry else 0.0
+        safe_nodes = set()
+        queue = deque(
+            v.index
+            for v in self.graph.vs
+            if v.attributes().get("is_entry_point", False)
+        )
+        while queue:
+            curr = queue.popleft()
+            if curr in safe_nodes:
+                continue
+            safe_nodes.add(curr)
+            for child_id in index.contains_children[curr]:
+                if child_id not in safe_nodes:
+                    queue.append(child_id)
+
+        use_edge_labels = {
+            "calls",
+            "references",
+            "internal_api_call",
+            "interop_call",
+            "process_spawn",
+            "message_exchange",
+            "inherits",
+            "implements",
+        }
+
+        framework_methods = {
+            "__init__",
+            "constructor",
+            "main",
+            "toString",
+            "__str__",
+            "render",
+            "setup",
+            "teardown",
+        }
+
+        class_methods: dict[int, set[str]] = {}
+        for cls_id in index.get_vertices_of_types(
+            ("class", "abstractclass", "interface")
+        ):
+            methods = set()
+            for child_id in index.contains_children[cls_id]:
+                if index.vertex_types[child_id] in ("method", "function"):
+                    m_name = self.graph.vs[child_id].attributes().get("name")
+                    if m_name:
+                        methods.add(m_name)
+            class_methods[cls_id] = methods
+
+        use_in_degree: dict[int, int] = {
+            node_id: sum(
+                1
+                for edge_id in index.in_edge_ids[node_id]
+                if index.edge_labels[edge_id] in use_edge_labels
             )
+            for node_id in targets
+        }
 
-        # Terjedés vizsgálata (Iteratív megközelítés)
-        iterations = THRESHOLDS.get("LavaFlow_iterations", 5)
-        for _ in range(iterations):
+        for vertex_id in targets:
+            v = self.graph.vs[vertex_id]
+            in_deg_use = use_in_degree[vertex_id]
+
+            is_entry = vertex_id in safe_nodes
+            v_name = v.attributes().get("name")
+            is_framework_hook = v_name in framework_methods
+
+            is_polymorphic = False
+            if index.vertex_types[vertex_id] in ("method", "function") and v_name:
+                for edge_id in index.in_edge_ids_by_label[vertex_id].get(
+                    "contains", ()
+                ):
+                    parent_cls_idx = index.edge_sources[edge_id]
+                    anc_queue = deque([parent_cls_idx])
+                    visited_anc = {parent_cls_idx}
+
+                    while anc_queue and not is_polymorphic:
+                        curr_anc = anc_queue.popleft()
+                        for p_edge_id in index.out_edge_ids[curr_anc]:
+                            if index.edge_labels[p_edge_id] not in (
+                                "inherits",
+                                "implements",
+                            ):
+                                continue
+                            ancestor_idx = index.edge_targets[p_edge_id]
+                            if ancestor_idx in visited_anc:
+                                continue
+                            visited_anc.add(ancestor_idx)
+                            anc_queue.append(ancestor_idx)
+                            if (
+                                ancestor_idx in class_methods
+                                and v_name in class_methods[ancestor_idx]
+                            ):
+                                is_polymorphic = True
+                                break
+                    if is_polymorphic:
+                        break
+
+            if (
+                in_deg_use == 0
+                and not is_entry
+                and not is_framework_hook
+                and not is_polymorphic
+            ):
+                v["AntiPattern_LavaFlow_Risk"] = 1.0
+            else:
+                v["AntiPattern_LavaFlow_Risk"] = 0.0
+
+        max_iterations = THRESHOLDS.get("LavaFlow_iterations", 100)
+
+        for _ in range(max_iterations):
+            changed = False
             new_risks = {}
-            for w in targets:
-                in_edges = self.graph.incident(w.index, mode="in")
-                if not in_edges:
+
+            for vertex_id in targets:
+                in_deg_use = use_in_degree[vertex_id]
+                if in_deg_use == 0:
                     continue
 
-                risk_sum = 0
-                for edge_id in in_edges:
-                    e = self.graph.es[edge_id]
-                    if e["label"] == "calls":
-                        u = self.graph.vs[e.source]
-                        risk_sum += (
-                            u.attributes().get("AntiPattern_LavaFlow_Risk", 0.0) or 0.0
-                        )
+                risk_sum = 0.0
+                for edge_id in index.in_edge_ids_by_label[vertex_id].get("calls", ()):
+                    source_id = index.edge_sources[edge_id]
+                    source_v = self.graph.vs[source_id]
+                    risk_sum += (
+                        source_v.attributes().get("AntiPattern_LavaFlow_Risk", 0.0)
+                        or 0.0
+                    )
 
-                in_deg_use = len(
-                    [
-                        e
-                        for e in in_edges
-                        if self.graph.es[e]["label"] in ["calls", "references"]
-                    ]
+                new_risk = min(1.0, risk_sum / in_deg_use)
+                current_risk = (
+                    self.graph.vs[vertex_id]
+                    .attributes()
+                    .get("AntiPattern_LavaFlow_Risk", 0.0)
+                    or 0.0
                 )
-                if in_deg_use > 0:
-                    new_risks[w.index] = min(1.0, risk_sum / in_deg_use)
 
-            # Frissítés
-            for idx, r in new_risks.items():
-                self.graph.vs[idx]["AntiPattern_LavaFlow_Risk"] = r
+                if abs(new_risk - current_risk) > 1e-5:
+                    new_risks[vertex_id] = new_risk
+                    changed = True
 
-        for v in targets:
-            if v["AntiPattern_LavaFlow_Risk"] >= 0.7:
-                violations.append(v.index)
+            for idx, risk in new_risks.items():
+                self.graph.vs[idx]["AntiPattern_LavaFlow_Risk"] = risk
+
+            if not changed:
+                break
+
+        for vertex_id in targets:
+            if (
+                self.graph.vs[vertex_id]
+                .attributes()
+                .get("AntiPattern_LavaFlow_Risk", 0.0)
+                or 0.0
+            ) >= 0.7:
+                violations.append(vertex_id)
 
         return violations
 
 
-class FunctionalDecompositionAntiPattern(BaseAntiPattern):
-    def detect(self) -> dict:
-        classes = self.graph.vs.select(type_in=["class", "abstractclass"])
-        funcs = self.graph.vs.select(type_in=["function", "method"])
+class _ScopedAntiPattern(BaseAntiPattern):
+    def _get_scope_modules(self) -> list[int]:
+        return get_subsystem_scope_modules(self.graph)
 
-        if len(classes) == 0 or len(funcs) == 0:
-            return {"violated": False, "risk": 0.0}
+    def _scope_name(self, module_id: int) -> str:
+        return str(self.graph.vs[module_id].attributes().get("name") or module_id)
 
-        # Strukturális szegénység
-        v_poor = [
-            c
-            for c in classes
-            if (c.attributes().get("DIT", 0) or 0) == 0
-            and (c.attributes().get("NOC", 0) or 0) == 0
-            and (c.attributes().get("NOM", 0) or 0) <= 2
+    def _build_scope_result(
+        self,
+        *,
+        risk_threshold: float,
+        scope_results: list[dict],
+        project_result: dict | None = None,
+    ) -> dict:
+        if project_result is not None:
+            project_scope_ids = project_result.get(
+                "affected_node_ids"
+            ) or get_top_level_meaningful_modules(self.graph)
+            return {
+                "violated": bool(project_result["risk"] >= risk_threshold),
+                "risk": float(project_result["risk"]),
+                "scope": "project",
+                "detected_on_modules": [
+                    {
+                        "id": module_id,
+                        "module_id": module_id,
+                        "name": self._scope_name(module_id),
+                    }
+                    for module_id in project_scope_ids
+                ],
+                "detected_on_module_ids": project_result.get(
+                    "detected_on_module_ids", project_scope_ids
+                ),
+                "affected_node_ids": project_scope_ids,
+                "affected_edge_specs": project_result.get("affected_edge_specs", []),
+                "include_edges_between_nodes": bool(
+                    project_result.get("include_edges_between_nodes", False)
+                ),
+                "scope_results": [],
+                "details": project_result.get("details", {}),
+            }
+
+        max_risk = max((result["risk"] for result in scope_results), default=0.0)
+        detected_on_modules = [
+            {
+                "id": result["module_id"],
+                "module_id": result["module_id"],
+                "name": result["module_name"],
+                "risk": result["risk"],
+            }
+            for result in scope_results
+            if result["risk"] >= risk_threshold
         ]
-        s_poor = len(v_poor) / len(classes)
+        detected_ids = [
+            result["module_id"]
+            for result in scope_results
+            if result["risk"] >= risk_threshold
+        ]
+        return {
+            "violated": len(detected_on_modules) > 0,
+            "risk": float(max_risk),
+            "scope": "subsystems",
+            "detected_on_modules": detected_on_modules,
+            "detected_on_module_ids": detected_ids,
+            "affected_node_ids": detected_ids,
+            "affected_edge_specs": [],
+            "include_edges_between_nodes": False,
+            "scope_results": scope_results,
+        }
 
-        # Procedurális hívásláncok
-        fo_values = [(f.attributes().get("FO", 0) or 0) for f in funcs]
-        mu_fo = sum(fo_values) / len(funcs)
-        max_fo = max(fo_values) if fo_values else 0
 
-        # Javított heurisztika a csonka képlet alapján
-        s_proc = min(1.0, max_fo / (mu_fo * 3)) if mu_fo > 0 else 0.0
-
-        r_g = 0.7 * s_poor + 0.3 * s_proc
-        self.graph["AntiPattern_FunctionalDecomp_Risk"] = r_g
-
-        return {"violated": r_g >= 0.7, "risk": r_g}
-
-
-class SpaghettiCodeAntiPattern(BaseAntiPattern):
+class FunctionalDecompositionAntiPattern(_ScopedAntiPattern):
     def detect(self) -> dict:
-        v_class = self.graph.vs.select(type_in=["class"])
-        v_func = self.graph.vs.select(type_in=["function", "method"])
+        config = ANTIPATTERN_CONFIG["FunctionalDecomp"]
+        scope_modules = self._get_scope_modules()
+        if not scope_modules:
+            return self._build_scope_result(
+                risk_threshold=config["risk_threshold"],
+                project_result=self._evaluate_graph(self.graph),
+                scope_results=[],
+            )
 
-        pc = self.graph["PC"] if "PC" in self.graph.attributes() else 0.0
-        clust_cost = (
-            self.graph["ClustCost"] if "ClustCost" in self.graph.attributes() else 0.0
+        scope_results = []
+        for module_id in scope_modules:
+            scoped_graph = build_module_scope_subgraph(self.graph, module_id)
+            result = self._evaluate_graph(scoped_graph)
+            scope_results.append(
+                {
+                    "module_id": module_id,
+                    "module_name": self._scope_name(module_id),
+                    "risk": result["risk"],
+                    "details": result["details"],
+                }
+            )
+
+        return self._build_scope_result(
+            risk_threshold=config["risk_threshold"], scope_results=scope_results
         )
 
-        # Heurisztika a Threshold_ClustCost-ra: egyedi hívások száma alapján
-        unique_calls = len(
-            set((e.source, e.target) for e in self.graph.es.select(label="calls"))
-        )
-        threshold_cc = unique_calls * THRESHOLDS.get("ClustCost_max_ratio", 0.3)
+    def _evaluate_graph(self, graph: ig.Graph) -> dict:
+        config = ANTIPATTERN_CONFIG["FunctionalDecomp"]
+        index = get_graph_index(graph)
 
-        # Makró szint [cite: 331]
-        cc_ratio = min(1.0, clust_cost / threshold_cc) if threshold_cc > 0 else 0
+        eligible_class_ids = [
+            class_id
+            for class_id in index.vertices_by_type.get("class", ())
+            if not is_data_class(graph, class_id)
+        ]
+        class_method_ids = [
+            node_id
+            for class_id in eligible_class_ids
+            for node_id in index.contains_children[class_id]
+            if index.vertex_types[node_id] == "method"
+        ]
+
+        if (
+            len(eligible_class_ids) < config["min_eligible_classes"]
+            or len(class_method_ids) < config["min_class_methods"]
+        ):
+            return {
+                "risk": 0.0,
+                "details": {
+                    "structural_poverty": 0.0,
+                    "procedural_chains": 0.0,
+                    "eligible_classes": len(eligible_class_ids),
+                    "class_methods": len(class_method_ids),
+                },
+            }
+
+        poor_class_ids = [
+            class_id
+            for class_id in eligible_class_ids
+            if (graph.vs[class_id].attributes().get("DIT", 0) or 0) == 0
+            and (graph.vs[class_id].attributes().get("NOC", 0) or 0) == 0
+            and (graph.vs[class_id].attributes().get("NOM", 0) or 0) <= 2
+        ]
+        s_poor = len(poor_class_ids) / len(eligible_class_ids)
+
+        func_ids = index.get_vertices_of_types(("function", "method"))
+        fo_values = [
+            graph.vs[func_id].attributes().get("FO", 0) or 0 for func_id in func_ids
+        ]
+        avg_fo = sum(fo_values) / len(fo_values) if fo_values else 0.0
+        fo_cutoff = max(
+            config["fo_outlier_min"],
+            avg_fo * config["fo_outlier_multiplier"],
+        )
+
+        procedural_chain_nodes = []
+        for func_id in func_ids:
+            vertex = graph.vs[func_id]
+            fo = vertex.attributes().get("FO", 0) or 0
+            if fo < fo_cutoff:
+                continue
+
+            has_attr_reference = any(
+                index.edge_labels[edge_id] == "references"
+                and index.vertex_types[index.edge_targets[edge_id]] == "attribute"
+                for edge_id in index.out_edge_ids[func_id]
+            )
+            if not has_attr_reference:
+                procedural_chain_nodes.append(func_id)
+
+        proc_ratio = len(procedural_chain_nodes) / len(func_ids) if func_ids else 0.0
+        s_proc = min(1.0, proc_ratio * config["proc_chain_scale"])
+
+        weights = config["weights"]
+        risk = (
+            weights["structural_poverty"] * s_poor
+            + weights["procedural_chains"] * s_proc
+        )
+        return {
+            "risk": risk,
+            "details": {
+                "structural_poverty": s_poor,
+                "procedural_chains": s_proc,
+                "eligible_classes": len(eligible_class_ids),
+                "class_methods": len(class_method_ids),
+                "poor_classes": len(poor_class_ids),
+                "procedural_chain_nodes": len(procedural_chain_nodes),
+            },
+        }
+
+
+class SpaghettiCodeAntiPattern(_ScopedAntiPattern):
+    def detect(self) -> dict:
+        config = ANTIPATTERN_CONFIG["Spaghetti"]
+        scope_modules = self._get_scope_modules()
+        if not scope_modules:
+            return self._build_scope_result(
+                risk_threshold=config["risk_threshold"],
+                project_result=self._evaluate_graph(self.graph),
+                scope_results=[],
+            )
+
+        scope_results = []
+        for module_id in scope_modules:
+            scoped_graph = build_module_scope_subgraph(self.graph, module_id)
+            result = self._evaluate_graph(scoped_graph)
+            scope_results.append(
+                {
+                    "module_id": module_id,
+                    "module_name": self._scope_name(module_id),
+                    "risk": result["risk"],
+                    "details": result["details"],
+                }
+            )
+
+        return self._build_scope_result(
+            risk_threshold=config["risk_threshold"], scope_results=scope_results
+        )
+
+    def _evaluate_graph(self, graph: ig.Graph) -> dict:
+        config = ANTIPATTERN_CONFIG["Spaghetti"]
+        index = get_graph_index(graph)
+
+        pc = PCMetric(graph).calculate() or 0.0
+        clust_cost = ClustCostMetric(graph).calculate() or 0.0
+        cc_ratio = self._calculate_clustcost_ratio(graph)
         s_macro = 0.5 * pc + 0.5 * cc_ratio
 
-        # Mikró szint (LoD sértések aránya) [cite: 332]
-        lod_violations = sum(
-            1 for c in v_class if "Rule_LoD" in (c.attributes().get("violations") or [])
+        func_ids = index.get_vertices_of_types(("function", "method"))
+        fo_values = [
+            graph.vs[func_id].attributes().get("FO", 0) or 0 for func_id in func_ids
+        ]
+        avg_fo = sum(fo_values) / len(fo_values) if fo_values else 0.0
+        fo_cutoff = max(
+            config["fo_outlier_min"],
+            avg_fo * config["fo_outlier_multiplier"],
         )
-        s_micro = lod_violations / len(v_class) if len(v_class) > 0 else 0
 
-        # Körök a hívási gráfban [cite: 333]
-        call_subgraph = self.graph.subgraph_edges(
-            self.graph.es.select(label="calls"), delete_vertices=False
+        high_fo_count = sum(1 for value in fo_values if value >= fo_cutoff)
+        high_fo_ratio = high_fo_count / len(func_ids) if func_ids else 0.0
+
+        low_clust_candidates = [
+            func_id
+            for func_id in func_ids
+            if (graph.vs[func_id].attributes().get("FO", 0) or 0) >= 2
+        ]
+        low_clust_count = sum(
+            1
+            for func_id in low_clust_candidates
+            if (graph.vs[func_id].attributes().get("ClustCoef", 1.0) or 0.0)
+            <= config["low_clust_threshold"]
         )
-        components = call_subgraph.components(mode="STRONG")
-        funcs_in_cycles = sum(len(c) for c in components if len(c) > 1)
+        low_clust_ratio = (
+            low_clust_count / len(low_clust_candidates) if low_clust_candidates else 0.0
+        )
 
-        s_cycles = (
-            min(1.0, funcs_in_cycles / (len(v_func) * 0.1)) if len(v_func) > 0 else 0
-        )  # [cite: 334]
+        function_weights = config["function_weights"]
+        function_chaos = (
+            function_weights["high_fo"] * high_fo_ratio
+            + function_weights["low_clust"] * low_clust_ratio
+        )
 
-        r_g = 0.4 * s_macro + 0.3 * s_micro + 0.3 * s_cycles  # [cite: 335]
-        self.graph["AntiPattern_Spaghetti_Risk"] = r_g
+        class_ids = index.vertices_by_type.get("class", ())
+        class_chaos = 0.0
+        if class_ids:
+            chaotic_classes = sum(
+                1
+                for class_id in class_ids
+                if (graph.vs[class_id].attributes().get("TCC", 1.0) or 0.0)
+                < config["class_tcc_threshold"]
+                or (graph.vs[class_id].attributes().get("LCOM4", 1.0) or 0.0)
+                > config["class_lcom4_threshold"]
+            )
+            class_chaos = chaotic_classes / len(class_ids)
 
-        return {"violated": r_g >= 0.7, "risk": r_g}
+        s_micro = max(function_chaos, class_chaos)
+
+        call_vertex_ids = index.get_vertices_of_types(("function", "method"))
+        local_map = {vertex_id: i for i, vertex_id in enumerate(call_vertex_ids)}
+        call_graph = ig.Graph(directed=True)
+        call_graph.add_vertices(len(call_vertex_ids))
+        call_edges = [
+            (
+                local_map[index.edge_sources[edge_id]],
+                local_map[index.edge_targets[edge_id]],
+            )
+            for edge_id in index.edge_ids_by_label.get("calls", ())
+            if index.edge_sources[edge_id] in local_map
+            and index.edge_targets[edge_id] in local_map
+        ]
+        if call_edges:
+            call_graph.add_edges(call_edges)
+
+        components = call_graph.components(mode="STRONG") if call_vertex_ids else []
+        funcs_in_cycles = sum(
+            len(component) for component in components if len(component) > 1
+        )
+        s_cycles = funcs_in_cycles / len(call_vertex_ids) if call_vertex_ids else 0.0
+
+        weights = config["weights"]
+        risk = (
+            weights["macro"] * s_macro
+            + weights["micro"] * s_micro
+            + weights["cycles"] * s_cycles
+        )
+        paradigm = "oo" if len(class_ids) >= 3 else "procedural"
+        return {
+            "risk": risk,
+            "details": {
+                "macro": s_macro,
+                "micro": s_micro,
+                "cycles": s_cycles,
+                "pc": pc,
+                "clustcost": clust_cost,
+                "clustcost_ratio": cc_ratio,
+                "high_fo_ratio": high_fo_ratio,
+                "low_clust_ratio": low_clust_ratio,
+                "class_chaos": class_chaos,
+                "paradigm": paradigm,
+            },
+        }
+
+    def _calculate_clustcost_ratio(self, graph: ig.Graph) -> float:
+        index = get_graph_index(graph)
+        clust_cost = ClustCostMetric(graph).calculate()
+        if clust_cost is None:
+            return 0.0
+
+        v_func_total = len(index.get_vertices_of_types(("function", "method")))
+        e_call_unique = len(
+            {
+                (index.edge_sources[edge_id], index.edge_targets[edge_id])
+                for edge_id in index.edge_ids_by_label.get("calls", ())
+                if index.vertex_types[index.edge_sources[edge_id]]
+                in {"function", "method"}
+                and index.vertex_types[index.edge_targets[edge_id]]
+                in {"function", "method"}
+            }
+        )
+        if e_call_unique == 0 or v_func_total == 0:
+            return 0.0
+
+        lam = PARAMS.get("lambda_cost", 2)
+        max_possible_cost = e_call_unique * (v_func_total**lam)
+        if max_possible_cost <= 0:
+            return 0.0
+        return min(1.0, clust_cost / float(max_possible_cost))
+
+
+class StovePipeSystemAntiPattern(BaseAntiPattern):
+    def detect(self) -> dict:
+        config = ANTIPATTERN_CONFIG["StovePipe"]
+        index = self.graph_index
+        module_ids = [
+            module_id
+            for module_id in index.vertices_by_type.get("module", [])
+            if get_module_category(self.graph, module_id) == "code_bearing"
+        ]
+        if len(module_ids) <= 1:
+            return {
+                "violated": False,
+                "risk": 0.0,
+                "scope": "project",
+                "detected_on_modules": [],
+                "details": {
+                    "abstraction_gap": 0.0,
+                    "point_to_point": 0.0,
+                    "dip_density": 0.0,
+                },
+            }
+
+        class_count = len(index.vertices_by_type.get("class", ()))
+        abstraction_count = len(index.vertices_by_type.get("abstractclass", ())) + len(
+            index.vertices_by_type.get("interface", ())
+        )
+        abstraction_gap = 1.0 - (
+            abstraction_count / (class_count + abstraction_count)
+            if (class_count + abstraction_count) > 0
+            else 0.0
+        )
+
+        module_set = set(module_ids)
+        undirected_edges: set[tuple[int, int]] = set()
+        for edge_id, label in enumerate(index.edge_labels):
+            if label not in {
+                "calls",
+                "references",
+                "imports",
+                "inherits",
+                "implements",
+                "internal_api_call",
+                "interop_call",
+                "process_spawn",
+                "message_exchange",
+            }:
+                continue
+            src_mod = index.get_enclosing_module(index.edge_sources[edge_id])
+            tgt_mod = index.get_enclosing_module(index.edge_targets[edge_id])
+            if (
+                src_mod is None
+                or tgt_mod is None
+                or src_mod == tgt_mod
+                or src_mod not in module_set
+                or tgt_mod not in module_set
+            ):
+                continue
+            undirected_edges.add(tuple(sorted((src_mod, tgt_mod))))
+
+        possible_pairs = (len(module_ids) * (len(module_ids) - 1)) / 2.0
+        point_to_point = (
+            len(undirected_edges) / possible_pairs if possible_pairs > 0 else 0.0
+        )
+
+        dip_violating_modules = {
+            index.get_enclosing_module(vertex.index)
+            for vertex in self.graph.vs
+            if "Rule_DIP" in (vertex.attributes().get("violations") or [])
+            and index.get_enclosing_module(vertex.index) in module_set
+        }
+        dip_density = len(dip_violating_modules) / len(module_ids)
+
+        weights = config["weights"]
+        risk = (
+            weights["abstraction_gap"] * abstraction_gap
+            + weights["point_to_point"] * point_to_point
+            + weights["dip_density"] * dip_density
+        )
+        affected_module_ids = sorted(
+            {module_id for pair in undirected_edges for module_id in pair}
+            | dip_violating_modules
+        )
+        point_to_point_pairs = [
+            {"source_module_id": src, "target_module_id": tgt}
+            for src, tgt in sorted(undirected_edges)
+        ]
+        return {
+            "violated": risk >= config["risk_threshold"],
+            "risk": risk,
+            "scope": "project",
+            "detected_on_modules": [
+                {"module_id": module_id, "id": module_id}
+                for module_id in affected_module_ids
+            ],
+            "detected_on_module_ids": affected_module_ids,
+            "affected_node_ids": affected_module_ids,
+            "affected_edge_specs": [
+                {
+                    "source_vertex_index": src,
+                    "target_vertex_index": tgt,
+                    "label": None,
+                    "directed": False,
+                }
+                for src, tgt in sorted(undirected_edges)
+            ],
+            "include_edges_between_nodes": False,
+            "details": {
+                "abstraction_gap": abstraction_gap,
+                "point_to_point": point_to_point,
+                "dip_density": dip_density,
+                "code_bearing_modules": len(module_ids),
+                "point_to_point_pairs": point_to_point_pairs,
+                "dip_violating_module_ids": sorted(dip_violating_modules),
+            },
+        }
 
 
 class SwissArmyKnifeAntiPattern(BaseAntiPattern):
@@ -184,36 +716,34 @@ class SwissArmyKnifeAntiPattern(BaseAntiPattern):
         violations = []
         nom_max = THRESHOLDS["NOM_max"]
         ca_max = THRESHOLDS["SwissArmyKnife_Ca_max"]
+        index = self.graph_index
 
-        for i_node in self.graph.vs.select(type_in=["interface", "abstractclass"]):
+        for vertex_id in index.get_vertices_of_types(("interface", "abstractclass")):
+            i_node = self.graph.vs[vertex_id]
             nom = i_node.attributes().get("NOM", 0) or 0
 
-            # S1: Interfész mérete
             s1 = min(1.0, nom / nom_max) if nom_max > 0 else 0
 
-            # S2: ISP sértés mértéke (UR átlag)
-            impl_edges = self.graph.incident(i_node.index, mode="in")
-            impl_classes = [
-                self.graph.vs[self.graph.es[e].source]
-                for e in impl_edges
-                if self.graph.es[e]["label"] == "implements"
+            impl_class_ids = [
+                index.edge_sources[edge_id]
+                for edge_id in index.in_edge_ids_by_label[vertex_id].get(
+                    "implements", ()
+                )
             ]
 
             ur_sum = 0
-            for c in impl_classes:
-                # Heurisztika: ha megvan az ISP szabálynál az UR, használjuk azt, különben büntetjük
-                ur_sum += c.attributes().get(f"UR_{i_node.index}", 0)
+            for class_id in impl_class_ids:
+                ur_sum += self.graph.vs[class_id].attributes().get(f"UR_{vertex_id}", 0)
 
-            s2 = 1.0 - (ur_sum / len(impl_classes)) if impl_classes else 0.0
+            s2 = 1.0 - (ur_sum / len(impl_class_ids)) if impl_class_ids else 0.0
 
-            # S3: Afferent coupling (Kitalált heurisztika a csonka doksi alapján)
-            in_refs = len(self.graph.incident(i_node.index, mode="in"))
+            in_refs = len(index.in_edge_ids[vertex_id])
             s3 = min(1.0, in_refs / ca_max)
 
             r = 0.4 * s1 + 0.4 * s2 + 0.2 * s3
             i_node["AntiPattern_SwissArmyKnife_Risk"] = r
 
             if r >= 0.7:
-                violations.append(i_node.index)
+                violations.append(vertex_id)
 
         return violations

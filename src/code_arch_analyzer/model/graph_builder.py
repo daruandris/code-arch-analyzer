@@ -8,224 +8,198 @@ from code_arch_analyzer.model.constants import (
 
 
 class GraphBuilder:
+    # ==========================================
+    # INIT & INTERNAL BUFFERING
+    # ==========================================
+
     def __init__(self):
-        self._graph = ig.Graph(directed=True)
-        self._node_indices: Dict[str, int] = {}
+        self._nodes: Dict[str, Dict[str, Any]] = {}
+        self._edges: Dict[Tuple[str, str, str], int] = {}
+        self._igraph = None
 
     def get_igraph(self) -> ig.Graph:
-        return self._graph
+        """
+        Létrehozza az igraph objektumot bulk beszúrással.
+        Ezt csak a legvégén hívja meg az Evaluator, így elkerüljük az I/O overheadet.
+        """
+        g = ig.Graph(directed=True)
+        node_list = list(self._nodes.values())
 
-    def _rebuild_indices(self):
-        self._node_indices.clear()
-        for v in self._graph.vs:
-            self._node_indices[v["id"]] = v.index
+        if not node_list:
+            return g
+
+        # 1. Bulk Vertex Insertion
+        g.add_vertices(len(node_list))
+
+        # 2. Bulk Attribute Assignment (villámgyors lista művelet az igraph-ban)
+        all_keys = set()
+        for n in node_list:
+            all_keys.update(n.keys())
+
+        for k in all_keys:
+            g.vs[k] = [n.get(k, None) for n in node_list]
+
+        # 3. Bulk Edge Insertion
+        id_to_idx = {n["id"]: i for i, n in enumerate(node_list)}
+        edge_tuples = []
+        labels = []
+        weights = []
+
+        for (src, trg, label), weight in self._edges.items():
+            if src in id_to_idx and trg in id_to_idx:
+                edge_tuples.append((id_to_idx[src], id_to_idx[trg]))
+                labels.append(label)
+                weights.append(weight)
+
+        if edge_tuples:
+            g.add_edges(edge_tuples)
+            g.es["label"] = labels
+            g.es["weight"] = weights
+
+        self._igraph = g
+        return g
+
+    def _cleanup_unresolved_vertices(self) -> None:
+        """Eltávolítja az UNRESOLVED node-okat és az izolált unknown node-okat a memóriából."""
+        degrees = {nid: 0 for nid in self._nodes}
+        for src, trg, _ in self._edges:
+            degrees[src] = degrees.get(src, 0) + 1
+            degrees[trg] = degrees.get(trg, 0) + 1
+
+        to_delete = set()
+        for nid, node in self._nodes.items():
+            if nid.startswith("UNRESOLVED_") or (
+                node["type"] == "unknown" and degrees.get(nid, 0) == 0
+            ):
+                to_delete.add(nid)
+
+        if not to_delete:
+            return
+
+        for nid in to_delete:
+            del self._nodes[nid]
+
+        self._edges = {
+            (src, trg, label): weight
+            for (src, trg, label), weight in self._edges.items()
+            if src not in to_delete and trg not in to_delete
+        }
+
+    # ==========================================
+    # NODE MANAGEMENT
+    # ==========================================
 
     def add_node(self, node_id: str, node_type: str, **kwargs) -> None:
         if node_type not in VALID_NODE_TYPES:
-            print(
-                f"[FIGYELMEZTETÉS] Érvénytelen csúcstípus: {node_type} (Node ID: {node_id})"
-            )
+            print(f"[WARNING] Invalid node type: {node_type} (Node ID: {node_id})")
 
-        if node_id not in self._node_indices:
-            v_idx = self._graph.vcount()
-            self._graph.add_vertices(1)
-            self._node_indices[node_id] = v_idx
-
-            self._graph.vs[v_idx]["name"] = kwargs.get("name", node_id)
-            self._graph.vs[v_idx]["id"] = node_id
-            self._graph.vs[v_idx]["type"] = node_type
-
-            for k, v in kwargs.items():
-                self._graph.vs[v_idx][k] = v
+        if node_id not in self._nodes:
+            self._nodes[node_id] = {"id": node_id, "type": node_type, **kwargs}
+            self._nodes[node_id].setdefault("name", node_id)
         else:
-            v_idx = self._node_indices[node_id]
-            self._graph.vs[v_idx]["type"] = node_type
-            for k, v in kwargs.items():
-                self._graph.vs[v_idx][k] = v
+            self._nodes[node_id]["type"] = node_type
+            self._nodes[node_id].update(kwargs)
+
+    def update_node(self, node_id: str, **kwargs) -> None:
+        if node_id not in self._nodes:
+            raise ValueError(f"Failed to update node, node not found: {node_id}")
+        self._nodes[node_id].update(kwargs)
+
+    def get_nodes(self) -> List[Dict[str, Any]]:
+        return list(self._nodes.values())
+
+    def set_nodes(self, nodes_list: List[Dict[str, Any]]) -> None:
+        self._nodes = {n["id"]: n.copy() for n in nodes_list}
+
+    def iter_nodes(self):
+        yield from self._nodes.values()
+
+    # ==========================================
+    # EDGE MANAGEMENT
+    # ==========================================
 
     def add_edge(self, src: str, trg: str, label: str, weight: int = 1) -> None:
         if label not in VALID_EDGE_TYPES:
-            print(f"[FIGYELMEZTETÉS] Érvénytelen éltípus: {label} ({src} -> {trg})")
-            raise ValueError(f"Érvénytelen éltípus: {label} ({src} -> {trg})")
+            print(f"[WARNING] Invalid edge type: {label} ({src} -> {trg})")
+            raise ValueError(f"Invalid edge type: {label} ({src} -> {trg})")
 
-        if src not in self._node_indices:
+        if src not in self._nodes:
             self.add_node(src, "unknown", name=src, is_exported=False)
-        if trg not in self._node_indices:
+        if trg not in self._nodes:
             self.add_node(trg, "unknown", name=trg, is_exported=False)
 
-        src_idx = self._node_indices[src]
-        trg_idx = self._node_indices[trg]
-
-        out_edges = self._graph.incident(src_idx, mode="out")
-        existing_eid = None
-        for eid in out_edges:
-            edge = self._graph.es[eid]
-            if edge.target == trg_idx and edge["label"] == label:
-                existing_eid = eid
-                break
-
-        if existing_eid is not None:
+        key = (src, trg, label)
+        if key in self._edges:
             if label in WEIGHTED_EDGE_TYPES:
-                self._graph.es[existing_eid]["weight"] += weight
+                self._edges[key] += weight
         else:
-            self._graph.add_edges([(src_idx, trg_idx)])
-            new_eid = self._graph.ecount() - 1
-            self._graph.es[new_eid]["label"] = label
-            self._graph.es[new_eid]["weight"] = weight
-
-    def get_nodes(self) -> List[Dict[str, Any]]:
-        return [v.attributes() for v in self._graph.vs]
-
-    def set_nodes(self, nodes_list: List[Dict[str, Any]]) -> None:
-        old_edges = self.get_edges()
-
-        self._graph.clear()
-        self._node_indices.clear()
-
-        for n in nodes_list:
-            kwargs = {k: v for k, v in n.items() if k not in ("id", "type")}
-            self.add_node(n["id"], n.get("type", "unknown"), **kwargs)
-
-        for src, trg, label, weight in old_edges:
-            self.add_edge(src, trg, label, weight)
+            self._edges[key] = weight
 
     def get_edges(self) -> List[Tuple[str, str, str, int]]:
         return [
-            (
-                self._graph.vs[e.source]["id"],
-                self._graph.vs[e.target]["id"],
-                e["label"],
-                e["weight"],
-            )
-            for e in self._graph.es
+            (src, trg, label, weight)
+            for (src, trg, label), weight in self._edges.items()
         ]
 
     def set_edges(self, new_edges: List[Tuple[str, str, str, int]]) -> None:
-        if self._graph.ecount() > 0:
-            self._graph.delete_edges(range(self._graph.ecount()))
-
-        for src, trg, label, weight in new_edges:
-            self.add_edge(src, trg, label, weight)
-
-        unresolved = [
-            v.index
-            for v in self._graph.vs
-            if v["id"].startswith("UNRESOLVED_")
-            or (v["type"] == "unknown" and self._graph.degree(v.index) == 0)
-        ]
-        if unresolved:
-            self._graph.delete_vertices(unresolved)
-            self._rebuild_indices()
-
-    def build_graph(self) -> Dict[str, List[Dict[str, Any]]]:
-        elements = []
-        import_node_indices = {v.index for v in self._graph.vs if v["type"] == "import"}
-
-        for v in self._graph.vs:
-            if v.index not in import_node_indices and not v["id"].startswith(
-                "UNRESOLVED_"
-            ):
-                data = {k: val for k, val in v.attributes().items() if val is not None}
-                if "label" not in data:
-                    data["label"] = data.get("name", str(data.get("id")))
-                elements.append({"data": data})
-
-        for i, e in enumerate(self._graph.es):
-            if (
-                e.source not in import_node_indices
-                and e.target not in import_node_indices
-            ):
-                elements.append(
-                    {
-                        "data": {
-                            "id": f"e{i}",
-                            "source": self._graph.vs[e.source]["id"],
-                            "target": self._graph.vs[e.target]["id"],
-                            "label": e["label"],
-                            "weight": e["weight"],
-                        }
-                    }
-                )
-
-        return {"elements": elements}
-
-    def iter_nodes(self):
-        for v in self._graph.vs:
-            yield v.attributes()
-
-    def iter_edges(self):
-        for e in self._graph.es:
-            yield (
-                self._graph.vs[e.source]["id"],
-                self._graph.vs[e.target]["id"],
-                e["label"],
-                e["weight"],
-            )
+        self._edges = {
+            (src, trg, label): weight for src, trg, label, weight in new_edges
+        }
+        self._cleanup_unresolved_vertices()
 
     def apply_edge_changes(self, edges_to_delete: list, edges_to_add: list) -> None:
-        eids_to_delete = []
         for src, trg, label in edges_to_delete:
-            if src in self._node_indices and trg in self._node_indices:
-                src_idx = self._node_indices[src]
-                trg_idx = self._node_indices[trg]
-
-                out_edges = self._graph.incident(src_idx, mode="out")
-                for eid in out_edges:
-                    edge = self._graph.es[eid]
-                    if edge.target == trg_idx and edge["label"] == label:
-                        eids_to_delete.append(eid)
-                        break
-
-        if eids_to_delete:
-            self._graph.delete_edges(eids_to_delete)
+            self._edges.pop((src, trg, label), None)
 
         for src, trg, label, weight in edges_to_add:
             self.add_edge(src, trg, label, weight)
 
-        unresolved = [
-            v.index
-            for v in self._graph.vs
-            if v["id"].startswith("UNRESOLVED_")
-            or (v["type"] == "unknown" and self._graph.degree(v.index) == 0)
-        ]
-        if unresolved:
-            self._graph.delete_vertices(unresolved)
-            self._rebuild_indices()
+        self._cleanup_unresolved_vertices()
+
+    def iter_edges(self):
+        for (src, trg, label), weight in self._edges.items():
+            yield (src, trg, label, weight)
+
+    # ==========================================
+    # GRAPH EXPORT & STREAMING
+    # ==========================================
+
+    def build_graph(self) -> Dict[str, List[Dict[str, Any]]]:
+        """Returns the full graph in a Cytoscape.js compatible JSON format."""
+        elements = []
+        for batch in self.build_graph_stream(batch_size=float("inf")):
+            elements.extend(batch["elements"])
+        return {"elements": elements}
 
     def build_graph_stream(self, batch_size: int = 2000):
-        import_node_indices = {v.index for v in self._graph.vs if v["type"] == "import"}
+        """Natív Python objektumok streamelése (Nincs igraph konverziós lassulás)"""
+        import_node_ids = {
+            nid for nid, node in self._nodes.items() if node.get("type") == "import"
+        }
         batch = []
 
-        # Csúcsok iterálása és chunkolása
-        for v in self._graph.vs:
-            if v.index not in import_node_indices and not v["id"].startswith(
-                "UNRESOLVED_"
-            ):
-                data = {k: val for k, val in v.attributes().items() if val is not None}
-                if "label" not in data:
-                    data["label"] = data.get("name", str(data.get("id")))
-
+        # Stream nodes
+        for nid, node in self._nodes.items():
+            if nid not in import_node_ids and not nid.startswith("UNRESOLVED_"):
+                data = {k: val for k, val in node.items() if val is not None}
+                data.setdefault("label", data.get("name", str(nid)))
                 batch.append({"data": data})
 
-                # Ha elértük a batch méretet, kiküldjük, majd ürítjük a listát
                 if len(batch) >= batch_size:
                     yield {"elements": batch}
                     batch = []
 
-        # Élek iterálása és chunkolása
-        for i, e in enumerate(self._graph.es):
-            if (
-                e.source not in import_node_indices
-                and e.target not in import_node_indices
-            ):
+        # Stream edges
+        for i, ((src, trg, label), weight) in enumerate(self._edges.items()):
+            if src not in import_node_ids and trg not in import_node_ids:
                 batch.append(
                     {
                         "data": {
                             "id": f"e{i}",
-                            "source": self._graph.vs[e.source]["id"],
-                            "target": self._graph.vs[e.target]["id"],
-                            "label": e["label"],
-                            "weight": e["weight"],
+                            "source": src,
+                            "target": trg,
+                            "label": label,
+                            "weight": weight,
                         }
                     }
                 )
@@ -234,62 +208,74 @@ class GraphBuilder:
                     yield {"elements": batch}
                     batch = []
 
-        # Maradék kiküldése
+        # Yield remaining elements
         if batch:
             yield {"elements": batch}
 
-    def collapse_passthrough_modules(self):
+    # ==========================================
+    # GRAPH TRANSFORMATIONS
+    # ==========================================
+
+    def collapse_passthrough_modules(self) -> None:
+        """
+        Iteratively finds and merges 'passthrough' modules.
+        A passthrough module is one that contains exactly one other module and nothing else.
+        It merges the parent into the child to simplify the structural graph.
+        """
         while True:
             merged_something = False
 
-            for v in self._graph.vs:
-                if v.attributes().get("type") == "module":
-                    out_edges = self._graph.incident(v, mode="out")
-                    contains_edges = [
-                        e_idx
-                        for e_idx in out_edges
-                        if self._graph.es[e_idx]["label"] == "contains"
-                    ]
+            # Cache the 'contains' relationships for quick lookup
+            out_contains = {}
+            for src, trg, label in self._edges:
+                if label == "contains":
+                    out_contains.setdefault(src, []).append(trg)
 
-                    if len(contains_edges) == 1:
-                        child_idx = self._graph.es[contains_edges[0]].target
-                        child = self._graph.vs[child_idx]
+            for nid, node in self._nodes.items():
+                if node.get("type") != "module":
+                    continue
 
-                        if child.attributes().get("type") == "module":
-                            parent_node = v
-                            child_node = child
+                children = out_contains.get(nid, [])
 
-                            parent_attrs = parent_node.attributes()
-                            child_attrs = child_node.attributes()
+                # Merge if the module contains exactly one child element
+                if len(children) == 1:
+                    child_id = children[0]
+                    child_node = self._nodes.get(child_id)
 
-                            parent_name = parent_attrs.get("name") or ""
-                            child_name = child_attrs.get("name") or ""
-                            child_node["name"] = f"{parent_name}/{child_name}"
-
-                            parent_label = parent_attrs.get("label") or parent_name
-                            child_label = child_attrs.get("label") or child_name
-                            child_node["label"] = f"{parent_label}/{child_label}"
-
-                            for e_idx in self._graph.incident(parent_node, mode="in"):
-                                edge = self._graph.es[e_idx]
-                                self._graph.add_edge(
-                                    edge.source, child_node.index, **edge.attributes()
-                                )
-
-                            for e_idx in self._graph.incident(parent_node, mode="out"):
-                                edge = self._graph.es[e_idx]
-                                if edge.target != child_node.index:
-                                    self._graph.add_edge(
-                                        child_node.index,
-                                        edge.target,
-                                        **edge.attributes(),
-                                    )
-
-                            self._graph.delete_vertices(parent_node.index)
-                            self._rebuild_indices()
-
-                            merged_something = True
-                            break
+                    if child_node and child_node.get("type") == "module":
+                        self._merge_passthrough_module(nid, child_id)
+                        merged_something = True
+                        break  # Break out to restart with fresh edges
 
             if not merged_something:
                 break
+
+    def _merge_passthrough_module(self, parent_id: str, child_id: str) -> None:
+        parent_node = self._nodes[parent_id]
+        child_node = self._nodes[child_id]
+
+        parent_name = parent_node.get("name", "")
+        child_name = child_node.get("name", "")
+        child_node["name"] = f"{parent_name}/{child_name}"
+
+        parent_label = parent_node.get("label", parent_name)
+        child_label = child_node.get("label", child_name)
+        child_node["label"] = f"{parent_label}/{child_label}"
+
+        # Rewire edges efficiently using Python dict comprehension and logic
+        new_edges = {}
+        for (src, trg, label), weight in self._edges.items():
+            if src == parent_id and trg == child_id and label == "contains":
+                continue  # Drop the inner edge
+
+            new_src = child_id if src == parent_id else src
+            new_trg = child_id if trg == parent_id else trg
+
+            key = (new_src, new_trg, label)
+            if key in new_edges and label in WEIGHTED_EDGE_TYPES:
+                new_edges[key] += weight
+            else:
+                new_edges[key] = weight
+
+        self._edges = new_edges
+        del self._nodes[parent_id]

@@ -9,6 +9,7 @@ dynamic = ["dependencies", "version"]
 
 [project.scripts]
 analyzer-start = "code_arch_analyzer.run:main"
+analyzer-test = "code_arch_analyzer.run_evaluator_tests:main"
 
 [tool.setuptools.dynamic]
 dependencies = {file = ["requirements.txt"]}

@@ -7,10 +7,16 @@ from code_arch_analyzer.model.constants import STRUCTURAL_NODE_TYPES
 
 
 class AIManager:
+    # ==========================================
+    # INIT
+    # ==========================================
     def __init__(self, ai_client: BaseAIClient, file_system: FileSystem):
         self._ai_client = ai_client
         self._file_system = file_system
 
+    # ==========================================
+    # MAIN PIPELINE
+    # ==========================================
     def enhance_graph_with_semantic_edges(
         self,
         graph_builder: GraphBuilder,
@@ -18,40 +24,53 @@ class AIManager:
         include: list | None = None,
         exclude: list | None = None,
     ) -> None:
-        print("[AI MANAGER] Szemantikai kontextus építése az LLM számára...")
+        """
+        Orchestrates the AI-driven graph enhancement process.
+        It gathers context, prompts the LLM via tool-calling, and applies the discovered insights.
+        """
+        print("[AI MANAGER] Building semantic context for the LLM...")
 
-        # 1. Fájlstruktúra begyűjtése
-        tree_structure = self._build_directory_tree_string(
-            project_path, include, exclude
-        )
-
-        # 2. Releváns csomópontok begyűjtése (modulok és osztályok kellenek csak)
-        nodes = graph_builder.get_nodes()
-        relevant_nodes = [
-            {"id": n["id"], "name": n["name"], "type": n["type"]}
-            for n in nodes
-            if n["type"] in STRUCTURAL_NODE_TYPES
-        ]
-
-        # 3. Promptok összeállítása
         system_prompt = self._load_prompt("edge_finding_system.txt")
-        user_prompt_template = self._load_prompt("edge_finding_user.txt")
-        user_prompt = user_prompt_template.format(
-            tree_structure=tree_structure,
-            nodes_str=json.dumps(relevant_nodes, indent=2),
+        user_prompt = self._prepare_user_prompt(
+            graph_builder, project_path, include, exclude
         )
 
         print(
-            "[AI MANAGER] Elemzés indítása (ez eltarthat egy ideig a tool hívások miatt)..."
+            "[AI MANAGER] Starting analysis (this may take a while due to tool calls)..."
         )
 
-        # 4. LLM hívás a kliensen keresztül (itt történik a Tool Calling iteráció is)
         raw_json_response = self._ai_client.discover_edges(
             system_prompt, user_prompt, project_path
         )
 
-        # 5. Eredmény feldolgozása és a gráf bővítése
         self._process_and_apply_ai_edges(raw_json_response, graph_builder)
+
+    # ==========================================
+    # CONTEXT & PROMPT PREPARATION
+    # ==========================================
+    def _prepare_user_prompt(
+        self,
+        graph_builder: GraphBuilder,
+        project_path: str,
+        include: list | None,
+        exclude: list | None,
+    ) -> str:
+        """Generates the user prompt by injecting the directory tree and relevant nodes."""
+        tree_structure = self._build_directory_tree_string(
+            project_path, include, exclude
+        )
+
+        relevant_nodes = [
+            {"id": n["id"], "name": n["name"], "type": n["type"]}
+            for n in graph_builder.get_nodes()
+            if n["type"] in STRUCTURAL_NODE_TYPES
+        ]
+
+        template = self._load_prompt("edge_finding_user.txt")
+        return template.format(
+            tree_structure=tree_structure,
+            nodes_str=json.dumps(relevant_nodes, indent=2),
+        )
 
     def _build_directory_tree_string(
         self,
@@ -59,11 +78,10 @@ class AIManager:
         include: list | None = None,
         exclude: list | None = None,
     ) -> str:
-        files = list(self._file_system.scan_directory(project_path, include, exclude))
-        relative_files = [
+        files = self._file_system.scan_directory(project_path, include, exclude)
+        return "\n".join(
             self._file_system.relpath(f, project_path).replace("\\", "/") for f in files
-        ]
-        return "\n".join(relative_files)
+        )
 
     def _load_prompt(self, filename: str) -> str:
         current_dir = self._file_system.dirname(__file__)
@@ -73,38 +91,63 @@ class AIManager:
 
         content = self._file_system.read_file(prompt_path)
         if not content:
-            print(f"[FIGYELMEZTETÉS] Nem található vagy üres a prompt fájl: {filename}")
-            raise ValueError(f"Nem található vagy üres a prompt fájl: {filename}")
+            print(f"[WARNING] Prompt file missing or empty: {filename}")
+            raise ValueError(f"Prompt file missing or empty: {filename}")
         return content
 
+    # ==========================================
+    # RESULT PROCESSING
+    # ==========================================
     def _process_and_apply_ai_edges(
         self, raw_json: str, graph_builder: GraphBuilder
     ) -> None:
+        """Parses the LLM's JSON response and routes the data to specific appliers."""
         try:
             data = json.loads(raw_json)
             edges = data.get("edges", [])
+            entry_points = data.get("entry_points", [])
 
-            if not edges:
-                print("[AI MANAGER] Az LLM nem talált új architekturális élt.")
+            if not edges and not entry_points:
+                print(
+                    "[AI MANAGER] LLM found no new architectural edges or entry points."
+                )
                 return
 
-            print(
-                f"[AI MANAGER] Sikeresen detektálva {len(edges)} darab szemantikai él!"
-            )
-
-            for edge in edges:
-                src = edge.get("source_id")
-                trg = edge.get("target_id")
-                edge_type = edge.get("type")
-                reason = edge.get("reason", "No reason provided")
-
-                if src and trg and edge_type:
-                    graph_builder.add_edge(src, trg, edge_type, weight=1)
-                    print(f"  + [{edge_type}] {src} -> {trg} (Indok: {reason})")
+            self._apply_edges(edges, graph_builder)
+            self._apply_entry_points(entry_points, graph_builder)
 
         except json.JSONDecodeError as e:
-            print(f"[HIBA] Az AI válasza nem volt valid JSON. Részletek: {e!s}")
-            print(f"Nyers válasz:\n{raw_json}")
-            raise ValueError(
-                f"Az AI válasza nem volt valid JSON. Részletek: {e!s}"
-            ) from e
+            print(f"[ERROR] AI response was not valid JSON. Details: {e!s}")
+            print(f"Raw response:\n{raw_json}")
+            raise ValueError(f"AI response was not valid JSON. Details: {e!s}") from e
+
+    def _apply_edges(self, edges: list, graph_builder: GraphBuilder) -> None:
+        if not edges:
+            return
+
+        print(f"[AI MANAGER] Successfully detected {len(edges)} semantic edge(s)!")
+        for edge in edges:
+            src, trg, edge_type, reason = (
+                edge.get("source_id"),
+                edge.get("target_id"),
+                edge.get("type"),
+                edge.get("reason", "No reason provided"),
+            )
+
+            if src and trg and edge_type:
+                graph_builder.add_edge(src, trg, edge_type, weight=1)
+                print(f"  + [{edge_type}] {src} -> {trg} (Reason: {reason})")
+
+    def _apply_entry_points(
+        self, entry_points: list, graph_builder: GraphBuilder
+    ) -> None:
+        if not entry_points:
+            return
+
+        print(f"[AI MANAGER] Successfully detected {len(entry_points)} entry point(s)!")
+        for ep in entry_points:
+            node_id, reason = ep.get("node_id"), ep.get("reason", "No reason provided")
+
+            if node_id:
+                graph_builder.update_node(node_id, is_entry_point=True)
+                print(f"  * [Entry Point] {node_id} (Reason: {reason})")
