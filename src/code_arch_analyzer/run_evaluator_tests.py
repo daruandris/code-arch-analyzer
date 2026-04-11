@@ -182,6 +182,7 @@ def main():
 
     conn.close()
 
+
 def build_minimal_summary(captured_metrics):
     rule_details = captured_metrics.get("rule_details", {})
     antipatterns = captured_metrics.get("antipatterns", {})
