@@ -6,60 +6,18 @@ import { MetricsPanel } from "../metrics/MetricsPanel.js";
 import { createMetricsViewModel } from "../metrics/viewModel.js";
 import { AppState } from "../state/appState.js";
 import { ELEMENT_THRESHOLD, PRESETS } from "./configShared.js";
+import { UIManager } from "./UIManager.js";
 
 export class AppController {
 	constructor() {
 		this.state = new AppState();
+		this.ui = new UIManager();
+
 		this.isSyncing = false;
 		this.isAnalyzing = false;
 
-		this.ui = {
-			cyContainer: document.querySelector("#cy"),
-			uploadForm: document.querySelector("#upload_form"),
-			typeLocal: document.querySelector("#typeLocal"),
-			typeGithub: document.querySelector("#typeGithub"),
-			localContainer: document.querySelector("#localInputContainer"),
-			githubContainer: document.querySelector("#githubInputContainer"),
-			pathInput: document.querySelector("#path_input"),
-			githubInput: document.querySelector("#github_input"),
-			browseBtn: document.querySelector("#browse_btn"),
-			downloadBtn: document.querySelector("#download_json"),
-			includeInput: document.querySelector("#include_input"),
-			excludeInput: document.querySelector("#exclude_input"),
-			defaultExcludesArea: document.querySelector("#default_excludes_area"),
-			useAiToggle: document.querySelector("#use_ai_toggle"),
-			aiSettingsContainer: document.querySelector("#aiSettingsContainer"),
-			aiProvider: document.querySelector("#ai_provider"),
-			aiModel: document.querySelector("#ai_model"),
-			aiApiKey: document.querySelector("#ai_api_key"),
-			emptyState: document.querySelector("#emptyState"),
-			loadingState: document.querySelector("#loadingState"),
-			loadingText: document.querySelector("#loadingText"),
-			errorState: document.querySelector("#errorState"),
-			errorText: document.querySelector("#errorText"),
-			mainContentArea: document.querySelector("#mainContentArea"),
-			advancedGraphControls: document.querySelector("#advancedGraphControls"),
-			nodeControls: document.querySelector("#nodeControls"),
-			edgeControls: document.querySelector("#edgeControls"),
-			rootModuleSelect: document.querySelector("#rootModuleSelect"),
-			viewModeSelect: document.querySelector("#viewModeSelect"),
-			tglNodeModule: document.querySelector("#tglNodeModule"),
-			tglNodeClass: document.querySelector("#tglNodeClass"),
-			tglNodeFunc: document.querySelector("#tglNodeFunc"),
-			tglNodeAttr: document.querySelector("#tglNodeAttr"),
-			tglNodeExt: document.querySelector("#tglNodeExt"),
-			tglEdgeContains: document.querySelector("#tglEdgeContains"),
-			tglEdgeImport: document.querySelector("#tglEdgeImport"),
-			tglEdgeInherit: document.querySelector("#tglEdgeInherit"),
-			tglEdgeCall: document.querySelector("#tglEdgeCall"),
-			metricsArea: document.querySelector("#metricsArea"),
-			activeHighlightBadge: document.querySelector("#activeHighlightBadge"),
-			errorDetailsContainer: document.querySelector("#errorDetailsContainer"),
-			errorDetails: document.querySelector("#errorDetails"),
-		};
-
-		this.graphManager = new GraphManager(this.ui.cyContainer);
-		this.metricsPanel = new MetricsPanel(this.ui.metricsArea, {
+		this.graphManager = new GraphManager(this.ui.dom.cyContainer);
+		this.metricsPanel = new MetricsPanel(this.ui.dom.metricsArea, {
 			onHighlight: (selection, label) =>
 				this._handleHighlight(selection, label),
 			onClearHighlight: () => this._clearHighlight(),
@@ -71,62 +29,75 @@ export class AppController {
 	_init() {
 		this._setupEventListeners();
 		this._loadDefaultExcludes();
-		this._toggleSourceView();
-		this._setUIState("empty");
+		this.ui.toggleSourceView();
+		this.ui.setUIState("empty");
 	}
 
 	_setupEventListeners() {
-		this.ui.typeLocal.addEventListener("change", () =>
-			this._toggleSourceView(),
+		// Forrás típus váltás
+		this.ui.dom.typeLocal.addEventListener("change", () =>
+			this.ui.toggleSourceView(),
 		);
-		this.ui.typeGithub.addEventListener("change", () =>
-			this._toggleSourceView(),
-		);
-		this.ui.rootModuleSelect.addEventListener("change", () =>
-			this._updateGraph(),
+		this.ui.dom.typeGithub.addEventListener("change", () =>
+			this.ui.toggleSourceView(),
 		);
 
-		this.ui.browseBtn.addEventListener("click", async () => {
+		// Modul szűrés - ez azonnali, mert általában gyors
+		this.ui.dom.rootModuleSelect.addEventListener("change", () =>
+			this._handleRenderRequest(),
+		);
+
+		// Tallózás (Desktop app esetén)
+		this.ui.dom.browseBtn.addEventListener("click", async () => {
 			if (window.pywebview?.api?.select_folder) {
 				const folder = await window.pywebview.api.select_folder();
-				if (folder) this.ui.pathInput.value = folder;
+				if (folder) this.ui.dom.pathInput.value = folder;
 			} else {
-				this._setUIState(
+				this.ui.setUIState(
 					"error",
-					"Browsing works only in the desktop application.",
+					"A tallózás csak a desktop alkalmazásban érhető el.",
 				);
 			}
 		});
 
-		this.ui.uploadForm.addEventListener("submit", async (event) => {
+		// Elemzés indítása
+		this.ui.dom.uploadForm.addEventListener("submit", async (event) => {
 			event.preventDefault();
 			if (this.isAnalyzing) return;
-			const type = this.ui.typeLocal.checked ? "local" : "github";
+			const type = this.ui.dom.typeLocal.checked ? "local" : "github";
 			const pathOrUrl =
-				type === "local" ? this.ui.pathInput.value : this.ui.githubInput.value;
+				type === "local"
+					? this.ui.dom.pathInput.value
+					: this.ui.dom.githubInput.value;
 			await this._analyzeProject(type, pathOrUrl);
 		});
 
-		this.ui.downloadBtn.addEventListener("click", () => this._downloadJson());
+		this.ui.dom.downloadBtn.addEventListener("click", () =>
+			this._downloadJson(),
+		);
 
-		this.ui.viewModeSelect.addEventListener("change", (event) => {
+		// Preset választás
+		this.ui.dom.viewModeSelect.addEventListener("change", (event) => {
 			const presetVal = event.target.value;
 			if (presetVal !== "CUSTOM") {
 				this._applyPreset(presetVal);
 			}
-			this._updateGraph();
+			this.ui.dom.btnRenderGraph.classList.add("btn-warning");
 		});
 
+		// Kapcsolók (Toggles) eseménykezelése
 		const allToggles = [
-			this.ui.tglNodeModule,
-			this.ui.tglNodeClass,
-			this.ui.tglNodeFunc,
-			this.ui.tglNodeAttr,
-			this.ui.tglNodeExt,
-			this.ui.tglEdgeContains,
-			this.ui.tglEdgeImport,
-			this.ui.tglEdgeInherit,
-			this.ui.tglEdgeCall,
+			this.ui.dom.tglNodeModule,
+			this.ui.dom.tglNodeClass,
+			this.ui.dom.tglNodeFunc,
+			this.ui.dom.tglNodeAttr,
+			this.ui.dom.tglNodeExt,
+			this.ui.dom.tglEdgeContains,
+			this.ui.dom.tglEdgeImport,
+			this.ui.dom.tglEdgeInherit,
+			this.ui.dom.tglEdgeCall,
+			this.ui.dom.tglEdgeRef,
+			this.ui.dom.tglEdgeAi,
 		];
 
 		allToggles.forEach((toggle) => {
@@ -134,12 +105,19 @@ export class AppController {
 				if (this.isSyncing) return;
 				this._enforceToggleConstraints();
 				this._checkCustomState();
-				this._updateGraph();
+				// Jelezzük, hogy változás történt, amit még nem rendereltünk le
+				this.ui.dom.btnRenderGraph.classList.add("btn-warning");
 			});
 		});
 
-		this.ui.useAiToggle.addEventListener("change", (event) => {
-			this.ui.aiSettingsContainer.classList.toggle(
+		// Manuális renderelés gomb
+		this.ui.dom.btnRenderGraph.addEventListener("click", () =>
+			this._handleRenderRequest(),
+		);
+
+		// AI beállítások megjelenítése
+		this.ui.dom.useAiToggle.addEventListener("change", (event) => {
+			this.ui.dom.aiSettingsContainer.classList.toggle(
 				"d-none",
 				!event.target.checked,
 			);
@@ -151,123 +129,51 @@ export class AppController {
 			const response = await fetch("/default-excludes");
 			const data = await response.json();
 			if (Array.isArray(data.excludes)) {
-				this.ui.defaultExcludesArea.value = data.excludes.join(", ");
+				this.ui.dom.defaultExcludesArea.value = data.excludes.join(", ");
 			}
 		} catch (error) {
-			console.error("Could not load default exclude list:", error);
+			console.error(
+				"Nem sikerült betölteni az alapértelmezett kizárásokat:",
+				error,
+			);
 		}
 	}
 
-	_toggleSourceView() {
-		if (this.ui.typeLocal.checked) {
-			this.ui.localContainer.classList.remove("d-none");
-			this.ui.githubContainer.classList.add("d-none");
-			this.ui.pathInput.required = true;
-			this.ui.githubInput.required = false;
-			return;
+	async _handleRenderRequest() {
+		if (!this.state.allElements.length || this.isAnalyzing) return;
+
+		this.ui.dom.renderOverlay.classList.remove("d-none");
+		this.ui.dom.renderOverlay.classList.add("d-flex");
+		this.ui.dom.btnRenderGraph.classList.remove("btn-warning");
+		this.ui.dom.btnRenderGraph.disabled = true;
+
+		// Rövid várakozás, hogy a UI frissülhessen
+		await new Promise((resolve) => setTimeout(resolve, 50));
+
+		try {
+			await this._updateGraph();
+		} finally {
+			this.ui.dom.renderOverlay.classList.add("d-none");
+			this.ui.dom.renderOverlay.classList.remove("d-flex");
+			this.ui.dom.btnRenderGraph.disabled = false;
 		}
-
-		this.ui.localContainer.classList.add("d-none");
-		this.ui.githubContainer.classList.remove("d-none");
-		this.ui.pathInput.required = false;
-		this.ui.githubInput.required = true;
-	}
-
-	_setUIState(state, message = "", details = "") {
-		[
-			this.ui.emptyState,
-			this.ui.loadingState,
-			this.ui.errorState,
-			this.ui.mainContentArea,
-			this.ui.advancedGraphControls,
-			this.ui.nodeControls,
-			this.ui.edgeControls,
-		].forEach((element) => {
-			element.classList.add("d-none");
-		});
-
-		if (state === "empty") {
-			this.ui.emptyState.classList.remove("d-none");
-			this.metricsPanel.clear();
-			return;
-		}
-
-		if (state === "loading") {
-			this.ui.loadingState.classList.remove("d-none");
-			this.ui.loadingText.innerText = message || "Loading...";
-			this.metricsPanel.clear();
-			return;
-		}
-
-		if (state === "error") {
-			this.ui.errorState.classList.remove("d-none");
-			this.ui.errorText.innerText = message;
-			if (details) {
-				this.ui.errorDetails.innerText = details;
-				this.ui.errorDetailsContainer.classList.remove("d-none");
-			} else {
-				this.ui.errorDetailsContainer.classList.add("d-none");
-			}
-			return;
-		}
-
-		this.ui.mainContentArea.classList.remove("d-none");
-		this.ui.mainContentArea.classList.add("d-flex");
-		this.ui.advancedGraphControls.classList.remove("d-none");
-		this.ui.nodeControls.classList.remove("d-none");
-		this.ui.edgeControls.classList.remove("d-none");
 	}
 
 	async _analyzeProject(sourceType, sourcePath) {
-		if (this.isAnalyzing) return;
-		const toStructuredError = (raw) => {
-			const src = raw?.error ?? raw ?? {};
-			const message =
-				src.message || src.error || "Unknown error occurred during analysis.";
-
-			const error = new Error(message);
-			error.subsystem = src.subsystem || "unknown";
-			error.stage = src.stage || null;
-			error.details = src.details || "";
-			return error;
-		};
-
-		const formatErrorMessage = (error) => {
-			const subsystem = error?.subsystem ? `[${error.subsystem}] ` : "";
-			return `${subsystem}${error.message || "Unknown error occurred."}`;
-		};
-
-		const formatErrorDetails = (error) => {
-			const parts = [];
-
-			if (error?.stage) parts.push(`Stage: ${error.stage}`);
-			if (error?.details) parts.push(error.details);
-
-			return parts.join("\n\n");
-		};
 		this.isAnalyzing = true;
 		this.state.reset();
-		this.ui.downloadBtn.disabled = true;
-
-		const submitBtn = this.ui.uploadForm.querySelector('button[type="submit"]');
-		if (submitBtn) {
-			submitBtn.disabled = true;
-			submitBtn.innerText = "Analysis in progress...";
-		}
+		this.ui.setAnalyzingState(true);
 
 		try {
-			this._setUIState("loading");
-			this._updateProgress(0, "Connecting to the server...");
+			this.ui.setUIState("loading", "Kapcsolódás a szerverhez...");
+			this.ui.updateProgress(0, "Kapcsolódás...");
 
 			const payload = this._buildAnalyzePayload(sourceType, sourcePath);
+
 			await streamAnalyze(payload, async (data) => {
 				if (data.type === "progress") {
-					this._updateProgress(data.progress, data.message);
+					this.ui.updateProgress(data.progress, data.message);
 					return;
-				}
-
-				if (data.type === "error") {
-					throw toStructuredError(data);
 				}
 
 				if (data.type === "metrics") {
@@ -277,11 +183,10 @@ export class AppController {
 				}
 
 				if (data.type === "result_chunk") {
-					const chunkElements = data.data.elements || data.data;
-					this.state.appendElements(chunkElements);
-					this._updateProgress(
+					this.state.appendElements(data.data.elements || data.data);
+					this.ui.updateProgress(
 						85,
-						`Downloading graph data... (${this.state.allElements.length} elements so far)`,
+						`Adatok letöltése... (${this.state.allElements.length} elem)`,
 					);
 					return;
 				}
@@ -292,116 +197,113 @@ export class AppController {
 					}
 
 					if (this.state.allElements.length === 0) {
-						throw toStructuredError({
-							subsystem: "graph_building",
-							stage: "result_processing",
-							message:
-								"The analysis finished successfully, but no code element was found.",
-							details: "",
-						});
+						throw new Error(
+							"Az elemzés sikeres volt, de nem található kód elem.",
+						);
 					}
 
-					this._updateProgress(90, "Preparing graph on client side...");
+					this.ui.updateProgress(90, "Gráf előkészítése...");
 					this._populateModuleDropdown();
 					this._applyPreset("ALL");
-					this.ui.viewModeSelect.value = "ALL";
+					this.ui.dom.viewModeSelect.value = "ALL";
 
+					// Automatikus szűrés nagyon nagy projekteknél
 					if (this.state.allElements.length > ELEMENT_THRESHOLD) {
-						this.ui.tglNodeAttr.checked = false;
-						this.ui.tglNodeFunc.checked = false;
-						this.ui.tglNodeClass.checked = false;
-						this.ui.tglEdgeInherit.checked = false;
-						this.ui.tglEdgeCall.checked = false;
-						this.ui.tglNodeExt.checked = false;
-						this._checkCustomState();
+						this._applyPerformanceLimits();
 					}
 
-					this.ui.downloadBtn.disabled = false;
-					this._updateProgress(95, "Calculating Cytoscape layout...");
+					this.ui.dom.downloadBtn.disabled = false;
+					this.ui.updateProgress(95, "Renderelés...");
 					await this._updateGraph();
 					this._renderMetricsIfPossible();
-					this._updateProgress(100, "Done");
-					setTimeout(() => this._setUIState("graph"), 250);
+					this.ui.updateProgress(100, "Kész");
+					setTimeout(() => this.ui.setUIState("graph"), 250);
 				}
 			});
-		} catch (rawError) {
-			const error = toStructuredError(rawError);
+		} catch (error) {
 			console.error("Analysis failed:", error);
-
-			this._setUIState(
+			this.ui.setUIState(
 				"error",
-				formatErrorMessage(error),
-				formatErrorDetails(error),
+				error.message || "Ismeretlen hiba",
+				error.details || "",
 			);
-
-			this.ui.downloadBtn.disabled = true;
 		} finally {
 			this.isAnalyzing = false;
-			this._updateProgress(0, "");
-			if (submitBtn) {
-				submitBtn.disabled = false;
-				submitBtn.innerText = "Start";
-			}
+			this.ui.setAnalyzingState(false);
+			this.ui.updateProgress(0, "");
 		}
 	}
 
-	_buildAnalyzePayload(sourceType, sourcePath) {
-		const parseInput = (inputElement) => {
-			if (!inputElement?.value) return [];
-			return inputElement.value
-				.split(",")
-				.map((item) => item.trim())
-				.filter(Boolean);
-		};
+	_applyPerformanceLimits() {
+		this.ui.dom.tglNodeAttr.checked = false;
+		this.ui.dom.tglNodeFunc.checked = false;
+		this.ui.dom.tglNodeClass.checked = false;
+		this.ui.dom.tglEdgeInherit.checked = false;
+		this.ui.dom.tglEdgeCall.checked = false;
+		this.ui.dom.tglEdgeRef.checked = false;
+		this.ui.dom.tglEdgeAi.checked = false;
+		this.ui.dom.tglNodeExt.checked = false;
+		this._checkCustomState();
+	}
 
-		const includes = parseInput(this.ui.includeInput);
-		const customExcludes = parseInput(this.ui.excludeInput);
-		const defaultExcludes = parseInput(this.ui.defaultExcludesArea);
-		const excludes = [...new Set([...defaultExcludes, ...customExcludes])];
+	_buildAnalyzePayload(sourceType, sourcePath) {
+		const parseInput = (el) =>
+			el?.value
+				? el.value
+						.split(",")
+						.map((i) => i.trim())
+						.filter(Boolean)
+				: [];
 
 		return {
 			type: sourceType,
 			path: sourcePath,
-			include: includes,
-			exclude: excludes,
-			use_ai: this.ui.useAiToggle.checked,
-			ai_provider: this.ui.aiProvider.value,
-			ai_model: this.ui.aiModel.value,
-			ai_api_key: this.ui.aiApiKey.value,
+			include: parseInput(this.ui.dom.includeInput),
+			exclude: [
+				...new Set([
+					...parseInput(this.ui.dom.defaultExcludesArea),
+					...parseInput(this.ui.dom.excludeInput),
+				]),
+			],
+			use_ai: this.ui.dom.useAiToggle.checked,
+			ai_provider: this.ui.dom.aiProvider.value,
+			ai_model: this.ui.dom.aiModel.value,
+			ai_api_key: this.ui.dom.aiApiKey.value,
 		};
 	}
 
 	_populateModuleDropdown() {
-		this.ui.rootModuleSelect.innerHTML =
+		this.ui.dom.rootModuleSelect.innerHTML =
 			'<option value="ALL">Teljes rendszer</option>';
 		const modules = this.state.allElements
 			.filter((el) => !el.data.source && el.data.type === "module")
-			.sort((left, right) =>
-				(left.data.label || "").localeCompare(right.data.label || ""),
-			);
+			.sort((a, b) => (a.data.label || "").localeCompare(b.data.label || ""));
 
-		modules.forEach((moduleNode) => {
-			const option = document.createElement("option");
-			option.value = moduleNode.data.id;
-			option.textContent = `📦 ${moduleNode.data.label}`;
-			this.ui.rootModuleSelect.appendChild(option);
+		modules.forEach((mod) => {
+			const opt = document.createElement("option");
+			opt.value = mod.data.id;
+			opt.textContent = `📦 ${mod.data.label}`;
+			this.ui.dom.rootModuleSelect.appendChild(opt);
 		});
 	}
 
 	_currentToggles() {
+		const d = this.ui.dom;
 		return {
 			nodes: {
-				module: this.ui.tglNodeModule.checked,
-				class: this.ui.tglNodeClass.checked,
-				func: this.ui.tglNodeFunc.checked,
-				attr: this.ui.tglNodeAttr.checked,
-				ext: this.ui.tglNodeExt.checked,
+				module: d.tglNodeModule.checked,
+				class: d.tglNodeClass.checked,
+				func: d.tglNodeFunc.checked,
+				attr: d.tglNodeAttr.checked,
+				ext: d.tglNodeExt.checked,
 			},
 			edges: {
-				contains: this.ui.tglEdgeContains.checked,
-				imports: this.ui.tglEdgeImport.checked,
-				inherits: this.ui.tglEdgeInherit.checked,
-				calls: this.ui.tglEdgeCall.checked,
+				contains: d.tglEdgeContains.checked,
+				imports: d.tglEdgeImport.checked,
+				inherits: d.tglEdgeInherit.checked,
+				calls: d.tglEdgeCall.checked,
+				refs: d.tglEdgeRef.checked,
+				ai: d.tglEdgeAi.checked,
 			},
 		};
 	}
@@ -409,140 +311,139 @@ export class AppController {
 	_applyPreset(presetKey) {
 		this.isSyncing = true;
 		const preset = PRESETS[presetKey] || PRESETS.ALL;
-		const toggles = preset.toggles;
-		this.ui.tglNodeModule.checked = !!toggles.m;
-		this.ui.tglNodeClass.checked = !!toggles.c;
-		this.ui.tglNodeFunc.checked = !!toggles.f;
-		this.ui.tglNodeAttr.checked = !!toggles.a;
-		this.ui.tglNodeExt.checked = !!toggles.x;
-		this.ui.tglEdgeContains.checked = !!toggles.eCon;
-		this.ui.tglEdgeImport.checked = !!toggles.eImp;
-		this.ui.tglEdgeInherit.checked = !!toggles.eInh;
-		this.ui.tglEdgeCall.checked = !!toggles.eCal;
+		const t = preset.toggles;
+		const d = this.ui.dom;
+
+		d.tglNodeModule.checked = !!t.m;
+		d.tglNodeClass.checked = !!t.c;
+		d.tglNodeFunc.checked = !!t.f;
+		d.tglNodeAttr.checked = !!t.a;
+		d.tglNodeExt.checked = !!t.x;
+		d.tglEdgeContains.checked = !!t.eCon;
+		d.tglEdgeImport.checked = !!t.eImp;
+		d.tglEdgeInherit.checked = !!t.eInh;
+		d.tglEdgeCall.checked = !!t.eCal;
+		d.tglEdgeRef.checked = !!t.eRef;
+		d.tglEdgeAi.checked = !!t.eAi;
+
 		this.isSyncing = false;
 	}
 
 	_enforceToggleConstraints() {
 		this.isSyncing = true;
+		const d = this.ui.dom;
 
 		if (
-			this.ui.tglEdgeImport.checked &&
-			!this.ui.tglNodeModule.checked &&
-			!this.ui.tglNodeExt.checked
+			d.tglEdgeImport.checked &&
+			!d.tglNodeModule.checked &&
+			!d.tglNodeExt.checked
 		) {
-			this.ui.tglNodeModule.checked = true;
-			this.ui.tglNodeExt.checked = true;
+			d.tglNodeModule.checked = true;
+			d.tglNodeExt.checked = true;
 		}
 
 		if (
-			this.ui.tglEdgeInherit.checked &&
-			!this.ui.tglNodeClass.checked &&
-			!this.ui.tglNodeExt.checked
+			d.tglEdgeInherit.checked &&
+			!d.tglNodeClass.checked &&
+			!d.tglNodeExt.checked
 		) {
-			this.ui.tglNodeClass.checked = true;
-			this.ui.tglNodeExt.checked = true;
+			d.tglNodeClass.checked = true;
+			d.tglNodeExt.checked = true;
 		}
 
 		if (
-			this.ui.tglEdgeCall.checked &&
-			!this.ui.tglNodeFunc.checked &&
-			!this.ui.tglNodeClass.checked &&
-			!this.ui.tglNodeModule.checked
+			(d.tglEdgeCall.checked || d.tglEdgeRef.checked || d.tglEdgeAi.checked) &&
+			!d.tglNodeFunc.checked &&
+			!d.tglNodeClass.checked &&
+			!d.tglNodeModule.checked
 		) {
-			this.ui.tglNodeFunc.checked = true;
+			d.tglNodeFunc.checked = true;
 		}
 
 		if (
-			!this.ui.tglNodeModule.checked &&
-			!this.ui.tglNodeClass.checked &&
-			!this.ui.tglNodeFunc.checked &&
-			!this.ui.tglNodeAttr.checked &&
-			!this.ui.tglNodeExt.checked
+			!d.tglNodeModule.checked &&
+			!d.tglNodeClass.checked &&
+			!d.tglNodeFunc.checked &&
+			!d.tglNodeAttr.checked &&
+			!d.tglNodeExt.checked
 		) {
-			this.ui.tglNodeModule.checked = true;
-		}
-
-		if (
-			!this.ui.tglEdgeContains.checked &&
-			!this.ui.tglEdgeImport.checked &&
-			!this.ui.tglEdgeInherit.checked &&
-			!this.ui.tglEdgeCall.checked
-		) {
-			if (this.ui.viewModeSelect.value === "STRUCTURAL") {
-				this.ui.tglEdgeContains.checked = true;
-			} else {
-				this.ui.tglEdgeImport.checked = true;
-			}
+			d.tglNodeModule.checked = true;
 		}
 
 		this.isSyncing = false;
 	}
 
 	_checkCustomState() {
+		const d = this.ui.dom;
 		const current = {
-			m: this.ui.tglNodeModule.checked ? 1 : 0,
-			c: this.ui.tglNodeClass.checked ? 1 : 0,
-			f: this.ui.tglNodeFunc.checked ? 1 : 0,
-			a: this.ui.tglNodeAttr.checked ? 1 : 0,
-			x: this.ui.tglNodeExt.checked ? 1 : 0,
-			eCon: this.ui.tglEdgeContains.checked ? 1 : 0,
-			eImp: this.ui.tglEdgeImport.checked ? 1 : 0,
-			eInh: this.ui.tglEdgeInherit.checked ? 1 : 0,
-			eCal: this.ui.tglEdgeCall.checked ? 1 : 0,
+			m: d.tglNodeModule.checked ? 1 : 0,
+			c: d.tglNodeClass.checked ? 1 : 0,
+			f: d.tglNodeFunc.checked ? 1 : 0,
+			a: d.tglNodeAttr.checked ? 1 : 0,
+			x: d.tglNodeExt.checked ? 1 : 0,
+			eCon: d.tglEdgeContains.checked ? 1 : 0,
+			eImp: d.tglEdgeImport.checked ? 1 : 0,
+			eInh: d.tglEdgeInherit.checked ? 1 : 0,
+			eCal: d.tglEdgeCall.checked ? 1 : 0,
+			eRef: d.tglEdgeRef.checked ? 1 : 0,
+			eAi: d.tglEdgeAi.checked ? 1 : 0,
 		};
 
-		let matchedPreset = "CUSTOM";
-		for (const preset of Object.values(PRESETS)) {
-			const toggles = preset.toggles;
+		let matched = "CUSTOM";
+		for (const p of Object.values(PRESETS)) {
+			const t = p.toggles;
 			if (
-				toggles.m === current.m &&
-				toggles.c === current.c &&
-				toggles.f === current.f &&
-				toggles.a === current.a &&
-				toggles.x === current.x &&
-				toggles.eCon === current.eCon &&
-				toggles.eImp === current.eImp &&
-				toggles.eInh === current.eInh &&
-				toggles.eCal === current.eCal
+				t.m === current.m &&
+				t.c === current.c &&
+				t.f === current.f &&
+				t.a === current.a &&
+				t.x === current.x &&
+				t.eCon === current.eCon &&
+				t.eImp === current.eImp &&
+				t.eInh === current.eInh &&
+				t.eCal === current.eCal &&
+				t.eRef === current.eRef &&
+				t.eAi === current.eAi
 			) {
-				matchedPreset = preset.id;
+				matched = p.id;
 				break;
 			}
 		}
-		this.ui.viewModeSelect.value = matchedPreset;
+		this.ui.dom.viewModeSelect.value = matched;
 	}
 
 	async _updateGraph() {
 		if (!this.state.allElements.length) return;
 
 		const filter = new GraphFilter(this.state.allElements);
-		const processedElements = filter.process({
-			rootModuleId: this.ui.rootModuleSelect.value || "ALL",
+		const processed = filter.process({
+			rootModuleId: this.ui.dom.rootModuleSelect.value || "ALL",
 			toggles: this._currentToggles(),
-			presetKey: this.ui.viewModeSelect.value || "ALL",
+			presetKey: this.ui.dom.viewModeSelect.value || "ALL",
 		});
 
-		await this.graphManager.render(processedElements);
+		await this.graphManager.render(processed);
 
 		if (this.state.activeHighlight) {
-			this._handleHighlight(this.state.activeHighlight);
+			this.graphManager.highlightSelection(this.state.activeHighlight, {
+				fit: false,
+			});
 		}
 	}
 
 	_renderMetricsIfPossible() {
 		if (!this.state.metricsRaw || !this.state.allElements.length) return;
-		const viewModel = createMetricsViewModel(
+		const model = createMetricsViewModel(
 			this.state.metricsRaw,
 			this.state.allElements,
 		);
-
-		this.metricsPanel.render(viewModel);
+		this.metricsPanel.render(model);
 	}
 
-	_handleHighlight(selectionOrIds, label = "Selection") {
+	_handleHighlight(selectionOrIds, label = "Kijelölés") {
 		const selection = Array.isArray(selectionOrIds)
 			? {
-					nodeIds: Array.from(new Set((selectionOrIds || []).map(String))),
+					nodeIds: selectionOrIds.map(String),
 					edgeSpecs: [],
 					includeEdgesBetweenNodes: false,
 				}
@@ -554,56 +455,30 @@ export class AppController {
 		}
 
 		this.state.setActiveHighlight(selection);
-		const result = this.graphManager.highlightSelection(selection, {
-			fit: false,
-		});
-		if (result.visibleNodeIds.length > 0 || result.visibleEdgeIds.length > 0) {
-			this.ui.activeHighlightBadge.textContent = `${label}: ${result.visibleNodeIds.length} visible node(s), ${result.visibleEdgeIds.length} visible edge(s) highlighted`;
+		const res = this.graphManager.highlightSelection(selection, { fit: false });
+		const badge = this.ui.dom.activeHighlightBadge;
+
+		if (res.visibleNodeIds.length > 0 || res.visibleEdgeIds.length > 0) {
+			badge.textContent = `${label}: ${res.visibleNodeIds.length} csomópont, ${res.visibleEdgeIds.length} él látható`;
 		} else {
-			this.ui.activeHighlightBadge.textContent = `${label}: no affected node or edge is visible in the current graph view`;
+			badge.textContent = `${label}: nincs látható elem a jelenlegi szűrés mellett`;
 		}
-		this.ui.activeHighlightBadge.classList.remove("d-none");
+		badge.classList.remove("d-none");
 	}
 
 	_clearHighlight() {
 		this.state.setActiveHighlight(null);
 		this.graphManager.clearHighlights();
-		this.ui.activeHighlightBadge.classList.add("d-none");
+		this.ui.dom.activeHighlightBadge.classList.add("d-none");
 	}
 
 	async _downloadJson() {
 		if (!this.state.allElements.length) return;
-		const dataStr = JSON.stringify(this.state.allElements, null, 2);
+		const data = JSON.stringify(this.state.allElements, null, 2);
 		if (window.pywebview?.api?.save_graph_json) {
-			await window.pywebview.api.save_graph_json(dataStr);
-			return;
-		}
-		this._setUIState(
-			"error",
-			"Saving the JSON file works only in the desktop application.",
-		);
-	}
-
-	_updateProgress(percent, message) {
-		const bar = document.querySelector("#analyzeProgressBar");
-		const subText = document.querySelector("#loadingSubText");
-		const titleText = document.querySelector("#loadingText");
-
-		if (bar) {
-			bar.style.width = `${percent}%`;
-			bar.innerText = `${percent}%`;
-			bar.className = `progress-bar progress-bar-striped progress-bar-animated ${percent >= 85 ? "bg-success" : "bg-primary"}`;
-		}
-
-		if (subText) subText.innerText = message;
-		if (titleText) {
-			if (percent < 5) titleText.innerText = "Downloading and preparing...";
-			else if (percent < 50)
-				titleText.innerText = "Reading and parsing code...";
-			else if (percent < 70) titleText.innerText = "Finding relationships...";
-			else if (percent <= 85)
-				titleText.innerText = "Metrics and quality analysis...";
-			else titleText.innerText = "Arranging and rendering graph...";
+			await window.pywebview.api.save_graph_json(data);
+		} else {
+			alert("A mentés csak a desktop alkalmazásban érhető el.");
 		}
 	}
 }

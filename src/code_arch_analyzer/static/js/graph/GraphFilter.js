@@ -19,12 +19,11 @@ export class GraphFilter {
 
 		this.edges.forEach((edge) => {
 			const { source, target, label } = edge.data;
-			const src = String(source);
-			const tgt = String(target);
 			if (label === "contains") {
-				this.parentMap.set(tgt, src);
-				if (!this.childrenMap.has(src)) this.childrenMap.set(src, []);
-				this.childrenMap.get(src).push(tgt);
+				this.parentMap.set(String(target), String(source));
+				if (!this.childrenMap.has(String(source)))
+					this.childrenMap.set(String(source), []);
+				this.childrenMap.get(String(source)).push(String(target));
 			}
 		});
 	}
@@ -90,6 +89,7 @@ export class GraphFilter {
 
 			if (!sourceRep || !targetRep || sourceRep === targetRep) continue;
 
+			// Határoló csomópontok engedélyezése (pl. külső modulok, amikre hivatkozunk)
 			if (
 				!visibleNodeIds.has(sourceRep) &&
 				this._allowBoundaryNode(sourceRep, rootModuleId, focusNodes, toggles)
@@ -130,8 +130,7 @@ export class GraphFilter {
 	}
 
 	_getDescendants(nodeId, outSet = new Set()) {
-		const key = String(nodeId);
-		const children = this.childrenMap.get(key) || [];
+		const children = this.childrenMap.get(String(nodeId)) || [];
 		for (const child of children) {
 			outSet.add(child);
 			this._getDescendants(child, outSet);
@@ -165,7 +164,6 @@ export class GraphFilter {
 				return String(nodeId);
 			}
 		}
-
 		return null;
 	}
 
@@ -197,11 +195,12 @@ export class GraphFilter {
 }
 
 function isNodeVisibleByToggles(type, toggles) {
-	if (toggles.nodes.module && TYPES.MODULES.includes(type)) return true;
-	if (toggles.nodes.class && TYPES.CLASSES.includes(type)) return true;
-	if (toggles.nodes.func && TYPES.FUNCTIONS.includes(type)) return true;
-	if (toggles.nodes.attr && TYPES.ATTRIBUTES.includes(type)) return true;
-	if (toggles.nodes.ext && TYPES.EXTERNAL.includes(type)) return true;
+	const n = toggles.nodes;
+	if (n.module && TYPES.MODULES.includes(type)) return true;
+	if (n.class && TYPES.CLASSES.includes(type)) return true;
+	if (n.func && TYPES.FUNCTIONS.includes(type)) return true;
+	if (n.attr && TYPES.ATTRIBUTES.includes(type)) return true;
+	if (n.ext && TYPES.EXTERNAL.includes(type)) return true;
 	return false;
 }
 
@@ -209,16 +208,14 @@ function getEdgeGroup(label) {
 	if (EDGE_LABEL_GROUPS.imports.includes(label)) return "imports";
 	if (EDGE_LABEL_GROUPS.inherits.includes(label)) return "inherits";
 	if (EDGE_LABEL_GROUPS.calls.includes(label)) return "calls";
+	if (EDGE_LABEL_GROUPS.refs.includes(label)) return "refs";
+	if (EDGE_LABEL_GROUPS.ai.includes(label)) return "ai";
 	return null;
 }
 
 function inferDisplayLevel(group, toggles) {
 	if (group === "imports") return "module";
-	if (group === "inherits") {
-		if (toggles.nodes.class) return "class";
-		if (toggles.nodes.module) return "module";
-		return "class";
-	}
+	if (group === "inherits") return toggles.nodes.class ? "class" : "module";
 	if (toggles.nodes.func) return "function";
 	if (toggles.nodes.class) return "class";
 	return "module";
@@ -238,6 +235,8 @@ function normalizeToggles(toggles) {
 			imports: !!toggles?.edges?.imports,
 			inherits: !!toggles?.edges?.inherits,
 			calls: !!toggles?.edges?.calls,
+			refs: !!toggles?.edges?.refs,
+			ai: !!toggles?.edges?.ai,
 		},
 	};
 }

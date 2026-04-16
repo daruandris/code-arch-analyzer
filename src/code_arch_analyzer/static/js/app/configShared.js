@@ -20,7 +20,14 @@ export const WEIGHTED_EDGE_TYPES = [
 export const EDGE_LABEL_GROUPS = {
 	imports: ["imports"],
 	inherits: ["inherits", "implements"],
-	calls: WEIGHTED_EDGE_TYPES,
+	calls: ["calls"],
+	refs: ["references"],
+	ai: [
+		"internal_api_call",
+		"interop_call",
+		"message_exchange",
+		"process_spawn",
+	],
 };
 
 export const ELEMENT_THRESHOLD = 5000;
@@ -39,11 +46,15 @@ export const PRESETS = {
 			eImp: 1,
 			eInh: 1,
 			eCal: 1,
+			eRef: 1,
+			eAi: 1,
 		},
 		edgeDisplayLevel: {
 			imports: "module",
 			inherits: "class",
 			calls: "function",
+			refs: "function",
+			ai: "function",
 		},
 	},
 	STRUCTURAL: {
@@ -59,11 +70,15 @@ export const PRESETS = {
 			eImp: 0,
 			eInh: 0,
 			eCal: 0,
+			eRef: 0,
+			eAi: 0,
 		},
 		edgeDisplayLevel: {
 			imports: "module",
 			inherits: "class",
 			calls: "function",
+			refs: "function",
+			ai: "function",
 		},
 	},
 	MODULAR: {
@@ -79,11 +94,15 @@ export const PRESETS = {
 			eImp: 1,
 			eInh: 0,
 			eCal: 0,
+			eRef: 0,
+			eAi: 0,
 		},
 		edgeDisplayLevel: {
 			imports: "module",
 			inherits: "module",
 			calls: "module",
+			refs: "module",
+			ai: "module",
 		},
 	},
 	INHERITANCE: {
@@ -99,8 +118,16 @@ export const PRESETS = {
 			eImp: 0,
 			eInh: 1,
 			eCal: 0,
+			eRef: 0,
+			eAi: 0,
 		},
-		edgeDisplayLevel: { imports: "class", inherits: "class", calls: "class" },
+		edgeDisplayLevel: {
+			imports: "class",
+			inherits: "class",
+			calls: "class",
+			refs: "class",
+			ai: "class",
+		},
 	},
 	CALL: {
 		id: "CALL",
@@ -115,11 +142,15 @@ export const PRESETS = {
 			eImp: 0,
 			eInh: 0,
 			eCal: 1,
+			eRef: 1,
+			eAi: 1,
 		},
 		edgeDisplayLevel: {
 			imports: "function",
 			inherits: "class",
 			calls: "function",
+			refs: "function",
+			ai: "function",
 		},
 	},
 };

@@ -148,12 +148,15 @@
                             <div class="form-check form-switch"><input class="form-check-input" type="checkbox" id="tglNodeExt" checked><label class="form-check-label small" for="tglNodeExt">External items</label></div>
                         </div>
 
-                        <div class="d-flex flex-wrap gap-3 p-2 d-none" id="edgeControls">
-                            <strong class="small text-secondary w-100 mb-1">Edges:</strong>
+                        <div class="d-flex flex-wrap gap-3 p-2 d-none align-items-center" id="edgeControls">
+                            <strong class="small text-secondary mb-1">Edges:</strong>
                             <div class="form-check form-switch"><input class="form-check-input" type="checkbox" id="tglEdgeContains" checked><label class="form-check-label small" for="tglEdgeContains">Contains</label></div>
                             <div class="form-check form-switch"><input class="form-check-input" type="checkbox" id="tglEdgeImport" checked><label class="form-check-label small" for="tglEdgeImport">Imports</label></div>
-                            <div class="form-check form-switch"><input class="form-check-input" type="checkbox" id="tglEdgeInherit" checked><label class="form-check-label small" for="tglEdgeInherit">Inherits/implements</label></div>
-                            <div class="form-check form-switch"><input class="form-check-input" type="checkbox" id="tglEdgeCall" checked><label class="form-check-label small" for="tglEdgeCall">Calls and AI edges</label></div>
+                            <div class="form-check form-switch"><input class="form-check-input" type="checkbox" id="tglEdgeInherit" checked><label class="form-check-label small" for="tglEdgeInherit">Inherits</label></div>
+                            <div class="form-check form-switch"><input class="form-check-input" type="checkbox" id="tglEdgeCall" checked><label class="form-check-label small" for="tglEdgeCall">Calls</label></div>
+                            <div class="form-check form-switch"><input class="form-check-input" type="checkbox" id="tglEdgeRef" checked><label class="form-check-label small" for="tglEdgeRef">References</label></div>
+                            <div class="form-check form-switch"><input class="form-check-input" type="checkbox" id="tglEdgeAi" checked><label class="form-check-label small" for="tglEdgeAi">AI edges</label></div>
+                            <button id="btnRenderGraph" class="btn btn-sm btn-primary ms-auto shadow-sm">Draw</button>
                         </div>
                     </div>
 
@@ -181,7 +184,12 @@
                                 </div>
                             </div>
                         </div>
-                        <div id="mainContentArea" class="d-none d-flex flex-column w-100 h-100 flex-grow-1">
+                        <div id="mainContentArea" class="d-none d-flex flex-column w-100 h-100 flex-grow-1 position-relative">
+                            <div id="renderOverlay" class="d-none position-absolute top-0 start-0 w-100 h-100 bg-white bg-opacity-75 flex-column align-items-center justify-content-center" style="z-index: 1000; backdrop-filter: blur(2px);">
+                                <div class="spinner-border text-primary mb-3" role="status" style="width: 3rem; height: 3rem;"></div>
+                                <h5 class="fw-bold text-secondary">Drawing graph...</h5>
+                            </div>
+                            
                             <div id="cy" class="w-100" style="flex: 1; min-height: 550px;"></div>
                             <div id="metricsArea" class="w-100 border-top bg-light p-3 d-none"></div>
                         </div>
