@@ -3,32 +3,6 @@ import igraph as ig
 from code_arch_analyzer.model.evaluation.config import PARAMS
 from code_arch_analyzer.model.evaluation.metrics.base_metric import NodeMetric
 
-
-# ==========================================
-# UTILITIES
-# ==========================================
-
-
-def is_regular_method(v: ig.Vertex) -> bool:
-    """Checks if a method is a regular operational method (excludes getters, setters, constructors)."""
-    name = str(v.attributes().get("name", "")).lower()
-    if not name:
-        return True
-
-    short_name = name.split(":")[-1].split(".")[-1]
-    if short_name.startswith(("get", "set")):
-        return False
-
-    return short_name not in {
-        "__init__",
-        "<init>",
-        "new",
-        "constructor",
-        "clinit",
-        "<clinit>",
-    }
-
-
 # ==========================================
 # COMPLEXITY & COUPLING METRICS
 # ==========================================

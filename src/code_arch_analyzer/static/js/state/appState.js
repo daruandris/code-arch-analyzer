@@ -6,8 +6,6 @@ export class AppState {
 	reset() {
 		this.allElements = [];
 		this.metricsRaw = null;
-		this.metricsViewModel = null;
-		this.processedElements = [];
 		this.activeHighlight = null;
 	}
 
@@ -24,28 +22,7 @@ export class AppState {
 		this.metricsRaw = metricsRaw || null;
 	}
 
-	setMetricsViewModel(viewModel) {
-		this.metricsViewModel = viewModel || null;
-	}
-
-	setProcessedElements(elements) {
-		this.processedElements = Array.isArray(elements) ? elements : [];
-	}
-
 	setActiveHighlight(selection) {
 		this.activeHighlight = selection || null;
-	}
-
-	setError(error) {
-		this.error = error
-			? {
-					subsystem: error.subsystem ?? "unknown",
-					stage: error.stage ?? null,
-					message: error.message ?? "Unknown error happened.",
-					details: error.details ?? "",
-				}
-			: null;
-
-		this.notify?.();
 	}
 }

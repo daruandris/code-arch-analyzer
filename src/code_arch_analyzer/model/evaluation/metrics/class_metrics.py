@@ -8,24 +8,6 @@ from code_arch_analyzer.model.evaluation.metrics.base_metric import (
 )
 
 
-def is_regular_method(v: ig.Vertex) -> bool:
-    name = str(v.attributes().get("name", "")).lower()
-    if not name:
-        return True
-
-    short_name = name.split(":")[-1].split(".")[-1]
-    if short_name.startswith("get") or short_name.startswith("set"):
-        return False
-    return short_name not in [
-        "__init__",
-        "<init>",
-        "new",
-        "constructor",
-        "clinit",
-        "<clinit>",
-    ]
-
-
 class NOMMetric(NodeMetric):
     def calculate(self, vertex_id: int) -> float | None:
         if self.graph_index.vertex_types[vertex_id] not in [

@@ -1,6 +1,7 @@
 import { streamAnalyze } from "../api/analyzeApi.js";
 import { GraphFilter } from "../graph/GraphFilter.js";
 import { GraphManager } from "../graph/GraphManager.js";
+import { normalizeHighlightSelection } from "../graph/highlightSelection.js";
 import { MetricsPanel } from "../metrics/MetricsPanel.js";
 import { createMetricsViewModel } from "../metrics/viewModel.js";
 import { AppState } from "../state/appState.js";
@@ -521,7 +522,6 @@ export class AppController {
 			presetKey: this.ui.viewModeSelect.value || "ALL",
 		});
 
-		this.state.setProcessedElements(processedElements);
 		await this.graphManager.render(processedElements);
 
 		if (this.state.activeHighlight) {
@@ -535,7 +535,7 @@ export class AppController {
 			this.state.metricsRaw,
 			this.state.allElements,
 		);
-		this.state.setMetricsViewModel(viewModel);
+
 		this.metricsPanel.render(viewModel);
 	}
 
@@ -606,59 +606,4 @@ export class AppController {
 			else titleText.innerText = "Arranging and rendering graph...";
 		}
 	}
-}
-
-function normalizeHighlightSelection(selection) {
-	if (!selection || typeof selection !== "object") return null;
-
-	const nodeIds = Array.from(
-		new Set(
-			(selection.nodeIds || selection.node_ids || [])
-				.map((id) => String(id))
-				.filter(Boolean),
-		),
-	);
-	const edgeSpecs = Array.from(
-		new Set(
-			(selection.edgeSpecs || selection.edge_specs || [])
-				.map((item) => {
-					if (!item || typeof item !== "object") return null;
-					const sourceId =
-						item.sourceId ??
-						item.source_frontend_id ??
-						item.source_id ??
-						item.source;
-					const targetId =
-						item.targetId ??
-						item.target_frontend_id ??
-						item.target_id ??
-						item.target;
-					if (sourceId == null || targetId == null) return null;
-					return JSON.stringify({
-						sourceId: String(sourceId),
-						targetId: String(targetId),
-						label: item.label ?? null,
-						directed: item.directed !== false,
-					});
-				})
-				.filter(Boolean),
-		),
-	).map((value) => JSON.parse(value));
-	const includeEdgesBetweenNodes = !!(
-		selection.includeEdgesBetweenNodes ?? selection.include_edges_between_nodes
-	);
-
-	if (
-		nodeIds.length === 0 &&
-		edgeSpecs.length === 0 &&
-		!includeEdgesBetweenNodes
-	) {
-		return null;
-	}
-
-	return {
-		nodeIds,
-		edgeSpecs,
-		includeEdgesBetweenNodes,
-	};
 }

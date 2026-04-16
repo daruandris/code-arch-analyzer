@@ -19,24 +19,29 @@ export function createMetricsViewModel(metrics, allElements) {
 		nodeElements.map((node) => [String(node.data.id), node.data]),
 	);
 	const nodeViolations = collectNodeViolations(nodeElements);
-
+	const backendGroups = Object.values(metrics?.group_details || {});
+	const groupsSource =
+		backendGroups.length > 0 ? backendGroups : SUMMARY_GROUPS;
 	return {
-		groups: SUMMARY_GROUPS.map((group) =>
+		groups: groupsSource.map((group) =>
 			buildGroup(group, metrics, nodeIndex, nodeViolations),
 		),
 	};
 }
 
 function buildGroup(group, metrics, nodeIndex, nodeViolations) {
-	const score = metrics?.attributes?.[group.id] ?? null;
-	const metricsRows = group.metrics.map((metricKey) => ({
+	const metricKeys = extractIds(group.metrics);
+	const penaltyKeys = extractIds(group.penalties);
+	const ruleKeys = extractIds(group.rules);
+	const antipatternKeys = extractIds(group.antipatterns);
+	const score = group?.score ?? metrics?.attributes?.[group.id] ?? null;
+	const metricsRows = metricKeys.map((metricKey) => ({
 		id: metricKey,
 		label: METRIC_LABELS[metricKey] || metricKey,
 		description: metricKey,
 		value: metrics?.percentages?.[metricKey] ?? null,
 	}));
-
-	const penalties = group.penalties.map((penaltyKey) => {
+	const penalties = penaltyKeys.map((penaltyKey) => {
 		const raw = metrics?.penalties?.[penaltyKey] ?? null;
 		const value =
 			typeof raw === "object" && raw !== null
@@ -55,10 +60,10 @@ function buildGroup(group, metrics, nodeIndex, nodeViolations) {
 		};
 	});
 
-	const rules = group.rules.map((ruleKey) =>
+	const rules = ruleKeys.map((ruleKey) =>
 		buildRule(ruleKey, metrics, nodeIndex, nodeViolations),
 	);
-	const antipatterns = group.antipatterns.map((apKey) =>
+	const antipatterns = antipatternKeys.map((apKey) =>
 		buildAntipattern(apKey, metrics, nodeIndex, nodeViolations),
 	);
 
@@ -73,6 +78,12 @@ function buildGroup(group, metrics, nodeIndex, nodeViolations) {
 		violatedRules: rules.filter((rule) => !rule.passed),
 		antipatterns,
 	};
+}
+
+function extractIds(items) {
+	return (items || [])
+		.map((item) => (typeof item === "string" ? item : item?.id))
+		.filter(Boolean);
 }
 
 function buildRule(ruleKey, metrics, nodeIndex, nodeViolations) {
