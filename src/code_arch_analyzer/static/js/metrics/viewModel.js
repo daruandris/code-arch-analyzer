@@ -2,16 +2,11 @@ import {
 	ANTIPATTERN_LABELS,
 	getScoreState,
 	METRIC_LABELS,
+	NODE_VIOLATION_MAP,
 	PENALTY_LABELS,
 	RULE_LABELS,
 	SUMMARY_GROUPS,
 } from "../app/configShared.js";
-
-const NODE_VIOLATION_MAP = {
-	Node_TheBlob_Count: "AntiPattern_TheBlob",
-	Node_LavaFlow_Count: "AntiPattern_LavaFlow",
-	Node_SwissArmyKnife_Count: "AntiPattern_SwissArmyKnife",
-};
 
 export function createMetricsViewModel(metrics, allElements) {
 	const nodeElements = (allElements || []).filter((el) => !el.data?.source);

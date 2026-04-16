@@ -220,6 +220,12 @@ export const SUMMARY_GROUPS = [
 	},
 ];
 
+export const NODE_VIOLATION_MAP = {
+	Node_TheBlob_Count: "AntiPattern_TheBlob",
+	Node_LavaFlow_Count: "AntiPattern_LavaFlow",
+	Node_SwissArmyKnife_Count: "AntiPattern_SwissArmyKnife",
+};
+
 export function getScoreState(score) {
 	if (score == null || Number.isNaN(score)) return "muted";
 	if (score < 50) return "low";
