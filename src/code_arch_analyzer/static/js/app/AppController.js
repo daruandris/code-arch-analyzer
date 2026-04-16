@@ -181,7 +181,9 @@ export class AppController {
 			this.ui.advancedGraphControls,
 			this.ui.nodeControls,
 			this.ui.edgeControls,
-		].forEach((element) => element.classList.add("d-none"));
+		].forEach((element) => {
+			element.classList.add("d-none");
+		});
 
 		if (state === "empty") {
 			this.ui.emptyState.classList.remove("d-none");

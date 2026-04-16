@@ -23,8 +23,8 @@ export const getLayoutConfig = (nodeCount) => {
 		animate: false,
 		nodeDimensionsIncludeLabels: true,
 		fit: true,
-		nodeRepulsion: (node) => 4500,
-		idealEdgeLength: (edge) => 50,
+		nodeRepulsion: () => 4500,
+		idealEdgeLength: () => 50,
 		nodeSeparation: 75,
 		gravity: 0.25,
 		numIter: 2500,
@@ -35,13 +35,13 @@ export const getLayoutConfig = (nodeCount) => {
 		config.numIter = 1000;
 	} else if (nodeCount < 100) {
 		config.fit = false;
-		config.nodeRepulsion = (node) => 15000;
-		config.idealEdgeLength = (edge) => 100;
+		config.nodeRepulsion = () => 15000;
+		config.idealEdgeLength = () => 100;
 		config.gravity = 0.2;
 	} else {
 		config.fit = false;
-		config.nodeRepulsion = (node) => 45000;
-		config.idealEdgeLength = (edge) => 200;
+		config.nodeRepulsion = () => 45000;
+		config.idealEdgeLength = () => 200;
 		config.gravity = 0.1;
 		config.numIter = 5000;
 	}
