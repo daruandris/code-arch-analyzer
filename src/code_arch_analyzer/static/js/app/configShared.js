@@ -184,9 +184,7 @@ export const SUMMARY_GROUPS = [
 		metrics: ["P_PC", "P_ClustCoef", "P_ClustCost"],
 		penalties: ["Metric_DIT", "Metric_NOC", "Metric_NOM"],
 		rules: [],
-		antipatterns: [
-			"Global_Spaghetti",
-		],
+		antipatterns: ["Global_Spaghetti"],
 	},
 	{
 		id: "P3_OODesignQuality",
@@ -198,13 +196,17 @@ export const SUMMARY_GROUPS = [
 			"Metric_CBO",
 			"Metric_RFC",
 			"Metric_DIT",
-            "Metric_NOC",
+			"Metric_NOC",
 			"Rule_DIP",
 			"Rule_ISP",
 			"Rule_LoD",
 		],
 		rules: ["Rule_DIP", "Rule_ISP", "Rule_LoD"],
-		antipatterns: ["Global_FunctionalDecomp", "Node_LavaFlow_Count", "Node_SwissArmyKnife_Count"],
+		antipatterns: [
+			"Global_FunctionalDecomp",
+			"Node_LavaFlow_Count",
+			"Node_SwissArmyKnife_Count",
+		],
 	},
 	{
 		id: "P4_DefectProneness",

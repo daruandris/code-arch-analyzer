@@ -658,7 +658,9 @@ class Evaluator:
 
         attributes = {
             "P1_Modularity": sc.calculate_p1_modularity(),
-            "P2_StructuralComplexity": sc.calculate_p2_structural_complexity(apply_criticality=True),
+            "P2_StructuralComplexity": sc.calculate_p2_structural_complexity(
+                apply_criticality=True
+            ),
             "P3_OODesignQuality": sc.calculate_p3_oo_design_quality(
                 apply_criticality=True
             ),
@@ -671,7 +673,9 @@ class Evaluator:
 
         attributes_without_criticality = {
             "P1_Modularity": sc.calculate_p1_modularity(),
-            "P2_StructuralComplexity": sc.calculate_p2_structural_complexity(apply_criticality=False),
+            "P2_StructuralComplexity": sc.calculate_p2_structural_complexity(
+                apply_criticality=False
+            ),
             "P3_OODesignQuality": sc.calculate_p3_oo_design_quality(
                 apply_criticality=False
             ),

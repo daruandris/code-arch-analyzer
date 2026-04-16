@@ -507,7 +507,9 @@ class ScoreCalculator:
         ]
         return self._calculate_weighted_average(components)
 
-    def calculate_p2_structural_complexity(self, apply_criticality: bool = True) -> float | None:
+    def calculate_p2_structural_complexity(
+        self, apply_criticality: bool = True
+    ) -> float | None:
         weights = QUALITY_ATTRIBUTE_CONFIG["P2_StructuralComplexity"]
         components = [
             (weights["P_PC"], self.calculate_p_pc()),
@@ -550,7 +552,7 @@ class ScoreCalculator:
             (weights["P_LCOM4"], self.calculate_p_lcom4()),
             (weights["P_D"] * w_d, self.calculate_p_d()),
         ]
-        
+
         p3_base = self._calculate_weighted_average(components)
         if p3_base is None:
             return None
@@ -608,8 +610,12 @@ class ScoreCalculator:
         attenuation = 1.0 - min(1.0, penalty_sum)
         return max(0.0, min(100.0, p3_base * attenuation))
 
-    def calculate_p4_defect_proneness(self, apply_criticality: bool = True) -> float | None:
-        weights = QUALITY_ATTRIBUTE_CONFIG.get("P4_DefectProneness", {"P_Degeneracy": 0.4, "P_PC": 0.6})
+    def calculate_p4_defect_proneness(
+        self, apply_criticality: bool = True
+    ) -> float | None:
+        weights = QUALITY_ATTRIBUTE_CONFIG.get(
+            "P4_DefectProneness", {"P_Degeneracy": 0.4, "P_PC": 0.6}
+        )
         components = [
             (weights["P_Degeneracy"], self.calculate_p_degeneracy()),
             (weights["P_PC"], self.calculate_p_pc()),
