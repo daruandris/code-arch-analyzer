@@ -173,7 +173,7 @@ export const SUMMARY_GROUPS = [
 		description:
 			"A rendszer tagoltsága, függőségi szerkezete és moduláris leválaszthatósága.",
 		metrics: ["P_Q", "P_MQ", "P_ClustCost"],
-		penalties: ["Rule_ADP", "Rule_SDP"],
+		penalties: [],
 		rules: [],
 		antipatterns: ["Global_StovePipe"],
 	},
@@ -181,13 +181,11 @@ export const SUMMARY_GROUPS = [
 		id: "P2_StructuralComplexity",
 		title: "Structural complexity",
 		description: "A szerkezet bonyolultsága és a kapcsolatok összetettsége.",
-		metrics: ["P_ClustCoef", "P_PC", "P_D"],
-		penalties: ["Metric_DIT", "Metric_NOC"],
-		rules: ["Rule_LoD"],
+		metrics: ["P_PC", "P_ClustCoef", "P_ClustCost"],
+		penalties: ["Metric_DIT", "Metric_NOC", "Metric_NOM"],
+		rules: [],
 		antipatterns: [
 			"Global_Spaghetti",
-			"Node_TheBlob_Count",
-			"Node_SwissArmyKnife_Count",
 		],
 	},
 	{
@@ -195,27 +193,28 @@ export const SUMMARY_GROUPS = [
 		title: "OO design quality",
 		description:
 			"Kohézió, felelősségszétválasztás és objektumorientált tervezési minőség.",
-		metrics: ["P_LCOM4", "P_TCC"],
+		metrics: ["P_TCC", "P_LCOM4", "P_D"],
 		penalties: [
 			"Metric_CBO",
 			"Metric_RFC",
-			"Metric_NOM",
+			"Metric_DIT",
+            "Metric_NOC",
 			"Rule_DIP",
 			"Rule_ISP",
 			"Rule_LoD",
 		],
 		rules: ["Rule_DIP", "Rule_ISP", "Rule_LoD"],
-		antipatterns: ["Global_FunctionalDecomp", "Node_LavaFlow_Count"],
+		antipatterns: ["Global_FunctionalDecomp", "Node_LavaFlow_Count", "Node_SwissArmyKnife_Count"],
 	},
 	{
-		id: "P4_SystemRisk",
-		title: "System risk",
+		id: "P4_DefectProneness",
+		title: "Defect-Proneness",
 		description:
 			"Hálózati sérülékenység, architekturális torzulások és hibaterjedési kockázat.",
-		metrics: ["P_Degeneracy"],
+		metrics: ["P_Degeneracy", "P_PC"],
 		penalties: ["Rule_ADP", "Rule_SDP"],
 		rules: ["Rule_ADP", "Rule_SDP"],
-		antipatterns: ["Node_TheBlob_Count", "Node_LavaFlow_Count"],
+		antipatterns: ["Node_LavaFlow_Count"],
 	},
 ];
 

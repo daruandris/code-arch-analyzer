@@ -31,31 +31,28 @@ GROUP_DEFINITIONS = {
     "P1_Modularity": {
         "title": "Modularity",
         "description": "A rendszer tagoltsága, függőségi szerkezete és moduláris leválaszthatósága.",
-        "metrics": ["P_Q", "P_MQ", "P_ClustCost", "P_PC"],
-        "penalties": ["Rule_ADP", "Rule_SDP"],
-        "rules": ["Rule_ADP", "Rule_SDP"],
-        "antipatterns": ["Global_StovePipe", "Global_Spaghetti"],
+        "metrics": ["P_Q", "P_MQ", "P_ClustCost"],
+        "penalties": [],
+        "rules": [],
+        "antipatterns": ["Global_StovePipe"],
     },
     "P2_StructuralComplexity": {
         "title": "Structural complexity",
         "description": "A szerkezet bonyolultsága és a kapcsolatok összetettsége.",
-        "metrics": ["P_ClustCoef", "P_PC", "P_ClustCost"],
-        "penalties": ["Metric_CBO", "Metric_RFC", "Metric_NOM"],
-        "rules": ["Rule_LoD"],
+        "metrics": ["P_PC", "P_ClustCoef", "P_ClustCost"],
+        "penalties": ["Metric_DIT", "Metric_NOC", "Metric_NOM"],
+        "rules": [],
         "antipatterns": [
             "Global_Spaghetti",
-            "Node_TheBlob_Count",
-            "Node_SwissArmyKnife_Count",
         ],
     },
     "P3_OODesignQuality": {
         "title": "OO design quality",
         "description": "Kohézió, felelősségszétválasztás és objektumorientált tervezési minőség.",
-        "metrics": ["P_LCOM4", "P_TCC", "P_D"],
+        "metrics": ["P_TCC", "P_LCOM4", "P_D"],
         "penalties": [
             "Metric_CBO",
             "Metric_RFC",
-            "Metric_NOM",
             "Metric_DIT",
             "Metric_NOC",
             "Rule_DIP",
@@ -65,22 +62,17 @@ GROUP_DEFINITIONS = {
         "rules": ["Rule_DIP", "Rule_ISP", "Rule_LoD"],
         "antipatterns": [
             "Global_FunctionalDecomp",
-            "Node_LavaFlow_Count",
             "Node_TheBlob_Count",
             "Node_SwissArmyKnife_Count",
         ],
     },
-    "P4_SystemRisk": {
-        "title": "System risk",
+    "P4_DefectProneness": {
+        "title": "Defect-proneness",
         "description": "Hálózati sérülékenység, architekturális torzulások és hibaterjedési kockázat.",
-        "metrics": ["P_Degeneracy", "P_PC", "P_ClustCost"],
-        "penalties": ["Rule_ADP", "Rule_SDP", "Rule_DIP"],
-        "rules": ["Rule_ADP", "Rule_SDP", "Rule_DIP", "Rule_ISP", "Rule_LoD"],
+        "metrics": ["P_Degeneracy", "P_PC"],
+        "penalties": ["Rule_ADP", "Rule_SDP"],
+        "rules": ["Rule_ADP", "Rule_SDP"],
         "antipatterns": [
-            "Global_FunctionalDecomp",
-            "Global_Spaghetti",
-            "Global_StovePipe",
-            "Node_TheBlob_Count",
             "Node_LavaFlow_Count",
         ],
     },
@@ -666,22 +658,26 @@ class Evaluator:
 
         attributes = {
             "P1_Modularity": sc.calculate_p1_modularity(),
-            "P2_StructuralComplexity": sc.calculate_p2_structural_complexity(),
+            "P2_StructuralComplexity": sc.calculate_p2_structural_complexity(apply_criticality=True),
             "P3_OODesignQuality": sc.calculate_p3_oo_design_quality(
                 apply_criticality=True
             ),
-            "P4_SystemRisk": sc.calculate_p4_system_risk(apply_criticality=True),
+            "P4_DefectProneness": sc.calculate_p4_defect_proneness(
+                apply_criticality=True
+            ),
         }
         for key, value in attributes.items():
             self.graph[key] = value
 
         attributes_without_criticality = {
             "P1_Modularity": sc.calculate_p1_modularity(),
-            "P2_StructuralComplexity": sc.calculate_p2_structural_complexity(),
+            "P2_StructuralComplexity": sc.calculate_p2_structural_complexity(apply_criticality=False),
             "P3_OODesignQuality": sc.calculate_p3_oo_design_quality(
                 apply_criticality=False
             ),
-            "P4_SystemRisk": sc.calculate_p4_system_risk(apply_criticality=False),
+            "P4_DefectProneness": sc.calculate_p4_defect_proneness(
+                apply_criticality=False
+            ),
         }
 
         group_details, rule_details, antipattern_details = self._build_group_details(

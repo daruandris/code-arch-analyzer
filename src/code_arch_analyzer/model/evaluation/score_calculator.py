@@ -507,30 +507,51 @@ class ScoreCalculator:
         ]
         return self._calculate_weighted_average(components)
 
-    def calculate_p2_structural_complexity(self) -> float | None:
+    def calculate_p2_structural_complexity(self, apply_criticality: bool = True) -> float | None:
         weights = QUALITY_ATTRIBUTE_CONFIG["P2_StructuralComplexity"]
-        p_pc = self.calculate_p_pc()
-        p_clustcoef = self.calculate_p_clustcoef()
-        p_d = self.calculate_p_d()
-        w_d = self._get_complexity_weight_factor()
-
         components = [
-            (weights["P_PC"], p_pc),
-            (weights["P_ClustCoef"], p_clustcoef),
-            (weights["P_D"] * w_d, p_d),
+            (weights["P_PC"], self.calculate_p_pc()),
+            (weights["P_ClustCoef"], self.calculate_p_clustcoef()),
+            (weights["P_ClustCost"], self.calculate_p_clustcost()),
         ]
-        return self._calculate_weighted_average(components)
+        p2_base = self._calculate_weighted_average(components)
+        if p2_base is None:
+            return None
+
+        penalty_sum = sum(
+            [
+                self.get_global_metric_penalty(
+                    "DIT",
+                    THRESHOLDS["DIT_max"],
+                    ["class"],
+                    apply_criticality=apply_criticality,
+                    as_percentage=False,
+                ),
+                self.get_global_metric_penalty(
+                    "NOC",
+                    THRESHOLDS["NOC_max"],
+                    ["class"],
+                    apply_criticality=apply_criticality,
+                    as_percentage=False,
+                ),
+            ]
+        )
+        attenuation = 1.0 - min(1.0, penalty_sum)
+        return max(0.0, min(100.0, p2_base * attenuation))
 
     def calculate_p3_oo_design_quality(
         self, apply_criticality: bool = True
     ) -> float | None:
         weights = QUALITY_ATTRIBUTE_CONFIG["P3_OODesignQuality"]
-        p3_base = self._calculate_weighted_average(
-            [
-                (weights["P_TCC"], self.calculate_p_tcc()),
-                (weights["P_LCOM4"], self.calculate_p_lcom4()),
-            ]
-        )
+        w_d = self._get_complexity_weight_factor()
+
+        components = [
+            (weights["P_TCC"], self.calculate_p_tcc()),
+            (weights["P_LCOM4"], self.calculate_p_lcom4()),
+            (weights["P_D"] * w_d, self.calculate_p_d()),
+        ]
+        
+        p3_base = self._calculate_weighted_average(components)
         if p3_base is None:
             return None
 
@@ -551,9 +572,16 @@ class ScoreCalculator:
                     as_percentage=False,
                 ),
                 self.get_global_metric_penalty(
-                    "NOM",
-                    THRESHOLDS["NOM_max"],
-                    ["class", "interface", "abstractclass"],
+                    "DIT",
+                    THRESHOLDS["DIT_max"],
+                    ["class"],
+                    apply_criticality=apply_criticality,
+                    as_percentage=False,
+                ),
+                self.get_global_metric_penalty(
+                    "NOC",
+                    THRESHOLDS["NOC_max"],
+                    ["class"],
                     apply_criticality=apply_criticality,
                     as_percentage=False,
                 ),
@@ -580,8 +608,13 @@ class ScoreCalculator:
         attenuation = 1.0 - min(1.0, penalty_sum)
         return max(0.0, min(100.0, p3_base * attenuation))
 
-    def calculate_p4_system_risk(self, apply_criticality: bool = True) -> float | None:
-        p4_base = self.calculate_p_degeneracy()
+    def calculate_p4_defect_proneness(self, apply_criticality: bool = True) -> float | None:
+        weights = QUALITY_ATTRIBUTE_CONFIG.get("P4_DefectProneness", {"P_Degeneracy": 0.4, "P_PC": 0.6})
+        components = [
+            (weights["P_Degeneracy"], self.calculate_p_degeneracy()),
+            (weights["P_PC"], self.calculate_p_pc()),
+        ]
+        p4_base = self._calculate_weighted_average(components)
         if p4_base is None:
             return None
 
@@ -607,13 +640,13 @@ class ScoreCalculator:
     # --- Visszafelé kompatibilis aliasok a régi hívási pontokhoz ---
 
     def calculate_p2_complexity(self) -> float | None:
-        return self.calculate_p2_structural_complexity()
+        return self.calculate_p2_structural_complexity(apply_criticality=True)
 
     def calculate_p3_understandability(self) -> float | None:
         return self.calculate_p3_oo_design_quality(apply_criticality=True)
 
     def calculate_p4_reusability(self) -> float | None:
-        return self.calculate_p4_system_risk(apply_criticality=True)
+        return self.calculate_p4_defect_proneness(apply_criticality=True)
 
     def calculate_p5_adaptability(self) -> float | None:
         return None

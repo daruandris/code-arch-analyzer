@@ -95,11 +95,12 @@ PENALTY_CONFIG = {
 QUALITY_ATTRIBUTE_CONFIG = {
     "P1_Modularity": {"P_Q": 0.4, "P_MQ": 0.4, "P_ClustCost": 0.2},
     "P2_StructuralComplexity": {
-        "P_PC": 0.5,
-        "P_ClustCoef": 0.3,
-        "P_D": 0.2,
+        "P_PC": 0.2,
+        "P_ClustCoef": 0.5,
+        "P_ClustCost": 0.3,
     },
-    "P3_OODesignQuality": {"P_TCC": 0.6, "P_LCOM4": 0.4},
+    "P3_OODesignQuality": {"P_TCC": 0.4, "P_LCOM4": 0.3, "P_D": 0.3},
+    "P4_DefectProneness": {"P_Degeneracy": 0.4, "P_PC": 0.6},
 }
 
 ANTIPATTERN_CONFIG = {
