@@ -222,7 +222,7 @@ class TCCMetric(NodeMetricWithInheritance):
     def calculate(self, vertex_id: int) -> float | None:
         if self.graph_index.vertex_types[vertex_id] not in ["class", "abstractclass"]:
             return None
-        
+
         if is_data_class(self.graph, vertex_id):
             return None
 

@@ -158,7 +158,7 @@ export class GraphManager {
 			"target",
 			"parent",
 			"violations",
-			"is_entry_point"
+			"is_entry_point",
 		]);
 		let metricsHtml = "";
 		for (const [key, value] of Object.entries(data)) {
@@ -181,8 +181,8 @@ export class GraphManager {
 				: metricsHtml
 					? `<hr style="border-color:#555;margin:6px 0;"><span style="color:#51cf66;">✅ No local rule violation.</span>`
 					: "";
-		const entryPointHtml = data.is_entry_point 
-			? `<div style="color: #f1c40f; font-size: 14px; font-weight: bold; margin-bottom: 8px; border-bottom: 1px dashed #f1c40f; padding-bottom: 4px;">Entry Point</div>` 
+		const entryPointHtml = data.is_entry_point
+			? `<div style="color: #f1c40f; font-size: 14px; font-weight: bold; margin-bottom: 8px; border-bottom: 1px dashed #f1c40f; padding-bottom: 4px;">Entry Point</div>`
 			: "";
 
 		return `

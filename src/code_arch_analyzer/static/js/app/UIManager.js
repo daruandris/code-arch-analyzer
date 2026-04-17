@@ -81,7 +81,9 @@ export class UIManager {
 			this.dom.edgeControls,
 		];
 
-		states.forEach((el) => el?.classList.add("d-none"));
+		states.forEach((el) => {
+			el?.classList.add("d-none");
+		});
 
 		if (state === "empty") {
 			this.dom.emptyState.classList.remove("d-none");

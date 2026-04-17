@@ -408,8 +408,8 @@ export function getStyleConfig() {
 			style: {
 				"border-width": 3,
 				"border-color": "#f1c40f",
-				"border-style": "dashed"
-			}
+				"border-style": "dashed",
+			},
 		},
 	];
 }
