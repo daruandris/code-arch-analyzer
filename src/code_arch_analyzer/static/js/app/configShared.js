@@ -403,5 +403,13 @@ export function getStyleConfig() {
 				"border-color": "#ffd700",
 			},
 		},
+		{
+			selector: "node[is_entry_point]",
+			style: {
+				"border-width": 3,
+				"border-color": "#f1c40f",
+				"border-style": "dashed"
+			}
+		},
 	];
 }
