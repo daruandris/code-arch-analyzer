@@ -227,9 +227,11 @@ class GraphBuilder:
 
             # Cache the 'contains' relationships for quick lookup
             out_contains = {}
+            in_contains = {}
             for src, trg, label in self._edges:
                 if label == "contains":
                     out_contains.setdefault(src, []).append(trg)
+                    in_contains[trg] = in_contains.get(trg, 0) + 1
 
             for nid, node in self._nodes.items():
                 if node.get("type") != "module":
@@ -240,6 +242,8 @@ class GraphBuilder:
                 # Merge if the module contains exactly one child element
                 if len(children) == 1:
                     child_id = children[0]
+                    if in_contains.get(child_id, 0) > 1:
+                        continue
                     child_node = self._nodes.get(child_id)
 
                     if child_node and child_node.get("type") == "module":
