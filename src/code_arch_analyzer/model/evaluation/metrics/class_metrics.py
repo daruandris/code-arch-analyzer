@@ -1,7 +1,7 @@
 from collections import deque
-
 import igraph as ig
 
+from code_arch_analyzer.model.evaluation.graph_utils import is_data_class
 from code_arch_analyzer.model.evaluation.metrics.base_metric import (
     NodeMetric,
     NodeMetricWithInheritance,
@@ -221,6 +221,9 @@ class LCOM4Metric(NodeMetricWithInheritance):
 class TCCMetric(NodeMetricWithInheritance):
     def calculate(self, vertex_id: int) -> float | None:
         if self.graph_index.vertex_types[vertex_id] not in ["class", "abstractclass"]:
+            return None
+        
+        if is_data_class(self.graph, vertex_id):
             return None
 
         methods = [

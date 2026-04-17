@@ -1,7 +1,7 @@
 import igraph as ig
 
 from code_arch_analyzer.model.evaluation.config import PARAMS
-from code_arch_analyzer.model.evaluation.graph_utils import get_module_category
+from code_arch_analyzer.model.evaluation.graph_utils import get_module_category, is_data_class
 from code_arch_analyzer.model.evaluation.metrics.base_metric import NodeMetric
 
 
@@ -104,7 +104,11 @@ class AbstractnessMetric(ModuleMetricBase):
             return None
 
         c_m = self._get_module_classes(vertex_id)
-        total_classes = len(c_m)
+        valid_classes = [
+            class_id for class_id in c_m
+            if not is_data_class(self.graph, class_id)
+        ]
+        total_classes = len(valid_classes)
         if total_classes == 0:
             return None
 
