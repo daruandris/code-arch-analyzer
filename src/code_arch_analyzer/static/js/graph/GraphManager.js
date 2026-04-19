@@ -111,6 +111,12 @@ export class GraphManager {
 
 	_initCytoscape() {
 		this.container.innerHTML = "";
+		if (window.fcose) {
+			cytoscape.use(window.fcose);
+		}
+		if (window.cytoscapePopper) {
+			cytoscape.use(window.cytoscapePopper);
+		}
 		this.cy = cytoscape({
 			container: this.container,
 			textureOnViewport: true,
