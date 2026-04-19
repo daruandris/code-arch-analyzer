@@ -174,6 +174,30 @@ class ScoreCalculator:
             return self._get_x_mod(v)
         return 0.0
 
+    def get_top_critical_modules(self, limit: int = 5) -> list[dict]:
+        self._ensure_criticality_cache()
+        # Csak a kódot tartalmazó modulokat vizsgáljuk
+        modules = self._get_code_bearing_modules()
+
+        scored_modules = []
+        for v in modules:
+            score = self._get_x_mod(v)
+            scored_modules.append((score, v))
+
+        # Csökkenő sorrendbe rendezés a kritikusság (score) alapján
+        scored_modules.sort(key=lambda item: item[0], reverse=True)
+
+        result = []
+        for score, v in scored_modules[:limit]:
+            frontend_id = v.attributes().get("id", v.index)
+            label = str(
+                v.attributes().get("label") or v.attributes().get("name") or frontend_id
+            )
+            result.append(
+                {"id": frontend_id, "label": label, "criticality_score": score}
+            )
+        return result
+
     # --- BÜNTETÉSEK (PENALTIES) SZÁMÍTÁSA ---
 
     def _calculate_delta_metric(self, metric_value: float, threshold: float) -> float:

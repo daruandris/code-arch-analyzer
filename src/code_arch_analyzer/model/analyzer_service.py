@@ -1,9 +1,10 @@
-from concurrent.futures import ProcessPoolExecutor, as_completed
+from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor, as_completed
 from code_arch_analyzer.persistence.file_system import FileSystem
 from code_arch_analyzer.model.graph_builder import GraphBuilder
 from code_arch_analyzer.model.resolvers.edge_resolver import EdgeResolver
 from code_arch_analyzer.model.parser_factory import ParserFactory
 from code_arch_analyzer.model.evaluation.evaluator import Evaluator
+from code_arch_analyzer.model.evaluation.duplication_analyzer import DuplicationAnalyzer
 from code_arch_analyzer.persistence.ai_client import GeminiClient
 from code_arch_analyzer.model.ai_manager import AIManager
 from code_arch_analyzer.model.constants import DEFAULT_EXCLUDES
@@ -48,7 +49,7 @@ class AnalyzerService:
         self._graph_builder = GraphBuilder()
         self._edge_resolver = EdgeResolver(self._file_system)
         self._parser_factory = ParserFactory(self._file_system)
-
+        self._duplication_analyzer = DuplicationAnalyzer(self._file_system)
         self._ai_client = None
         self._ai_manager = None
 
@@ -135,26 +136,43 @@ class AnalyzerService:
         ai_model: str,
         ai_api_key: str,
     ) -> dict:
-        """
-        Orchestrates the main steps of the code analysis pipeline.
-        """
-        # Phase 1 (5-50%): Scanning and parsing
-        self._report(5, "Starting static code analysis...")
-        self._scan_and_parse(path, include, exclude)
 
-        # Phase 2 (50-55%): Resolving edges (Graph building)
-        self._resolve_edges(path)
+        self._report(5, "Scanning directory...")
+        files_to_scan = list(self._file_system.scan_directory(path, include, exclude))
 
-        # Phase 3 (55-70%): AI Semantic Analysis
-        self._run_ai_analysis(
-            path, include, exclude, use_ai, ai_provider, ai_model, ai_api_key
-        )
+        if not files_to_scan:
+            return self._generate_graph_stream()
 
-        # Phase 4 (70-80%): Architectural evaluation
-        self._evaluate_metrics()
+        # Duplikációs elemzés indítása a háttérben az új osztály segítségével
+        with ThreadPoolExecutor(max_workers=1) as dup_executor:
+            dup_future = dup_executor.submit(
+                self._duplication_analyzer.analyze, files_to_scan
+            )
 
-        # Phase 5 (85%): Generate JSON graph stream
-        return self._generate_graph_stream()
+            # Phase 1: Statikus elemzés (5-50%)
+            self._report(5, "Starting static code analysis...")
+            self._scan_and_parse(files_to_scan, path)
+
+            # Phase 2: Élek feloldása (50-55%)
+            self._resolve_edges(path)
+
+            # Phase 3: AI elemzés (55-70%)
+            self._run_ai_analysis(
+                path, include, exclude, use_ai, ai_provider, ai_model, ai_api_key
+            )
+
+            # Duplikációs eredmények lekérése (max 60 mp várakozás)
+            try:
+                dup_result = dup_future.result(timeout=60)
+            except Exception:
+                dup_result = None
+
+            # Phase 4: Architektúra kiértékelés (70-80%)
+            # Itt adjuk át a duplikációs adatokat az evaluatornak vagy a riportnak
+            self._evaluate_metrics(dup_result)
+
+            # Phase 5: JSON stream (85%)
+            return self._generate_graph_stream()
 
     def _resolve_edges(self, path: str):
         self._report(50, "Resolving imports and references...")
@@ -215,16 +233,17 @@ class AnalyzerService:
                 details=str(e),
             ) from e
 
-    def _evaluate_metrics(self):
+    def _evaluate_metrics(self, duplication_data: dict | None = None):
         self._report(70, "Evaluating architectural metrics and rules...")
         try:
             evaluator = Evaluator(self._graph_builder.get_igraph())
             evaluator.evaluate()
+            metrics_payload = evaluator.get_frontend_metrics()
+            if duplication_data:
+                metrics_payload["code_duplication"] = duplication_data
 
             if hasattr(self, "_event_callback") and self._event_callback:
-                self._event_callback(
-                    {"type": "metrics", "data": evaluator.get_frontend_metrics()}
-                )
+                self._event_callback({"type": "metrics", "data": metrics_payload})
         except Exception as e:
             raise AnalysisError(
                 "evaluation",
@@ -279,24 +298,10 @@ class AnalyzerService:
     # PARSING & SCANNING
     # ==========================================
 
-    def _scan_and_parse(self, path: str, include: list, exclude: list):
-        try:
-            files_to_scan = list(
-                self._file_system.scan_directory(path, include, exclude)
-            )
-        except Exception as e:
-            raise AnalysisError(
-                "parsing",
-                "Failed to scan directory.",
-                stage="scan_directory",
-                details=str(e),
-            ) from e
-
+    def _scan_and_parse(self, files_to_scan: list, path: str):
         total_files = len(files_to_scan)
         if not total_files:
             return
-
-        # Test mode vs Production mode
         if self.max_workers == 1:
             self._parse_synchronously(files_to_scan, path, total_files)
         else:

@@ -621,6 +621,8 @@ class Evaluator:
             ),
         }
 
+        top_critical_modules = sc.get_top_critical_modules(limit=5)
+
         group_details, rule_details, antipattern_details = self._build_group_details(
             percentages, penalties, antipatterns
         )
@@ -634,6 +636,7 @@ class Evaluator:
             "rule_details": rule_details,
             "antipattern_details": antipattern_details,
             "group_details": group_details,
+            "top_critical_modules": top_critical_modules,
             "metadata": {
                 "node_count": self.graph.vcount(),
                 "edge_count": self.graph.ecount(),

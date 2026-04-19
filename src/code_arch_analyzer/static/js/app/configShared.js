@@ -206,7 +206,6 @@ export const SUMMARY_GROUPS = [
 		metrics: ["P_Q", "P_MQ", "P_ClustCost"],
 		penalties: [],
 		rules: [],
-		antipatterns: ["Global_StovePipe"],
 	},
 	{
 		id: "P2_StructuralComplexity",
@@ -215,7 +214,6 @@ export const SUMMARY_GROUPS = [
 		metrics: ["P_PC", "P_ClustCoef", "P_ClustCost"],
 		penalties: ["Metric_DIT", "Metric_NOC", "Metric_NOM"],
 		rules: [],
-		antipatterns: ["Global_Spaghetti"],
 	},
 	{
 		id: "P3_OODesignQuality",
@@ -233,11 +231,6 @@ export const SUMMARY_GROUPS = [
 			"Rule_LoD",
 		],
 		rules: ["Rule_DIP", "Rule_ISP", "Rule_LoD"],
-		antipatterns: [
-			"Global_FunctionalDecomp",
-			"Node_LavaFlow_Count",
-			"Node_SwissArmyKnife_Count",
-		],
 	},
 	{
 		id: "P4_DefectProneness",
@@ -247,7 +240,6 @@ export const SUMMARY_GROUPS = [
 		metrics: ["P_Degeneracy", "P_PC"],
 		penalties: ["Rule_ADP", "Rule_SDP"],
 		rules: ["Rule_ADP", "Rule_SDP"],
-		antipatterns: ["Node_LavaFlow_Count"],
 	},
 ];
 

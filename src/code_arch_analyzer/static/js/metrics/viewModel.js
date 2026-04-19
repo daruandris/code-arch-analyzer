@@ -14,13 +14,24 @@ export function createMetricsViewModel(metrics, allElements) {
 		nodeElements.map((node) => [String(node.data.id), node.data]),
 	);
 	const nodeViolations = collectNodeViolations(nodeElements);
+
+	// Ezt a részt véletlenül kétszer szerepeltettük az előző verzióban!
+	const allAntipatternKeys = Object.keys(ANTIPATTERN_LABELS);
+	const antipatterns = allAntipatternKeys.map((apKey) =>
+		buildAntipattern(apKey, metrics, nodeIndex, nodeViolations),
+	);
+
 	const backendGroups = Object.values(metrics?.group_details || {});
 	const groupsSource =
 		backendGroups.length > 0 ? backendGroups : SUMMARY_GROUPS;
+
 	return {
 		groups: groupsSource.map((group) =>
 			buildGroup(group, metrics, nodeIndex, nodeViolations),
 		),
+		antipatterns: antipatterns,
+		topCriticalModules: metrics?.top_critical_modules || [],
+		codeDuplication: metrics?.code_duplication || null,
 	};
 }
 
@@ -28,7 +39,6 @@ function buildGroup(group, metrics, nodeIndex, nodeViolations) {
 	const metricKeys = extractIds(group.metrics);
 	const penaltyKeys = extractIds(group.penalties);
 	const ruleKeys = extractIds(group.rules);
-	const antipatternKeys = extractIds(group.antipatterns);
 	const score = group?.score ?? metrics?.attributes?.[group.id] ?? null;
 	const metricsRows = metricKeys.map((metricKey) => ({
 		id: metricKey,
@@ -58,9 +68,6 @@ function buildGroup(group, metrics, nodeIndex, nodeViolations) {
 	const rules = ruleKeys.map((ruleKey) =>
 		buildRule(ruleKey, metrics, nodeIndex, nodeViolations),
 	);
-	const antipatterns = antipatternKeys.map((apKey) =>
-		buildAntipattern(apKey, metrics, nodeIndex, nodeViolations),
-	);
 
 	return {
 		...group,
@@ -71,7 +78,6 @@ function buildGroup(group, metrics, nodeIndex, nodeViolations) {
 		rules,
 		successfulRules: rules.filter((rule) => rule.passed),
 		violatedRules: rules.filter((rule) => !rule.passed),
-		antipatterns,
 	};
 }
 

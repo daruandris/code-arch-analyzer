@@ -17,25 +17,54 @@ export class MetricsPanel {
 	render(viewModel) {
 		if (!viewModel || !Array.isArray(viewModel.groups)) {
 			this.container.innerHTML =
-				'<div class="empty-metrics">No metrics were received yet.</div>';
+				'<div class="empty-metrics">No metrics received.</div>';
 			this.container.classList.remove("d-none");
 			return;
 		}
 
+		// Csak a ténylegesen sérült (violated) antipatterneket akarjuk előre venni,
+		// de kiírhatjuk az összeset is, ha figyelt állapotban vannak.
+		const detectedAps = viewModel.antipatterns.filter((ap) => ap.violated);
+		const monitoredAps = viewModel.antipatterns.filter((ap) => !ap.violated);
+
 		this.container.innerHTML = `
       <div class="metrics-panel">
-        <div class="metrics-toolbar">
+        <div class="metrics-toolbar mb-3">
           <div>
-            <h5 class="mb-1">Quality overview</h5>
-            <div class="text-muted small">A négy fő minőségi csoport látszik alapból. Kattintással lenyithatók a részletek, szabályok és antiminták.</div>
-          </div>
-          <div class="legend-inline">
-            <span class="legend-chip low">0–49</span>
-            <span class="legend-chip medium">50–79</span>
-            <span class="legend-chip high">80–100</span>
+            <h5 class="mb-1">Architecture Dashboard</h5>
+            <div class="text-muted small">Kritikus modulok és kódminőségi elemzés.</div>
           </div>
         </div>
-        <div class="summary-grid">
+
+        <div class="row g-3 mb-4">
+            <div class="col-md-6">${renderTopModulesCard(viewModel.topCriticalModules)}</div>
+            <div class="col-md-6">${renderCodeDuplicationCard(viewModel.codeDuplication)}</div>
+        </div>
+
+        <div class="antipattern-section mb-4 p-3 border rounded bg-white shadow-sm">
+            <h5 class="text-danger mb-3 d-flex align-items-center gap-2">
+                <span class="fs-4">⚠️</span> Detected Antipatterns
+            </h5>
+            ${
+							detectedAps.length > 0
+								? `<div class="d-flex flex-column gap-2">${detectedAps.map(renderAntipatternDetails).join("")}</div>`
+								: `<div class="alert alert-success py-2 small">Nincs detektált antipattern a rendszerben.</div>`
+						}
+            
+            ${
+							monitoredAps.length > 0
+								? `
+                <details class="mt-3">
+                    <summary class="text-muted small cursor-pointer">További figyelt minták (nem sérültek)</summary>
+                    <div class="d-flex flex-column gap-2 mt-2">${monitoredAps.map(renderAntipatternDetails).join("")}</div>
+                </details>
+            `
+								: ""
+						}
+        </div>
+
+        <h6 class="mt-4 mb-2 fw-bold text-secondary">Quality Categories</h6>
+        <div class="summary-grid mb-3">
           ${viewModel.groups.map((group) => renderSummaryCard(group)).join("")}
         </div>
         <div class="d-flex flex-column gap-3">
@@ -91,6 +120,91 @@ export class MetricsPanel {
 	}
 }
 
+function renderTopModulesCard(modules) {
+	if (!modules || modules.length === 0) {
+		return `
+        <div class="summary-card h-100">
+            <h6 class="fw-bold mb-3 d-flex align-items-center gap-2"><span>🔥</span> Top 5 Critical Modules</h6>
+            <div class="empty-metrics text-center py-3">Még nincsenek adatok a kritikus modulokról.</div>
+        </div>`;
+	}
+
+	return `
+    <div class="summary-card h-100">
+        <h6 class="fw-bold mb-3 d-flex align-items-center gap-2"><span>🔥</span> Top 5 Critical Modules</h6>
+        <div class="critical-modules-list">
+            ${modules
+							.map(
+								(m, i) => `
+                <div class="critical-module-item">
+                    <div class="text-truncate fw-medium" title="${escapeHtml(m.label)}" style="max-width: 70%; font-size: 0.85rem;">
+                        <span class="text-muted me-1">#${i + 1}</span> ${escapeHtml(m.label)}
+                    </div>
+                    <span class="badge bg-danger rounded-pill">Kritikus</span>
+                </div>
+            `,
+							)
+							.join("")}
+        </div>
+    </div>`;
+}
+
+function renderCodeDuplicationCard(dupData) {
+	if (!dupData) {
+		return `
+        <div class="summary-card h-100">
+            <h6 class="fw-bold mb-3 d-flex align-items-center gap-2"><span>👯</span> Code Duplication (Lizard)</h6>
+            <div class="empty-metrics text-center py-3">A duplikációs elemzés eredményeire várunk...</div>
+        </div>`;
+	}
+
+	const percentage =
+		dupData.percentage != null ? Number(dupData.percentage).toFixed(2) : "0.00";
+	const bgClass =
+		percentage > 15
+			? "bg-danger"
+			: percentage > 5
+				? "bg-warning"
+				: "bg-success";
+
+	let blocksHtml = "";
+	if (dupData.blocks && dupData.blocks.length > 0) {
+		blocksHtml = `
+            <div class="mt-3">
+                <div class="small fw-bold text-secondary mb-2">Legnagyobb ismétlődések:</div>
+                <div class="duplication-blocks" style="max-height: 100px; overflow-y: auto;">
+                    ${dupData.blocks
+											.slice(0, 10)
+											.map(
+												(b) => `
+                        <div class="dup-block-item small mb-1 border-bottom pb-1">
+                            <span class="text-primary text-truncate d-inline-block" style="max-width: 60%; vertical-align: bottom;">${escapeHtml(b.file)}</span>
+                            <span class="text-muted ms-1">(${escapeHtml(b.lines)} sor)</span>
+                        </div>
+                    `,
+											)
+											.join("")}
+                </div>
+            </div>
+        `;
+	}
+
+	return `
+    <div class="summary-card h-100">
+        <h6 class="fw-bold mb-3 d-flex align-items-center gap-2"><span>👯</span> Code Duplication</h6>
+        <div class="d-flex align-items-center gap-3">
+            <div class="duplication-gauge d-flex flex-column align-items-center justify-content-center text-white ${bgClass} rounded-circle shadow-sm" style="width: 70px; height: 70px;">
+                <span class="fw-bold fs-5">${percentage}%</span>
+            </div>
+            <div class="d-flex flex-column">
+                <span class="small text-muted fw-bold">Duplikált kódsorok:</span>
+                <span class="fs-6 fw-semibold">${dupData.duplicated_lines || 0} sor</span>
+            </div>
+        </div>
+        ${blocksHtml}
+    </div>`;
+}
+
 function renderSummaryCard(group) {
 	const score = group.score;
 	const safeScore =
@@ -124,14 +238,13 @@ function renderGroupDetails(group) {
       </summary>
       <div class="summary-group-body">
         <section class="group-section">
-          <h6>1. Milyen metrikák számítottak bele?</h6>
+          <h6>1. Releváns metrikák</h6>
           ${group.metricsRows
 						.map(
 							(row) => `
             <div class="metric-row">
               <div class="metric-meta">
                 <span class="metric-label">${escapeHtml(row.label)}</span>
-                <span class="metric-description">${escapeHtml(row.description)}</span>
               </div>
               <span class="value-pill ${valueClass(getScoreState(row.value))}">${formatPercent(row.value)}</span>
             </div>
@@ -141,33 +254,22 @@ function renderGroupDetails(group) {
         </section>
 
         <section class="group-section">
-          <h6>2. Milyen metrika büntetések voltak?</h6>
+          <h6>2. Büntetések</h6>
           ${group.penalties
 						.map(
-							(penalty) => `
+							(p) => `
             <div class="penalty-row">
-              <div class="metric-meta">
-                <span class="metric-label">${escapeHtml(penalty.label)}</span>
-                ${penalty.hasCriticalityCompare ? `<span class="metric-description">without criticality: -${formatPercentRaw(penalty.altValue)}</span>` : ""}
-              </div>
-              <span class="value-pill ${penalty.value > 0 ? "value-danger" : "value-muted"}">-${formatPercentRaw(penalty.value)}</span>
+              <span class="metric-label">${escapeHtml(p.label)}</span>
+              <span class="value-pill ${p.value > 0 ? "value-danger" : "value-muted"}">-${formatPercentRaw(p.value)}</span>
             </div>
           `,
 						)
 						.join("")}
         </section>
 
-        <section class="group-section">
-          <h6>3. Milyen szabályok sérültek?</h6>
-          <div class="mb-2 fw-semibold text-danger">Failed rules</div>
-          ${group.violatedRules.length > 0 ? group.violatedRules.map(renderRuleDetails).join("") : '<div class="item-subtle">No failed rule in this group.</div>'}
-          <div class="mt-3 mb-2 fw-semibold text-success">Successful rules</div>
-          ${group.successfulRules.length > 0 ? group.successfulRules.map(renderRuleDetails).join("") : '<div class="item-subtle">No successful rule available in this group.</div>'}
-        </section>
-
-        <section class="group-section">
-          <h6>4. Kapcsolódó antipatternök</h6>
-          ${group.antipatterns.map(renderAntipatternDetails).join("")}
+        <section class="group-section mb-0">
+          <h6>3. Szabályok</h6>
+          ${group.violatedRules.length > 0 ? group.violatedRules.map(renderRuleDetails).join("") : '<div class="item-subtle">Nincs sértett szabály.</div>'}
         </section>
       </div>
     </details>
