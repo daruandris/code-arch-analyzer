@@ -547,16 +547,23 @@ class ScoreCalculator:
         penalty_sum = sum(
             [
                 self.get_global_metric_penalty(
-                    "DIT",
-                    THRESHOLDS["DIT_max"],
+                    "CBO",
+                    THRESHOLDS["CBO_max"],
                     ["class"],
                     apply_criticality=apply_criticality,
                     as_percentage=False,
                 ),
                 self.get_global_metric_penalty(
-                    "NOC",
-                    THRESHOLDS["NOC_max"],
+                    "RFC",
+                    THRESHOLDS["RFC_max"],
                     ["class"],
+                    apply_criticality=apply_criticality,
+                    as_percentage=False,
+                ),
+                self.get_global_metric_penalty(
+                    "NOM",
+                    THRESHOLDS["NOM_max"],
+                    ["class", "interface", "abstractclass"],
                     apply_criticality=apply_criticality,
                     as_percentage=False,
                 ),
@@ -583,20 +590,6 @@ class ScoreCalculator:
 
         penalty_sum = sum(
             [
-                self.get_global_metric_penalty(
-                    "CBO",
-                    THRESHOLDS["CBO_max"],
-                    ["class"],
-                    apply_criticality=apply_criticality,
-                    as_percentage=False,
-                ),
-                self.get_global_metric_penalty(
-                    "RFC",
-                    THRESHOLDS["RFC_max"],
-                    ["class"],
-                    apply_criticality=apply_criticality,
-                    as_percentage=False,
-                ),
                 self.get_global_metric_penalty(
                     "DIT",
                     THRESHOLDS["DIT_max"],

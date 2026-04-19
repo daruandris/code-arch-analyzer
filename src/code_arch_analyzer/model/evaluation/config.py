@@ -62,14 +62,14 @@ CRITICALITY_CONFIG = {
 PENALTY_CONFIG = {
     "metric_beta": {
         "NOM": 0.25,
-        "NOC": 0.45,
-        "DIT": 0.35,
+        "NOC": 0.8,
+        "DIT": 0.7,
         "CBO": 0.25,
         "RFC": 0.25,
     },
     "rule_beta": {
         "Rule_ADP": 0.9,
-        "Rule_SDP": 0.5,
+        "Rule_SDP": 0.4,
         "Rule_DIP": 0.2,
         "Rule_ISP": 0.2,
         "Rule_LoD": 0.1,
@@ -96,8 +96,8 @@ QUALITY_ATTRIBUTE_CONFIG = {
     "P1_Modularity": {"P_Q": 0.4, "P_MQ": 0.4, "P_ClustCost": 0.2},
     "P2_StructuralComplexity": {
         "P_PC": 0.2,
-        "P_ClustCoef": 0.5,
-        "P_ClustCost": 0.3,
+        "P_ClustCoef": 0.4,
+        "P_ClustCost": 0.4,
     },
     "P3_OODesignQuality": {"P_TCC": 0.4, "P_LCOM4": 0.3, "P_D": 0.3},
     "P4_DefectProneness": {"P_Degeneracy": 0.4, "P_PC": 0.6},
@@ -201,23 +201,19 @@ GROUP_DEFINITIONS = {
         "metrics": ["P_Q", "P_MQ", "P_ClustCost"],
         "penalties": [],
         "rules": [],
-        "antipatterns": ["Global_StovePipe"],
     },
     "P2_StructuralComplexity": {
         "title": "Structural complexity",
         "description": "A szerkezet bonyolultsága és a kapcsolatok összetettsége.",
         "metrics": ["P_PC", "P_ClustCoef", "P_ClustCost"],
-        "penalties": ["Metric_DIT", "Metric_NOC", "Metric_NOM"],
+        "penalties": ["Metric_CBO", "Metric_RFC", "Metric_NOM"],
         "rules": [],
-        "antipatterns": ["Global_Spaghetti"],
     },
     "P3_OODesignQuality": {
         "title": "OO design quality",
         "description": "Kohézió, felelősségszétválasztás és objektumorientált tervezési minőség.",
         "metrics": ["P_TCC", "P_LCOM4", "P_D"],
         "penalties": [
-            "Metric_CBO",
-            "Metric_RFC",
             "Metric_DIT",
             "Metric_NOC",
             "Rule_DIP",
@@ -225,11 +221,6 @@ GROUP_DEFINITIONS = {
             "Rule_LoD",
         ],
         "rules": ["Rule_DIP", "Rule_ISP", "Rule_LoD"],
-        "antipatterns": [
-            "Global_FunctionalDecomp",
-            "Node_TheBlob_Count",
-            "Node_SwissArmyKnife_Count",
-        ],
     },
     "P4_DefectProneness": {
         "title": "Defect-proneness",
@@ -237,6 +228,5 @@ GROUP_DEFINITIONS = {
         "metrics": ["P_Degeneracy", "P_PC"],
         "penalties": ["Rule_ADP", "Rule_SDP"],
         "rules": ["Rule_ADP", "Rule_SDP"],
-        "antipatterns": ["Node_LavaFlow_Count"],
     },
 }

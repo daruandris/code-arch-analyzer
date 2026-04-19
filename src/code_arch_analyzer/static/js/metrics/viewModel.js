@@ -32,6 +32,7 @@ export function createMetricsViewModel(metrics, allElements) {
 		antipatterns: antipatterns,
 		topCriticalModules: metrics?.top_critical_modules || [],
 		codeDuplication: metrics?.code_duplication || null,
+		metadata: metrics?.metadata || { node_count: 0, edge_count: 0 },
 	};
 }
 

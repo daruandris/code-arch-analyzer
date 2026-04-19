@@ -515,7 +515,8 @@ class Evaluator:
                 ],
                 "rules": [rule_details[rule_id] for rule_id in definition["rules"]],
                 "antipatterns": [
-                    antipattern_details[ap_id] for ap_id in definition["antipatterns"]
+                    antipattern_details[ap_id]
+                    for ap_id in definition.get("antipatterns", [])
                 ],
             }
         return group_details, rule_details, antipattern_details

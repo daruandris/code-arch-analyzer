@@ -7,7 +7,7 @@ from code_arch_analyzer.model.evaluation.evaluator import Evaluator
 from code_arch_analyzer.model.evaluation.duplication_analyzer import DuplicationAnalyzer
 from code_arch_analyzer.persistence.ai_client import GeminiClient
 from code_arch_analyzer.model.ai_manager import AIManager
-from code_arch_analyzer.model.constants import DEFAULT_EXCLUDES
+from code_arch_analyzer.model.constants import DEFAULT_EXCLUDES, SUPPORTED_EXTENSIONS
 from code_arch_analyzer.persistence.github_downloader import GithubDownloader
 from code_arch_analyzer.model.error import AnalysisError
 
@@ -138,7 +138,12 @@ class AnalyzerService:
     ) -> dict:
 
         self._report(5, "Scanning directory...")
-        files_to_scan = list(self._file_system.scan_directory(path, include, exclude))
+        raw_files = list(self._file_system.scan_directory(path, include, exclude))
+        files_to_scan = [
+            f
+            for f in raw_files
+            if self._file_system.get_extension(f) in SUPPORTED_EXTENSIONS
+        ]
 
         if not files_to_scan:
             return self._generate_graph_stream()

@@ -32,23 +32,18 @@ export class MetricsPanel {
         <div class="metrics-toolbar mb-3">
           <div>
             <h5 class="mb-1">Architecture Dashboard</h5>
-            <div class="text-muted small">Kritikus modulok és kódminőségi elemzés.</div>
+            <div class="text-muted small">Kódminőségi elemzés és detektált problémák.</div>
           </div>
         </div>
 
-        <div class="row g-3 mb-4">
-            <div class="col-md-6">${renderTopModulesCard(viewModel.topCriticalModules)}</div>
-            <div class="col-md-6">${renderCodeDuplicationCard(viewModel.codeDuplication)}</div>
-        </div>
-
-        <div class="antipattern-section mb-4 p-3 border rounded bg-white shadow-sm">
+        <div class="antipattern-section mb-4 p-3 border rounded bg-white shadow-sm" style="border-left: 4px solid #dc3545 !important;">
             <h5 class="text-danger mb-3 d-flex align-items-center gap-2">
-                <span class="fs-4">⚠️</span> Detected Antipatterns
+               Detected Antipatterns
             </h5>
             ${
 							detectedAps.length > 0
 								? `<div class="d-flex flex-column gap-2">${detectedAps.map(renderAntipatternDetails).join("")}</div>`
-								: `<div class="alert alert-success py-2 small">Nincs detektált antipattern a rendszerben.</div>`
+								: `<div class="alert alert-success py-2 small mb-0">Nincs detektált antipattern a rendszerben.</div>`
 						}
             
             ${
@@ -63,12 +58,26 @@ export class MetricsPanel {
 						}
         </div>
 
-        <h6 class="mt-4 mb-2 fw-bold text-secondary">Quality Categories</h6>
+        <h6 class="mt-2 mb-2 fw-bold text-secondary">Quality Categories</h6>
         <div class="summary-grid mb-3">
           ${viewModel.groups.map((group) => renderSummaryCard(group)).join("")}
         </div>
-        <div class="d-flex flex-column gap-3">
+        <div class="d-flex flex-column gap-3 mb-4">
           ${viewModel.groups.map((group) => renderGroupDetails(group)).join("")}
+        </div>
+
+        <h6 class="mt-4 mb-2 fw-bold text-secondary">Additional Analysis</h6>
+        <div class="row g-3">
+            <div class="col-md-6">${renderCodeDuplicationCard(viewModel.codeDuplication)}</div>
+            <div class="col-md-6">${renderTopModulesCard(viewModel.topCriticalModules)}</div>
+        </div>
+
+        <div class="mt-5 pt-3 border-top d-flex justify-content-between align-items-center text-muted">
+            <div class="small fw-bold">Graph Statistics:</div>
+            <div class="d-flex gap-4">
+                <div class="small">Nodes: <span class="badge bg-secondary">${viewModel.metadata.node_count}</span></div>
+                <div class="small">Edges: <span class="badge bg-secondary">${viewModel.metadata.edge_count}</span></div>
+            </div>
         </div>
       </div>
     `;
@@ -124,14 +133,14 @@ function renderTopModulesCard(modules) {
 	if (!modules || modules.length === 0) {
 		return `
         <div class="summary-card h-100">
-            <h6 class="fw-bold mb-3 d-flex align-items-center gap-2"><span>🔥</span> Top 5 Critical Modules</h6>
+            <h6 class="fw-bold mb-3 d-flex align-items-center gap-2"> Top 5 Critical Modules</h6>
             <div class="empty-metrics text-center py-3">Még nincsenek adatok a kritikus modulokról.</div>
         </div>`;
 	}
 
 	return `
     <div class="summary-card h-100">
-        <h6 class="fw-bold mb-3 d-flex align-items-center gap-2"><span>🔥</span> Top 5 Critical Modules</h6>
+        <h6 class="fw-bold mb-3 d-flex align-items-center gap-2"> Top 5 Critical Modules</h6>
         <div class="critical-modules-list">
             ${modules
 							.map(
@@ -153,7 +162,7 @@ function renderCodeDuplicationCard(dupData) {
 	if (!dupData) {
 		return `
         <div class="summary-card h-100">
-            <h6 class="fw-bold mb-3 d-flex align-items-center gap-2"><span>👯</span> Code Duplication (Lizard)</h6>
+            <h6 class="fw-bold mb-3 d-flex align-items-center gap-2"> Code Duplication (Lizard)</h6>
             <div class="empty-metrics text-center py-3">A duplikációs elemzés eredményeire várunk...</div>
         </div>`;
 	}
@@ -191,7 +200,7 @@ function renderCodeDuplicationCard(dupData) {
 
 	return `
     <div class="summary-card h-100">
-        <h6 class="fw-bold mb-3 d-flex align-items-center gap-2"><span>👯</span> Code Duplication</h6>
+        <h6 class="fw-bold mb-3 d-flex align-items-center gap-2"> Code Duplication</h6>
         <div class="d-flex align-items-center gap-3">
             <div class="duplication-gauge d-flex flex-column align-items-center justify-content-center text-white ${bgClass} rounded-circle shadow-sm" style="width: 70px; height: 70px;">
                 <span class="fw-bold fs-5">${percentage}%</span>

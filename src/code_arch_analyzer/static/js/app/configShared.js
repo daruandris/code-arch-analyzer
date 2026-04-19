@@ -212,7 +212,7 @@ export const SUMMARY_GROUPS = [
 		title: "Structural complexity",
 		description: "A szerkezet bonyolultsága és a kapcsolatok összetettsége.",
 		metrics: ["P_PC", "P_ClustCoef", "P_ClustCost"],
-		penalties: ["Metric_DIT", "Metric_NOC", "Metric_NOM"],
+		penalties: ["Metric_CBO", "Metric_RFC", "Metric_NOM"],
 		rules: [],
 	},
 	{
@@ -221,15 +221,7 @@ export const SUMMARY_GROUPS = [
 		description:
 			"Kohézió, felelősségszétválasztás és objektumorientált tervezési minőség.",
 		metrics: ["P_TCC", "P_LCOM4", "P_D"],
-		penalties: [
-			"Metric_CBO",
-			"Metric_RFC",
-			"Metric_DIT",
-			"Metric_NOC",
-			"Rule_DIP",
-			"Rule_ISP",
-			"Rule_LoD",
-		],
+		penalties: ["Metric_DIT", "Metric_NOC", "Rule_DIP", "Rule_ISP", "Rule_LoD"],
 		rules: ["Rule_DIP", "Rule_ISP", "Rule_LoD"],
 	},
 	{
