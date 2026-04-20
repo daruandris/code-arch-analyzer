@@ -134,7 +134,13 @@ export class UIManager {
 		const submitBtn = this.dom.uploadForm.querySelector(
 			'button[type="submit"]',
 		);
-		this.dom.downloadBtn.disabled = true;
+
+		// Csak akkor tiltjuk le a gombot, ha épp elkezdődik az elemzés.
+		// A visszakapcsolást az AppController végzi sikeres elemzés esetén.
+		if (isAnalyzing) {
+			this.dom.downloadBtn.disabled = true;
+		}
+
 		if (submitBtn) {
 			submitBtn.disabled = isAnalyzing;
 			submitBtn.innerText = isAnalyzing ? "Elemzés folyamatban..." : "Start";

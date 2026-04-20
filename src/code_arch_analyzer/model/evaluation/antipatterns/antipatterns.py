@@ -1,5 +1,5 @@
 from __future__ import annotations
-from collections import deque
+from collections import deque, defaultdict
 import igraph as ig
 from code_arch_analyzer.model.evaluation.antipatterns.base_antipattern import (
     BaseAntiPattern,
@@ -667,36 +667,80 @@ class StovePipeSystemAntiPattern(BaseAntiPattern):
     def detect(self) -> dict:
         config = ANTIPATTERN_CONFIG["StovePipe"]
         index = self.graph_index
-        module_ids = [
-            module_id
-            for module_id in index.vertices_by_type.get("module", [])
-            if get_module_category(self.graph, module_id) == "code_bearing"
-        ]
-        if len(module_ids) <= 1:
+
+        # 1. Kikeressük az Alrendszereket (Subsystems) vagy jelentésteli főmodulokat
+        subsystem_ids = get_subsystem_scope_modules(self.graph)
+        if not subsystem_ids:
+            # Fallback: Ha nincsenek dedikált alrendszerek, vegyük a legfelső szintű kód-hordozó modulokat
+            subsystem_ids = get_top_level_meaningful_modules(self.graph)
+
+        if not subsystem_ids:
+            # Végső fallback: az összes kód-hordozó modul
+            subsystem_ids = [
+                m_id
+                for m_id in index.vertices_by_type.get("module", [])
+                if get_module_category(self.graph, m_id) == "code_bearing"
+            ]
+
+        # Ha még így sincs elég alrendszer a kommunikációhoz, nincs Stovepipe
+        if len(subsystem_ids) <= 1:
             return {
                 "violated": False,
                 "risk": 0.0,
                 "scope": "project",
                 "detected_on_modules": [],
                 "details": {
-                    "abstraction_gap": 0.0,
-                    "point_to_point": 0.0,
-                    "dip_density": 0.0,
+                    "s_density": 0.0,
+                    "s_adhoc": 0.0,
+                    "s_boundary_abs": 0.0,
                 },
             }
 
-        class_count = len(index.vertices_by_type.get("class", ()))
-        abstraction_count = len(index.vertices_by_type.get("abstractclass", ())) + len(
-            index.vertices_by_type.get("interface", ())
-        )
-        abstraction_gap = 1.0 - (
-            abstraction_count / (class_count + abstraction_count)
-            if (class_count + abstraction_count) > 0
-            else 0.0
-        )
+        # 2. Hozzuk létre a fa alapú leképezést: melyik node melyik alrendszerhez tartozik
+        node_to_subsystem: dict[int, int] = {}
+        for sys_id in subsystem_ids:
+            queue = deque([sys_id])
+            while queue:
+                curr = queue.popleft()
+                node_to_subsystem[curr] = sys_id
+                # Lemegyünk a tartalmazási fán
+                for child_id in index.contains_children[curr]:
+                    if child_id not in node_to_subsystem:
+                        queue.append(child_id)
 
-        module_set = set(module_ids)
-        undirected_edges: set[tuple[int, int]] = set()
+        # Segédfüggvény: felgöngyölíti a metódust/attribútumot az osztályáig/függvényéig
+        def resolve_logical_unit(vertex_idx: int) -> int | None:
+            v_type = index.vertex_types[vertex_idx]
+            if v_type in ("class", "abstractclass", "interface", "function"):
+                return vertex_idx
+
+            curr = vertex_idx
+            visited = set()
+            while curr not in visited:
+                visited.add(curr)
+                parents = [
+                    index.edge_sources[e]
+                    for e in index.in_edge_ids_by_label[curr].get("contains", ())
+                ]
+                if not parents:
+                    return curr
+
+                curr = parents[0]
+                curr_type = index.vertex_types[curr]
+                if curr_type in ("class", "abstractclass", "interface", "function"):
+                    return curr
+                if curr_type == "module":
+                    return vertex_idx
+
+            return vertex_idx
+
+        inter_subsystem_edges: set[tuple[int, int]] = set()
+        target_entities_by_pair = defaultdict(set)
+        abstract_targets = set()
+        all_targets = set()
+        affected_subsystem_ids = set()
+
+        # 3. Kapcsolatok elemzése az ALRENDSZEREK között
         for edge_id, label in enumerate(index.edge_labels):
             if label not in {
                 "calls",
@@ -710,55 +754,80 @@ class StovePipeSystemAntiPattern(BaseAntiPattern):
                 "message_exchange",
             }:
                 continue
-            src_mod = index.get_enclosing_module(index.edge_sources[edge_id])
-            tgt_mod = index.get_enclosing_module(index.edge_targets[edge_id])
-            if (
-                src_mod is None
-                or tgt_mod is None
-                or src_mod == tgt_mod
-                or src_mod not in module_set
-                or tgt_mod not in module_set
-            ):
+
+            src_node = index.edge_sources[edge_id]
+            tgt_node = index.edge_targets[edge_id]
+
+            src_sys = node_to_subsystem.get(src_node)
+            tgt_sys = node_to_subsystem.get(tgt_node)
+
+            # Csak a különböző alrendszerek közötti hívások érdekelnek minket
+            if src_sys is None or tgt_sys is None or src_sys == tgt_sys:
                 continue
-            undirected_edges.add(tuple(sorted((src_mod, tgt_mod))))
 
-        possible_pairs = (len(module_ids) * (len(module_ids) - 1)) / 2.0
-        point_to_point = (
-            len(undirected_edges) / possible_pairs if possible_pairs > 0 else 0.0
+            pair = tuple(sorted((src_sys, tgt_sys)))
+            inter_subsystem_edges.add(pair)
+            affected_subsystem_ids.update(pair)
+
+            # Célpont logikai egységének feloldása
+            tgt_entity = resolve_logical_unit(tgt_node)
+
+            if tgt_entity is not None:
+                target_entities_by_pair[pair].add(tgt_entity)
+                all_targets.add(tgt_entity)
+
+                # Nézzük meg, hogy a célpont OOD absztrakció-e
+                if index.vertex_types[tgt_entity] in ("interface", "abstractclass"):
+                    abstract_targets.add(tgt_entity)
+
+        # Kiszámítások
+        num_subsystems = len(subsystem_ids)
+        possible_pairs = (num_subsystems * (num_subsystems - 1)) / 2.0
+
+        # 1. S_density (Sűrűség)
+        s_density = (
+            len(inter_subsystem_edges) / possible_pairs if possible_pairs > 0 else 0.0
         )
 
-        dip_violating_modules = {
-            index.get_enclosing_module(vertex.index)
-            for vertex in self.graph.vs
-            if "Rule_DIP" in (vertex.attributes().get("violations") or [])
-            and index.get_enclosing_module(vertex.index) in module_set
-        }
-        dip_density = len(dip_violating_modules) / len(module_ids)
+        # 2. S_adhoc (Szélesség)
+        avg_width = (
+            sum(len(targets) for targets in target_entities_by_pair.values())
+            / len(target_entities_by_pair)
+            if target_entities_by_pair
+            else 0.0
+        )
+        theta_wide = config.get("theta_wide", 4.0)
+        s_adhoc = min(1.0, avg_width / theta_wide) if theta_wide > 0 else 1.0
 
-        weights = config["weights"]
-        risk = (
-            weights["abstraction_gap"] * abstraction_gap
-            + weights["point_to_point"] * point_to_point
-            + weights["dip_density"] * dip_density
+        # 3. S_boundary_abs (Határmenti absztrakció hiánya)
+        s_boundary_abs = (
+            1.0 - (len(abstract_targets) / len(all_targets)) if all_targets else 0.0
         )
-        affected_module_ids = sorted(
-            {module_id for pair in undirected_edges for module_id in pair}
-            | dip_violating_modules
-        )
+
+        # Végső rizikó szorzatos modellel
+        weights = config.get("weights", {"density": 0.4, "adhoc": 0.6})
+        w_density = weights.get("density", 0.4)
+        w_adhoc = weights.get("adhoc", 0.6)
+
+        risk = (w_density * s_density + w_adhoc * s_adhoc) * s_boundary_abs
+
         point_to_point_pairs = [
             {"source_module_id": src, "target_module_id": tgt}
-            for src, tgt in sorted(undirected_edges)
+            for src, tgt in sorted(inter_subsystem_edges)
         ]
+
+        affected_subsystem_list = sorted(affected_subsystem_ids)
+
         return {
-            "violated": risk >= config["risk_threshold"],
+            "violated": risk >= config.get("risk_threshold", 0.7),
             "risk": risk,
             "scope": "project",
             "detected_on_modules": [
-                {"module_id": module_id, "id": module_id}
-                for module_id in affected_module_ids
+                {"module_id": sys_id, "id": sys_id}
+                for sys_id in affected_subsystem_list
             ],
-            "detected_on_module_ids": affected_module_ids,
-            "affected_node_ids": affected_module_ids,
+            "detected_on_module_ids": affected_subsystem_list,
+            "affected_node_ids": affected_subsystem_list,
             "affected_edge_specs": [
                 {
                     "source_vertex_index": src,
@@ -766,16 +835,18 @@ class StovePipeSystemAntiPattern(BaseAntiPattern):
                     "label": None,
                     "directed": False,
                 }
-                for src, tgt in sorted(undirected_edges)
+                for src, tgt in sorted(inter_subsystem_edges)
             ],
             "include_edges_between_nodes": False,
             "details": {
-                "abstraction_gap": abstraction_gap,
-                "point_to_point": point_to_point,
-                "dip_density": dip_density,
-                "code_bearing_modules": len(module_ids),
+                "s_density": s_density,
+                "s_adhoc": s_adhoc,
+                "s_boundary_abs": s_boundary_abs,
+                "avg_width": avg_width,
+                "abstract_targets_count": len(abstract_targets),
+                "total_targets_count": len(all_targets),
+                "analyzed_subsystems": num_subsystems,
                 "point_to_point_pairs": point_to_point_pairs,
-                "dip_violating_module_ids": sorted(dip_violating_modules),
             },
         }
 

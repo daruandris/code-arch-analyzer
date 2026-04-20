@@ -140,11 +140,8 @@ ANTIPATTERN_CONFIG = {
     },
     "StovePipe": {
         "risk_threshold": 0.7,
-        "weights": {
-            "abstraction_gap": 0.35,
-            "point_to_point": 0.4,
-            "dip_density": 0.25,
-        },
+        "theta_wide": 4.0,
+        "weights": {"density": 0.4, "adhoc": 0.6},
     },
 }
 

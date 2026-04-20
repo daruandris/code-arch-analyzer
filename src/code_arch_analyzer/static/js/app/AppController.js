@@ -231,6 +231,9 @@ export class AppController {
 			this.isAnalyzing = false;
 			this.ui.setAnalyzingState(false);
 			this.ui.updateProgress(0, "");
+			if (this.state.allElements && this.state.allElements.length > 0) {
+				this.ui.dom.downloadBtn.disabled = false;
+			}
 		}
 	}
 
