@@ -102,7 +102,35 @@ class JSParser(BaseParser):
         }
 
         if tag in tag_mapping:
-            return {"name": name, "type": tag_mapping[tag]}
+            details = {"name": name, "type": tag_mapping[tag]}
+
+            # --- ÚJ: CC és Láthatóság ---
+            if tag_mapping[tag] in ("function", "method"):
+                details["CC"] = self._calculate_cyclomatic_complexity(node)
+
+                # JS/TS láthatóság vizsgálat
+                if name.startswith("#"):
+                    visibility = "private"
+                else:
+                    # Biztonsági ellenőrzés: ha a node None, nem keresünk módosítókat
+                    mods = []
+                    if node:
+                        mods = [
+                            c.text.decode("utf8")
+                            for c in node.children
+                            if c.type == "accessibility_modifier"
+                        ]
+
+                    if "private" in mods:
+                        visibility = "private"
+                    elif "protected" in mods:
+                        visibility = "protected"
+                    else:
+                        visibility = "public"
+
+                details["visibility"] = visibility
+
+            return details
 
         if tag == "decl.global_attr":
             if self._is_function_like_assignment(node):

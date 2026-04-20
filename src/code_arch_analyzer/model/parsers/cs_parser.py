@@ -152,11 +152,28 @@ class CSParser(BaseParser):
             node_type = (
                 "function" if node.type == "local_function_statement" else "method"
             )
+
+            # --- ÚJ: CC és Láthatóság ---
+            cc = self._calculate_cyclomatic_complexity(node)
+            mods = self._get_modifiers(node)
+
+            visibility = "private"  # Alapértelmezett osztálytagon belül
+            if "public" in mods:
+                visibility = "public"
+            elif "protected" in mods:
+                visibility = "protected"
+            elif "internal" in mods:
+                visibility = "internal"
+            elif "private" in mods:
+                visibility = "private"
+
             return {
                 "name": base_name,
                 "label": base_name,
                 "type": node_type,
                 "param_count": param_count,
+                "CC": cc,
+                "visibility": visibility,
             }
 
         if tag == "decl.constructor":
@@ -164,11 +181,26 @@ class CSParser(BaseParser):
             base_name = name_node.text.decode("utf8") if name_node else "<init>"
             sig = self._get_method_signature(node)
             param_count = len(sig.split(",")) if sig else 0
+
+            # --- ÚJ: CC és Láthatóság ---
+            cc = self._calculate_cyclomatic_complexity(node)
+            mods = self._get_modifiers(node)
+
+            visibility = "private"
+            if "public" in mods:
+                visibility = "public"
+            elif "protected" in mods:
+                visibility = "protected"
+            elif "internal" in mods:
+                visibility = "internal"
+
             return {
                 "name": "<init>",
                 "label": base_name,
                 "type": "method",
                 "param_count": param_count,
+                "CC": cc,
+                "visibility": visibility,
             }
 
         if tag == "decl.attribute":

@@ -176,12 +176,26 @@ class JAVAParser(BaseParser):
             )
             sig = self._get_method_signature(node)
             param_count = len(sig.split(",")) if sig else 0
+
+            # --- ÚJ: CC és Láthatóság ---
+            cc = self._calculate_cyclomatic_complexity(node)
+            mods = self._get_modifiers(node)
+            visibility = (
+                "private"
+                if "private" in mods
+                else "protected"
+                if "protected" in mods
+                else "public"
+            )
+
             return {
                 "name": base_name,
                 "label": base_name,
                 "type": "method",
                 "param_count": param_count,
                 "signature": sig,
+                "CC": cc,
+                "visibility": visibility,
             }
 
         elif tag == "decl.constructor":
@@ -189,11 +203,25 @@ class JAVAParser(BaseParser):
             base_name = name_node.text.decode("utf8") if name_node else "<init>"
             sig = self._get_method_signature(node)
             param_count = len(sig.split(",")) if sig else 0
+
+            # --- ÚJ: CC és Láthatóság ---
+            cc = self._calculate_cyclomatic_complexity(node)
+            mods = self._get_modifiers(node)
+            visibility = (
+                "private"
+                if "private" in mods
+                else "protected"
+                if "protected" in mods
+                else "public"
+            )
+
             return {
                 "name": "<init>",
                 "label": base_name,
                 "type": "method",
                 "param_count": param_count,
+                "CC": cc,
+                "visibility": visibility,
             }
 
         elif tag == "decl.lambda":

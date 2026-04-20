@@ -95,6 +95,24 @@ class CPPParser(BaseParser):
 
         return None
 
+    def _get_cpp_visibility(self, ts_node) -> str:
+        """Kikeresi a C++ specifikus láthatósági blokkot (public:, private:, protected:)."""
+        current = ts_node.prev_sibling
+        while current:
+            if current.type == "access_specifier":
+                return current.text.decode("utf8").replace(":", "").strip()
+            current = current.prev_sibling
+
+        # Ha nem találtunk specifikátort, a szülő típusa dönt
+        parent = ts_node.parent
+        if parent and parent.type == "field_declaration_list":
+            class_node = parent.parent
+            if class_node and class_node.type == "struct_specifier":
+                return "public"  # C++ struct alapból public
+            return "private"  # C++ class alapból private
+
+        return "public"  # Globális függvények
+
     # ==========================================
     # NODE PROCESSING
     # ==========================================
@@ -191,7 +209,14 @@ class CPPParser(BaseParser):
                 and not self._is_global_or_namespace_declaration(node)
             ):
                 return None
-            return {"name": name, "type": mapping[tag]}
+            details = {"name": name, "type": mapping[tag]}
+
+            # --- ÚJ: CC és Láthatóság függvényekre/metódusokra ---
+            if mapping[tag] in ("function", "method"):
+                details["CC"] = self._calculate_cyclomatic_complexity(node)
+                details["visibility"] = self._get_cpp_visibility(node)
+
+            return details
 
         if tag == "import.stmt":
             path_node = node.child_by_field_name("path")

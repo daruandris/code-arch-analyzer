@@ -231,6 +231,8 @@ class TCCMetric(NodeMetricWithInheritance):
             for child_id in self.graph_index.contains_children[vertex_id]
             if self.graph_index.vertex_types[child_id] == "method"
             and self.graph_index.is_regular_method(child_id)
+            and self.graph.vs[child_id].attributes().get("visibility", "public")
+            == "public"
         ]
 
         attributes = self._get_all_attributes(vertex_id)

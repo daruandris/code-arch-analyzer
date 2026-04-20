@@ -123,14 +123,19 @@ ANTIPATTERN_CONFIG = {
             "micro": 0.3,
             "cycles": 0.3,
         },
-        "fo_outlier_multiplier": 2.0,
-        "fo_outlier_min": 4,
+        "fo_absolute_max": 15,  # A kritikus Fan-Out határ
+        "fo_density_critical": 0.05,  # Ha a függvények 5%-a átlépi a határt, az maximális rizikó
+        "cc_absolute_max": 15,  # Magas komplexitás határa (McCabe szerint 10-15 felett már rossz)
+        "cc_density_critical": 0.05,  # Ha a függvények 5%-a átlépi a határt, az maximális rizikó
+        "scc_safe_size": 3,  # Megengedett körméret (pl. delegáltak, eventek)
+        "scc_critical_size": 15,  # Gigantikus kör, ami azonnali 100% ciklus-rizikót jelent
         "low_clust_threshold": 0.2,
         "class_tcc_threshold": 0.33,
         "class_lcom4_threshold": 2.0,
         "function_weights": {
-            "high_fo": 0.55,
-            "low_clust": 0.45,
+            "high_fo": 0.30,
+            "high_cc": 0.45,
+            "low_clust": 0.25,
         },
     },
     "StovePipe": {

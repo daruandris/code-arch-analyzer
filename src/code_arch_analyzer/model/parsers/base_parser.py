@@ -355,3 +355,83 @@ class BaseParser(ABC):
             if sep in name:
                 return name.rsplit(sep, maxsplit=1)[-1]
         return name
+
+    # ==========================================
+    # METRICS CALCULATION
+    # ==========================================
+    def _calculate_cyclomatic_complexity(self, ts_node) -> int:
+        """
+        Kiszámolja a ciklomatikus komplexitást az AST bejárásával.
+        Minden támogatott nyelv (Python, Java, C#, C++, JS/TS) Tree-sitter
+        elágazási és iterációs csomópontjait ismeri.
+        """
+        if not ts_node:
+            return 1
+
+        # Kimerítő halmaz az összes támogatott nyelv Tree-sitter csomópontjaira
+        branching_types = {
+            # --- Feltételes elágazások ---
+            "if_statement",
+            "elif_clause",  # Python
+            # --- Ciklusok ---
+            "for_statement",
+            "enhanced_for_statement",  # Java
+            "foreach_statement",  # C#
+            "for_in_statement",  # JS/TS
+            "for_of_statement",  # JS/TS
+            "while_statement",
+            "do_statement",  # C/C++, Java, C#, JS/TS
+            # --- Switch és Match esetek ---
+            # Magát a switch-et nem számoljuk, csak a case-eket, mert azok az utak!
+            "case_statement",  # C/C++, Java, JS/TS
+            "switch_case",  # JS/TS
+            "case_clause",  # Python (match/case)
+            "switch_expression_arm",  # C# (új típusú switch)
+            "case_switch_label",  # C#
+            # --- Kivételkezelés ---
+            "catch_clause",  # Java, C++, C#, JS/TS
+            "except_clause",  # Python
+            # --- Ternary / Feltételes kifejezések ---
+            "conditional_expression",  # C/C++, C#, JS/TS
+            "ternary_expression",  # Java
+            # --- Logikai operátorok és rövidzárak (Short-circuiting) ---
+            "&&",
+            "||",
+            "and",
+            "or",
+            "??",  # Null-coalescing (C#, JS/TS)
+            "and_pattern",
+            "or_pattern",  # Python 3.10+ és C# pattern matching
+        }
+
+        cc = 1
+        stack = [ts_node]
+
+        while stack:
+            current = stack.pop()
+
+            # 1. Közvetlen típus egyezés (pl. if_statement, for_statement)
+            if current.type in branching_types:
+                cc += 1
+
+            # 2. Bináris / logikai kifejezések vizsgálata (ahol az operátor a lényeg)
+            elif current.type in (
+                "binary_expression",
+                "boolean_operator",
+                "coalescing_expression",
+            ):
+                # Próbáljuk kinyerni az operátort dedikált mezőként
+                operator_node = current.child_by_field_name("operator")
+                if operator_node and operator_node.type in branching_types:
+                    cc += 1
+                else:
+                    # Néhány Tree-sitter grammar (pl. C/C++, régebbi JS) név nélküli
+                    # (anonymous) tokenként tárolja magát az operátort, pl: "&&"
+                    for child in current.children:
+                        if not child.is_named and child.type in branching_types:
+                            cc += 1
+
+            # Gyermekek verembe rakása a mélységi bejáráshoz (DFS)
+            stack.extend(current.children)
+
+        return cc

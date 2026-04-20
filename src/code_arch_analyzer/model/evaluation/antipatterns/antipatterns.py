@@ -468,24 +468,42 @@ class SpaghettiCodeAntiPattern(_ScopedAntiPattern):
         config = ANTIPATTERN_CONFIG["Spaghetti"]
         index = get_graph_index(graph)
 
+        # --- MACRO SZINT (Marad változatlan) ---
         pc = PCMetric(graph).calculate() or 0.0
         clust_cost = ClustCostMetric(graph).calculate() or 0.0
         cc_ratio = self._calculate_clustcost_ratio(graph)
         s_macro = 0.5 * pc + 0.5 * cc_ratio
 
+        # --- MICRO SZINT: Függvény káosz ---
         func_ids = index.get_vertices_of_types(("function", "method"))
-        fo_values = [
-            graph.vs[func_id].attributes().get("FO", 0) or 0 for func_id in func_ids
-        ]
-        avg_fo = sum(fo_values) / len(fo_values) if fo_values else 0.0
-        fo_cutoff = max(
-            config["fo_outlier_min"],
-            avg_fo * config["fo_outlier_multiplier"],
+
+        # 1. MÓDOSÍTÁS: Abszolút FO határ és sűrűség-alapú kockázat
+        fo_cutoff = config.get("fo_absolute_max", 15)
+        high_fo_count = sum(
+            1
+            for func_id in func_ids
+            if (graph.vs[func_id].attributes().get("FO", 0) or 0) >= fo_cutoff
+        )
+        high_fo_ratio = high_fo_count / len(func_ids) if func_ids else 0.0
+        fo_density_crit = config.get("fo_density_critical", 0.05)
+        # Itt már a normálizált (0-1) rizikót számoljuk a sűrűségből
+        high_fo_risk = (
+            min(1.0, high_fo_ratio / fo_density_crit) if fo_density_crit > 0 else 0.0
         )
 
-        high_fo_count = sum(1 for value in fo_values if value >= fo_cutoff)
-        high_fo_ratio = high_fo_count / len(func_ids) if func_ids else 0.0
+        cc_cutoff = config.get("cc_absolute_max", 15)
+        high_cc_count = sum(
+            1
+            for func_id in func_ids
+            if (graph.vs[func_id].attributes().get("CC", 0) or 0) >= cc_cutoff
+        )
+        high_cc_ratio = high_cc_count / len(func_ids) if func_ids else 0.0
+        cc_density_crit = config.get("cc_density_critical", 0.05)
+        high_cc_risk = (
+            min(1.0, high_cc_ratio / cc_density_crit) if cc_density_crit > 0 else 0.0
+        )
 
+        # Low Clust (Marad változatlan)
         low_clust_candidates = [
             func_id
             for func_id in func_ids
@@ -495,7 +513,7 @@ class SpaghettiCodeAntiPattern(_ScopedAntiPattern):
             1
             for func_id in low_clust_candidates
             if (graph.vs[func_id].attributes().get("ClustCoef", 1.0) or 0.0)
-            <= config["low_clust_threshold"]
+            <= config.get("low_clust_threshold", 0.2)
         )
         low_clust_ratio = (
             low_clust_count / len(low_clust_candidates) if low_clust_candidates else 0.0
@@ -503,10 +521,13 @@ class SpaghettiCodeAntiPattern(_ScopedAntiPattern):
 
         function_weights = config["function_weights"]
         function_chaos = (
-            function_weights["high_fo"] * high_fo_ratio
+            function_weights["high_fo"]
+            * high_fo_risk  # <-- Itt a high_fo_ratio helyett a high_fo_risk-et használjuk!
+            + function_weights.get("high_cc", 0.40) * high_cc_risk
             + function_weights["low_clust"] * low_clust_ratio
         )
 
+        # Micro szint: Osztály káosz (Marad változatlan)
         class_ids = index.vertices_by_type.get("class", ())
         class_chaos = 0.0
         if class_ids:
@@ -514,14 +535,15 @@ class SpaghettiCodeAntiPattern(_ScopedAntiPattern):
                 1
                 for class_id in class_ids
                 if (graph.vs[class_id].attributes().get("TCC", 1.0) or 0.0)
-                < config["class_tcc_threshold"]
+                < config.get("class_tcc_threshold", 0.33)
                 or (graph.vs[class_id].attributes().get("LCOM4", 1.0) or 0.0)
-                > config["class_lcom4_threshold"]
+                > config.get("class_lcom4_threshold", 2.0)
             )
             class_chaos = chaotic_classes / len(class_ids)
 
         s_micro = max(function_chaos, class_chaos)
 
+        # --- CIKLUSOK: Hívási körök (SCC) ---
         call_vertex_ids = index.get_vertices_of_types(("function", "method"))
         local_map = {vertex_id: i for i, vertex_id in enumerate(call_vertex_ids)}
         call_graph = ig.Graph(directed=True)
@@ -539,18 +561,56 @@ class SpaghettiCodeAntiPattern(_ScopedAntiPattern):
             call_graph.add_edges(call_edges)
 
         components = call_graph.components(mode="STRONG") if call_vertex_ids else []
-        funcs_in_cycles = sum(
-            len(component) for component in components if len(component) > 1
-        )
-        s_cycles = funcs_in_cycles / len(call_vertex_ids) if call_vertex_ids else 0.0
+
+        # 2. MÓDOSÍTÁS: Legnagyobb komponens méretének vizsgálata
+        max_scc_size = max([len(c) for c in components], default=0)
+        safe_size = config.get("scc_safe_size", 3)
+        crit_size = config.get("scc_critical_size", 15)
+
+        if max_scc_size <= safe_size:
+            s_cycles = 0.0
+        else:
+            # Ha a méret a safe_size és crit_size között van, lineárisan skálázódik 0-tól 1-ig
+            s_cycles = (
+                min(1.0, (max_scc_size - safe_size) / (crit_size - safe_size))
+                if crit_size > safe_size
+                else 1.0
+            )
 
         weights = config["weights"]
-        risk = (
-            weights["macro"] * s_macro
-            + weights["micro"] * s_micro
-            + weights["cycles"] * s_cycles
-        )
+        base_w_macro = weights.get("macro", 0.4)
+        base_w_micro = weights.get("micro", 0.3)
+        base_w_cycles = weights.get("cycles", 0.3)
+
+        # --- MÓDOSÍTÁS: Dinamikus súlyozás ---
+        # Ha extrém magas a függvény/osztály káosz (s_micro > 0.5), de nincsenek
+        # mély hívási körök (s_cycles alacsony), akkor a ciklusok hiánya ne húzza
+        # le a pontot irreálisan. Ilyenkor a ciklusok súlyát átcsoportosítjuk a micro-ra.
+
+        # --- MÓDOSÍTÁS: Dinamikus súlyozás ---
+        w_macro = base_w_macro
+        w_micro = base_w_micro
+        w_cycles = base_w_cycles
+
+        # Kiterjesztjük a feltételt: Ha az s_micro elég magas (>= 0.4),
+        # VAGY extrém magas önmagában a CC kockázat (> 0.8), akkor súlyozzon át!
+        if (s_micro >= 0.4 or high_cc_risk > 0.8) and s_cycles < 0.5:
+            # Vesszük a kettő közül a nagyobbat, hogy a tisztán CC is elég erős legyen
+            effective_micro = max(s_micro, high_cc_risk)
+
+            # Kiszámoljuk, mennyire dominál a mikró szint (0.4-től indulva)
+            micro_dominance = min(1.0, (effective_micro - 0.4) * 2.0)
+
+            # A ciklusok súlyának egy részét (vagy egészét) átvisszük a micro-ra
+            shift = micro_dominance * base_w_cycles * (1.0 - s_cycles)
+            w_cycles -= shift
+            w_micro += shift
+
+        # JAVÍTOTT KÉPLET: w_macro, w_micro és w_cycles változókat használjuk az eredeti szótár helyett!
+        risk = w_macro * s_macro + w_micro * s_micro + w_cycles * s_cycles
+
         paradigm = "oo" if len(class_ids) >= 3 else "procedural"
+
         return {
             "risk": risk,
             "details": {
@@ -560,10 +620,19 @@ class SpaghettiCodeAntiPattern(_ScopedAntiPattern):
                 "pc": pc,
                 "clustcost": clust_cost,
                 "clustcost_ratio": cc_ratio,
+                "high_fo_risk": high_fo_risk,
                 "high_fo_ratio": high_fo_ratio,
+                "high_cc_risk": high_cc_risk,
+                "high_cc_ratio": high_cc_ratio,
                 "low_clust_ratio": low_clust_ratio,
                 "class_chaos": class_chaos,
+                "max_scc_size": max_scc_size,
                 "paradigm": paradigm,
+                "applied_weights": {
+                    "macro": w_macro,
+                    "micro": w_micro,
+                    "cycles": w_cycles,
+                },  # Debug infó
             },
         }
 

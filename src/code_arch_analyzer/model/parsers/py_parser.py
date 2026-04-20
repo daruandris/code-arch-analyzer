@@ -108,7 +108,22 @@ class PYParser(BaseParser):
             name_node = match_dict.get("decl.function.name", [None])[0]
             name = name_node.text.decode("utf8") if name_node else "UnknownFunction"
             node_type = "method" if self._is_method(node) else "function"
-            return {"name": name, "type": node_type}
+
+            # --- ÚJ: CC és Láthatóság ---
+            cc = self._calculate_cyclomatic_complexity(node)
+
+            # Pythonban a _ kezdetűek privátak, kivéve a varázsmetódusokat (pl. __init__)
+            is_public = not name.startswith("_") or (
+                name.startswith("__") and name.endswith("__")
+            )
+            visibility = "public" if is_public else "private"
+
+            return {
+                "name": name,
+                "type": node_type,
+                "CC": cc,  # Ciklomatikus Komplexitás
+                "visibility": visibility,  # Láthatóság
+            }
 
         if tag == "decl.attribute":
             name_node = match_dict.get("decl.attribute.name", [None])[0]
