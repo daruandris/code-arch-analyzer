@@ -270,22 +270,26 @@ class _ScopedAntiPattern(BaseAntiPattern):
             project_scope_ids = project_result.get(
                 "affected_node_ids"
             ) or get_top_level_meaningful_modules(self.graph)
+
+            detected_on_modules = [
+                {
+                    "id": self.graph.vs[module_id].attributes().get("id", module_id),
+                    "module_id": module_id,
+                    "name": self._scope_name(module_id),
+                }
+                for module_id in project_scope_ids
+                if isinstance(module_id, int) and 0 <= module_id < self.graph.vcount()
+            ]
+
             return {
                 "violated": bool(project_result["risk"] >= risk_threshold),
                 "risk": float(project_result["risk"]),
                 "scope": "project",
-                "detected_on_modules": [
-                    {
-                        "id": module_id,
-                        "module_id": module_id,
-                        "name": self._scope_name(module_id),
-                    }
-                    for module_id in project_scope_ids
+                "detected_on_modules": detected_on_modules,
+                "detected_on_module_ids": [
+                    item["module_id"] for item in detected_on_modules
                 ],
-                "detected_on_module_ids": project_result.get(
-                    "detected_on_module_ids", project_scope_ids
-                ),
-                "affected_node_ids": project_scope_ids,
+                "affected_node_ids": [item["id"] for item in detected_on_modules],
                 "affected_edge_specs": project_result.get("affected_edge_specs", []),
                 "include_edges_between_nodes": bool(
                     project_result.get("include_edges_between_nodes", False)
@@ -295,33 +299,35 @@ class _ScopedAntiPattern(BaseAntiPattern):
             }
 
         max_risk = max((result["risk"] for result in scope_results), default=0.0)
+
         detected_on_modules = [
             {
-                "id": result["module_id"],
+                "id": self.graph.vs[result["module_id"]].attributes().get(
+                    "id", result["module_id"]
+                ),
                 "module_id": result["module_id"],
                 "name": result["module_name"],
                 "risk": result["risk"],
             }
             for result in scope_results
             if result["risk"] >= risk_threshold
+            and isinstance(result.get("module_id"), int)
+            and 0 <= result["module_id"] < self.graph.vcount()
         ]
-        detected_ids = [
-            result["module_id"]
-            for result in scope_results
-            if result["risk"] >= risk_threshold
-        ]
+
         return {
             "violated": len(detected_on_modules) > 0,
             "risk": float(max_risk),
             "scope": "subsystems",
             "detected_on_modules": detected_on_modules,
-            "detected_on_module_ids": detected_ids,
-            "affected_node_ids": detected_ids,
+            "detected_on_module_ids": [
+                item["module_id"] for item in detected_on_modules
+            ],
+            "affected_node_ids": [item["id"] for item in detected_on_modules],
             "affected_edge_specs": [],
             "include_edges_between_nodes": False,
             "scope_results": scope_results,
         }
-
 
 class FunctionalDecompositionAntiPattern(_ScopedAntiPattern):
     def detect(self) -> dict:
@@ -668,7 +674,14 @@ class StovePipeSystemAntiPattern(BaseAntiPattern):
         config = ANTIPATTERN_CONFIG["StovePipe"]
         index = self.graph_index
 
-        # 1. Kikeressük az Alrendszereket (Subsystems) vagy jelentésteli főmodulokat
+        def module_payload(vertex_idx: int) -> dict:
+            attrs = self.graph.vs[vertex_idx].attributes()
+            return {
+                "module_id": vertex_idx,
+                "id": attrs.get("id", vertex_idx),
+                "name": attrs.get("name") or attrs.get("label") or attrs.get("id") or str(vertex_idx),
+            }
+
         subsystem_ids = get_subsystem_scope_modules(self.graph)
         if not subsystem_ids:
             # Fallback: Ha nincsenek dedikált alrendszerek, vegyük a legfelső szintű kód-hordozó modulokat
@@ -689,6 +702,10 @@ class StovePipeSystemAntiPattern(BaseAntiPattern):
                 "risk": 0.0,
                 "scope": "project",
                 "detected_on_modules": [],
+                "detected_on_module_ids": [],
+                "affected_node_ids": [],
+                "affected_edge_specs": [],
+                "include_edges_between_nodes": False,
                 "details": {
                     "s_density": 0.0,
                     "s_adhoc": 0.0,
@@ -771,7 +788,6 @@ class StovePipeSystemAntiPattern(BaseAntiPattern):
 
             # Célpont logikai egységének feloldása
             tgt_entity = resolve_logical_unit(tgt_node)
-
             if tgt_entity is not None:
                 target_entities_by_pair[pair].add(tgt_entity)
                 all_targets.add(tgt_entity)
@@ -812,7 +828,12 @@ class StovePipeSystemAntiPattern(BaseAntiPattern):
         risk = (w_density * s_density + w_adhoc * s_adhoc) * s_boundary_abs
 
         point_to_point_pairs = [
-            {"source_module_id": src, "target_module_id": tgt}
+            {
+                "source_module_id": src,
+                "target_module_id": tgt,
+                "source_module_name": module_payload(src)["name"],
+                "target_module_name": module_payload(tgt)["name"],
+            }
             for src, tgt in sorted(inter_subsystem_edges)
         ]
 
@@ -823,8 +844,7 @@ class StovePipeSystemAntiPattern(BaseAntiPattern):
             "risk": risk,
             "scope": "project",
             "detected_on_modules": [
-                {"module_id": sys_id, "id": sys_id}
-                for sys_id in affected_subsystem_list
+                module_payload(sys_id) for sys_id in affected_subsystem_list
             ],
             "detected_on_module_ids": affected_subsystem_list,
             "affected_node_ids": affected_subsystem_list,
@@ -849,7 +869,6 @@ class StovePipeSystemAntiPattern(BaseAntiPattern):
                 "point_to_point_pairs": point_to_point_pairs,
             },
         }
-
 
 class SwissArmyKnifeAntiPattern(BaseAntiPattern):
     def detect(self) -> list[int]:

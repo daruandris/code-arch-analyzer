@@ -273,6 +273,47 @@ class AnalyzerService:
     # GRAPH PROCESSING
     # ==========================================
 
+    def _infer_source_module_id(self, node: dict, rel_path: str) -> str:
+        """
+        Resolve the real containing module ID for an import node.
+
+        Why this exists:
+        - several parsers do not always populate `module_id` on import nodes
+        - using `rel_path` as fallback creates synthetic UNKNOWN vertices in GraphBuilder
+        because `rel_path` is often not an actual graph node id
+        - those UNKNOWN vertices then pollute subsystem detection and global antipatterns
+        """
+        explicit_module_id = node.get("module_id")
+        if explicit_module_id and explicit_module_id in {
+            n["id"] for n in self._graph_builder.get_nodes()
+        }:
+            return explicit_module_id
+
+        node_id = node.get("id", "")
+        if "@" in node_id:
+            candidate = node_id.split("@", 1)[0]
+            if candidate in {n["id"] for n in self._graph_builder.get_nodes()}:
+                return candidate
+
+        # Fallback 1: exact rel_path only if it really exists as a graph node
+        existing_ids = {n["id"] for n in self._graph_builder.get_nodes()}
+        if rel_path in existing_ids:
+            return rel_path
+
+        # Fallback 2: find the deepest module whose id is a prefix of the node id
+        module_candidates = [
+            n["id"]
+            for n in self._graph_builder.get_nodes()
+            if n.get("type") == "module" and node_id.startswith(f"{n['id']}@")
+        ]
+        if module_candidates:
+            return max(module_candidates, key=len)
+
+        # Final fallback: if nothing better exists, keep the explicit value if present,
+        # otherwise rel_path. This should be rare after the prefixes above.
+        return explicit_module_id or rel_path
+
+
     def _register_result(self, result: dict):
         rel_path = result["rel_path"]
         dir_path = result["dir_path"]
@@ -280,15 +321,16 @@ class AnalyzerService:
         for node in result.get("nodes", []):
             self._graph_builder.add_node(node["id"], node["type"], **node)
 
-            # Dictionary setdefault allows elegant nested dictionary assignments
             if node.get("is_exported"):
                 self.export_registry.setdefault(rel_path, {})[node["name"]] = node["id"]
 
             if node["type"] == "import":
+                source_module_id = self._infer_source_module_id(node, rel_path)
+
                 self.pending_imports.append(
                     {
                         "node_id": node["id"],
-                        "source_module_id": node.get("module_id", rel_path),
+                        "source_module_id": source_module_id,
                         "dir_path": dir_path,
                         "source": node.get("import_source"),
                         "names": node.get("imported_names", []),

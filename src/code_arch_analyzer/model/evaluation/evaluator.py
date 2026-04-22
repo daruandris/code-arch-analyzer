@@ -425,16 +425,14 @@ class Evaluator:
         for frontend_name, internal_name in local_mapping.items():
             occurrences = self._node_antipattern_details.get(internal_name, []) or []
             selection = self._merge_occurrence_details(occurrences)
-            affected_ids = selection[
-                "node_ids"
-            ] or self._node_antipattern_occurrences.get(internal_name, [])
+            affected_ids = selection["node_ids"] or self._node_antipattern_occurrences.get(
+                internal_name, []
+            )
             affected_edges = selection["edge_specs"]
             details[frontend_name] = {
                 "id": frontend_name,
                 "label": ANTIPATTERN_LABELS.get(frontend_name, frontend_name),
-                "violated": len(
-                    self._node_antipattern_occurrences.get(internal_name, [])
-                )
+                "violated": len(self._node_antipattern_occurrences.get(internal_name, []))
                 > 0,
                 "risk": float(
                     len(self._node_antipattern_occurrences.get(internal_name, []))
@@ -461,11 +459,72 @@ class Evaluator:
             "Global_Spaghetti": "AntiPattern_Spaghetti",
             "Global_StovePipe": "AntiPattern_StovePipe",
         }
+
+        def _normalize_global_raw_result(raw_result: dict, affected_ids: list[int]) -> dict:
+            raw = dict(raw_result or {})
+
+            raw["affected_vertex_indices"] = list(affected_ids)
+
+            # Frontendre stabil string ID-k menjenek ki
+            raw["affected_node_ids"] = [
+                self._get_frontend_node_id(vertex_id) for vertex_id in affected_ids
+            ]
+            raw["detected_on_module_ids"] = [
+                self._get_frontend_node_id(vertex_id) for vertex_id in affected_ids
+            ]
+
+            normalized_modules = []
+            for vertex_id in affected_ids:
+                if not (0 <= vertex_id < self.graph.vcount()):
+                    continue
+                v = self.graph.vs[vertex_id]
+                attrs = v.attributes()
+                normalized_modules.append(
+                    {
+                        "module_id": self._get_frontend_node_id(vertex_id),
+                        "vertex_index": vertex_id,
+                        "name": str(
+                            attrs.get("name")
+                            or attrs.get("label")
+                            or self._get_frontend_node_id(vertex_id)
+                        ),
+                    }
+                )
+            raw["detected_on_modules"] = normalized_modules
+
+            normalized_scope_results = []
+            for item in raw_result.get("scope_results", []) or []:
+                module_vertex_index = item.get("module_id")
+                if (
+                    isinstance(module_vertex_index, int)
+                    and 0 <= module_vertex_index < self.graph.vcount()
+                ):
+                    module_vertex = self.graph.vs[module_vertex_index]
+                    module_name = str(
+                        module_vertex.attributes().get("name")
+                        or module_vertex.attributes().get("label")
+                        or self._get_frontend_node_id(module_vertex_index)
+                    )
+                    normalized_scope_results.append(
+                        {
+                            **item,
+                            "module_vertex_index": module_vertex_index,
+                            "module_id": self._get_frontend_node_id(module_vertex_index),
+                            "module_name": module_name,
+                        }
+                    )
+                else:
+                    normalized_scope_results.append(item)
+
+            raw["scope_results"] = normalized_scope_results
+            return raw
+
         for frontend_name, internal_name in global_mapping.items():
             raw_result = self._global_antipattern_results.get(internal_name, {})
             selection = self._build_global_antipattern_selection(raw_result)
             affected_ids = selection["node_ids"]
             affected_edges = selection["edge_specs"]
+
             details[frontend_name] = {
                 "id": frontend_name,
                 "label": ANTIPATTERN_LABELS.get(frontend_name, frontend_name),
@@ -480,8 +539,9 @@ class Evaluator:
                 "affected_edge_count": len(affected_edges),
                 "affected_edges": affected_edges,
                 "highlight": self._build_highlight_payload(selection),
-                "raw": raw_result,
+                "raw": _normalize_global_raw_result(raw_result, affected_ids),
             }
+
         return details
 
     def _build_group_details(

@@ -100,6 +100,7 @@ DEFAULT_EXCLUDES = [
     # "build",
     "out",
     "*.min.js",
+    "*.min.ts",
     "*.bundle.js",
     "*.test.js",
     "*.spec.js",

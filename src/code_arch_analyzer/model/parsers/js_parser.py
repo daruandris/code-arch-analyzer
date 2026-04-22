@@ -368,13 +368,18 @@ class JSParser(BaseParser):
         }
 
     def _get_node_name(self, node: Node) -> str | None:
-        if node.type in ("identifier", "property_identifier", "type_identifier"):
-            return node.text.decode("utf8")
+        if not node:
+            return None
+
+        if node.type in ("identifier", "property_identifier", "type_identifier", "private_property_identifier"):
+            text = node.text.decode("utf8").strip()
+            return text or None
 
         if node.type == "member_expression":
             prop = node.child_by_field_name("property")
             if prop:
-                return prop.text.decode("utf8")
+                text = prop.text.decode("utf8").strip()
+                return text or None
 
         if node.type == "assignment_expression":
             left = node.child_by_field_name("left")
@@ -382,22 +387,32 @@ class JSParser(BaseParser):
                 return self._get_node_name(left)
 
         if node.type in ("public_field_definition", "field_definition"):
-            name_node = node.child_by_field_name("name") or node.child_by_field_name(
-                "property"
-            )
+            name_node = node.child_by_field_name("name") or node.child_by_field_name("property")
             if name_node:
-                return name_node.text.decode("utf8")
+                text = name_node.text.decode("utf8").strip()
+                return text or None
 
         name_node = node.child_by_field_name("name")
         if name_node:
-            return name_node.text.decode("utf8")
+            text = name_node.text.decode("utf8").strip()
+            return text or None
 
         for child in node.children:
-            if child.type in ("identifier", "property_identifier", "type_identifier"):
-                return child.text.decode("utf8")
+            if child.type in ("identifier", "property_identifier", "type_identifier", "private_property_identifier"):
+                text = child.text.decode("utf8").strip()
+                if text:
+                    return text
 
-        return node.text.decode("utf8") if node else None
+        # Ne engedjünk át több soros / teljes kifejezéses fallback neveket.
+        raw_text = node.text.decode("utf8").strip()
+        if not raw_text:
+            return None
 
+        if "\n" in raw_text or len(raw_text) > 120:
+            return f"anon_{node.type}_{node.id}"
+
+        return raw_text
+    
     def _get_import_name(self, node: Node) -> str | None:
         if node.type == "identifier":
             return node.text.decode("utf8")
