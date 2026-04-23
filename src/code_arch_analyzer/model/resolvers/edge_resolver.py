@@ -40,6 +40,7 @@ class EdgeResolver:
                     imp, target_rel_path, export_registry, graph_builder
                 )
             else:
+                imp["normalized_source"] = target_rel_path if target_rel_path else imp["source"]
                 self._handle_external_import(imp, graph_builder)
 
         self._resolve_dynamic_edges(graph_builder)
@@ -485,7 +486,7 @@ class EdgeResolver:
                 )
 
     def _handle_external_import(self, imp, graph_builder):
-        lib_name = imp["source"]
+        lib_name = imp.get("normalized_source", imp["source"])
         mod_id = self._get_or_create_ext_module(lib_name, graph_builder)
         source_module_id = imp["source_module_id"]
 

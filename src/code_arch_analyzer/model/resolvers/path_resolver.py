@@ -16,7 +16,6 @@ class PathResolver:
         """
         Attempts to resolve an import string to a relative path within the project root.
         """
-        # Gyorsítótár ellenőrzése
         cache_key = (current_dir, import_source)
         if cache_key in self._resolution_cache:
             return self._resolution_cache[cache_key]
@@ -35,8 +34,19 @@ class PathResolver:
             if full_path_norm.startswith(proj_root_norm):
                 rel_path = self._file_system.relpath(full_path_norm, proj_root_norm)
                 result = rel_path.replace("\\", "/")
+        elif import_source.startswith("."):
+            # ÚJ: Lexikális normalizálás relatív importokra, ha a fájl nincs beolvasva
+            abs_fallback = self._file_system.normpath(self._file_system.join_path(current_dir, import_source))
+            
+            # ESM/TypeScript .js import hack levágása a normalizáláshoz
+            if abs_fallback.endswith(".js"):
+                abs_fallback = abs_fallback[:-3]
+                
+            if abs_fallback.startswith(proj_root_norm):
+                result = self._file_system.relpath(abs_fallback, proj_root_norm).replace("\\", "/")
+            else:
+                result = abs_fallback.replace("\\", "/")
 
-        # Eredmény mentése a gyorsítótárba
         self._resolution_cache[cache_key] = result
         return result
 
@@ -77,20 +87,21 @@ class PathResolver:
         """
         Iterates through the generated base paths and attempts to find an exact file,
         a file with a supported extension, or a directory acting as a module.
-        Returns the first match.
         """
         for base_path in base_paths:
-            # 1. Check for exact match
             if self._file_system.is_file(base_path):
                 return base_path
 
-            # 2. Check with supported extensions
+            # ÚJ: ESM workaround - ha .js-re végződik, vegyük le, és próbáljuk a TS kiterjesztésekkel!
+            clean_base_path = base_path
+            if base_path.endswith('.js'):
+                clean_base_path = base_path[:-3]
+
             for ext in self.supported_extensions:
-                candidate = base_path + ext
+                candidate = clean_base_path + ext
                 if self._file_system.is_file(candidate):
                     return candidate
 
-            # 3. Check if it's a directory containing __init__ or index files
             if self._file_system.is_dir(base_path):
                 dir_match = self._check_directory_for_module(base_path)
                 if dir_match:

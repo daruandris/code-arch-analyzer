@@ -1,4 +1,4 @@
-import { EDGE_LABEL_GROUPS, PRESETS, TYPES } from "../app/configShared.js";
+import { EDGE_LABEL_GROUPS, PRESETS, TYPES, WEIGHTED_EDGE_TYPES } from "../app/configShared.js";
 
 const TYPE_LOOKUPS = {
 	module: new Set([...TYPES.MODULES, "extmodule"]),
@@ -107,8 +107,9 @@ export class GraphFilter {
 				continue;
 
 			const edgeKey = `${sourceRep}_${targetRep}_${label}`;
+			const isWeighted = WEIGHTED_EDGE_TYPES.includes(label);
 			const edgeWeight = Number(edge.data.weight || 1);
-			if (rolledEdges.has(edgeKey)) {
+			if (rolledEdges.has(edgeKey) && isWeighted) {
 				rolledEdges.get(edgeKey).data.weight += edgeWeight;
 			} else {
 				rolledEdges.set(edgeKey, {
@@ -117,7 +118,7 @@ export class GraphFilter {
 						source: sourceRep,
 						target: targetRep,
 						label,
-						weight: edgeWeight,
+						weight: isWeighted ? edgeWeight : 1,
 					},
 				});
 			}
@@ -157,6 +158,23 @@ export class GraphFilter {
 			visibleNodeIds,
 		);
 		if (fallbackVisibleAncestor) return fallbackVisibleAncestor;
+
+		let current = String(nodeId);
+		while (current) {
+			const node = this.nodeById.get(current);
+			if (node) {
+				const isVisibleType = isNodeVisibleByToggles(node.data.type, toggles);
+				const matchesDisplay = !displayLevel || TYPE_LOOKUPS[displayLevel]?.has(node.data.type);
+
+				// Ha találtunk egy megfelelő szülőt, azt adjuk vissza boundary-ként
+				if (isVisibleType && matchesDisplay) {
+					if (this._allowBoundaryNode(current, "ALL", focusNodes, toggles)) {
+						return current;
+					}
+				}
+			}
+			current = this.parentMap.get(current) || null;
+		}
 
 		if (this._allowBoundaryNode(nodeId, "ALL", focusNodes, toggles)) {
 			const node = this.nodeById.get(String(nodeId));
