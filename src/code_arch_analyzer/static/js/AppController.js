@@ -1,11 +1,11 @@
 import { streamAnalyze } from "./api/analyzeApi.js";
+import { AppState } from "./appState.js";
+import { ELEMENT_THRESHOLD, PRESETS } from "./config.js";
 import { GraphFilter } from "./graph/graphFilter.js";
 import { GraphManager } from "./graph/graphManager.js";
 import { normalizeHighlightSelection } from "./graph/highlightSelection.js";
-import { MetricsPanel } from "./metrics/metricsPanel.js";
 import { createMetricsViewModel } from "./metrics/metricsMapper.js";
-import { AppState } from "./appState.js";
-import { ELEMENT_THRESHOLD, PRESETS } from "./config.js";
+import { MetricsPanel } from "./metrics/metricsPanel.js";
 import { UIManager } from "./ui/UIManager.js";
 
 export class AppController {

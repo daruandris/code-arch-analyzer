@@ -1,4 +1,9 @@
-import { EDGE_LABEL_GROUPS, PRESETS, TYPES, WEIGHTED_EDGE_TYPES } from "../config.js";
+import {
+	EDGE_LABEL_GROUPS,
+	PRESETS,
+	TYPES,
+	WEIGHTED_EDGE_TYPES,
+} from "../config.js";
 
 const TYPE_LOOKUPS = {
 	module: new Set([...TYPES.MODULES, "extmodule"]),
@@ -164,7 +169,8 @@ export class GraphFilter {
 			const node = this.nodeById.get(current);
 			if (node) {
 				const isVisibleType = isNodeVisibleByToggles(node.data.type, toggles);
-				const matchesDisplay = !displayLevel || TYPE_LOOKUPS[displayLevel]?.has(node.data.type);
+				const matchesDisplay =
+					!displayLevel || TYPE_LOOKUPS[displayLevel]?.has(node.data.type);
 
 				// Ha találtunk egy megfelelő szülőt, azt adjuk vissza boundary-ként
 				if (isVisibleType && matchesDisplay) {

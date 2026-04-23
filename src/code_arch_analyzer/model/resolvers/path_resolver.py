@@ -36,14 +36,18 @@ class PathResolver:
                 result = rel_path.replace("\\", "/")
         elif import_source.startswith("."):
             # ÚJ: Lexikális normalizálás relatív importokra, ha a fájl nincs beolvasva
-            abs_fallback = self._file_system.normpath(self._file_system.join_path(current_dir, import_source))
-            
+            abs_fallback = self._file_system.normpath(
+                self._file_system.join_path(current_dir, import_source)
+            )
+
             # ESM/TypeScript .js import hack levágása a normalizáláshoz
             if abs_fallback.endswith(".js"):
                 abs_fallback = abs_fallback[:-3]
-                
+
             if abs_fallback.startswith(proj_root_norm):
-                result = self._file_system.relpath(abs_fallback, proj_root_norm).replace("\\", "/")
+                result = self._file_system.relpath(
+                    abs_fallback, proj_root_norm
+                ).replace("\\", "/")
             else:
                 result = abs_fallback.replace("\\", "/")
 
@@ -94,7 +98,7 @@ class PathResolver:
 
             # ÚJ: ESM workaround - ha .js-re végződik, vegyük le, és próbáljuk a TS kiterjesztésekkel!
             clean_base_path = base_path
-            if base_path.endswith('.js'):
+            if base_path.endswith(".js"):
                 clean_base_path = base_path[:-3]
 
             for ext in self.supported_extensions:

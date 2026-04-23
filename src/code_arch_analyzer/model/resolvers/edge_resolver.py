@@ -40,7 +40,9 @@ class EdgeResolver:
                     imp, target_rel_path, export_registry, graph_builder
                 )
             else:
-                imp["normalized_source"] = target_rel_path if target_rel_path else imp["source"]
+                imp["normalized_source"] = (
+                    target_rel_path if target_rel_path else imp["source"]
+                )
                 self._handle_external_import(imp, graph_builder)
 
         self._resolve_dynamic_edges(graph_builder)
