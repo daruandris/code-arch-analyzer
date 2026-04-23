@@ -1,4 +1,4 @@
-import { getScoreState } from "../app/configShared.js";
+import { getScoreState } from "../config.js";
 
 export class MetricsPanel {
 	constructor(container, callbacks = {}) {

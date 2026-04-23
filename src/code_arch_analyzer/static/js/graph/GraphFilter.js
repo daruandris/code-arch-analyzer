@@ -1,4 +1,4 @@
-import { EDGE_LABEL_GROUPS, PRESETS, TYPES, WEIGHTED_EDGE_TYPES } from "../app/configShared.js";
+import { EDGE_LABEL_GROUPS, PRESETS, TYPES, WEIGHTED_EDGE_TYPES } from "../config.js";
 
 const TYPE_LOOKUPS = {
 	module: new Set([...TYPES.MODULES, "extmodule"]),

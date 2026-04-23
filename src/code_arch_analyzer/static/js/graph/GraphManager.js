@@ -1,4 +1,4 @@
-import { getLayoutConfig, getStyleConfig } from "../app/configShared.js";
+import { getLayoutConfig, getStyleConfig } from "../config.js";
 import { normalizeHighlightSelection } from "./highlightSelection.js";
 
 export class GraphManager {
