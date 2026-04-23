@@ -313,7 +313,6 @@ class AnalyzerService:
         # otherwise rel_path. This should be rare after the prefixes above.
         return explicit_module_id or rel_path
 
-
     def _register_result(self, result: dict):
         rel_path = result["rel_path"]
         dir_path = result["dir_path"]

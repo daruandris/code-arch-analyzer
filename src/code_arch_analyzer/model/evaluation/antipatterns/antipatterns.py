@@ -302,9 +302,9 @@ class _ScopedAntiPattern(BaseAntiPattern):
 
         detected_on_modules = [
             {
-                "id": self.graph.vs[result["module_id"]].attributes().get(
-                    "id", result["module_id"]
-                ),
+                "id": self.graph.vs[result["module_id"]]
+                .attributes()
+                .get("id", result["module_id"]),
                 "module_id": result["module_id"],
                 "name": result["module_name"],
                 "risk": result["risk"],
@@ -328,6 +328,7 @@ class _ScopedAntiPattern(BaseAntiPattern):
             "include_edges_between_nodes": False,
             "scope_results": scope_results,
         }
+
 
 class FunctionalDecompositionAntiPattern(_ScopedAntiPattern):
     def detect(self) -> dict:
@@ -679,7 +680,10 @@ class StovePipeSystemAntiPattern(BaseAntiPattern):
             return {
                 "module_id": vertex_idx,
                 "id": attrs.get("id", vertex_idx),
-                "name": attrs.get("name") or attrs.get("label") or attrs.get("id") or str(vertex_idx),
+                "name": attrs.get("name")
+                or attrs.get("label")
+                or attrs.get("id")
+                or str(vertex_idx),
             }
 
         subsystem_ids = get_subsystem_scope_modules(self.graph)
@@ -869,6 +873,7 @@ class StovePipeSystemAntiPattern(BaseAntiPattern):
                 "point_to_point_pairs": point_to_point_pairs,
             },
         }
+
 
 class SwissArmyKnifeAntiPattern(BaseAntiPattern):
     def detect(self) -> list[int]:

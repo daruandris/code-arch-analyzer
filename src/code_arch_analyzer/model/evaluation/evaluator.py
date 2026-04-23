@@ -425,14 +425,16 @@ class Evaluator:
         for frontend_name, internal_name in local_mapping.items():
             occurrences = self._node_antipattern_details.get(internal_name, []) or []
             selection = self._merge_occurrence_details(occurrences)
-            affected_ids = selection["node_ids"] or self._node_antipattern_occurrences.get(
-                internal_name, []
-            )
+            affected_ids = selection[
+                "node_ids"
+            ] or self._node_antipattern_occurrences.get(internal_name, [])
             affected_edges = selection["edge_specs"]
             details[frontend_name] = {
                 "id": frontend_name,
                 "label": ANTIPATTERN_LABELS.get(frontend_name, frontend_name),
-                "violated": len(self._node_antipattern_occurrences.get(internal_name, []))
+                "violated": len(
+                    self._node_antipattern_occurrences.get(internal_name, [])
+                )
                 > 0,
                 "risk": float(
                     len(self._node_antipattern_occurrences.get(internal_name, []))
@@ -460,7 +462,9 @@ class Evaluator:
             "Global_StovePipe": "AntiPattern_StovePipe",
         }
 
-        def _normalize_global_raw_result(raw_result: dict, affected_ids: list[int]) -> dict:
+        def _normalize_global_raw_result(
+            raw_result: dict, affected_ids: list[int]
+        ) -> dict:
             raw = dict(raw_result or {})
 
             raw["affected_vertex_indices"] = list(affected_ids)
@@ -509,7 +513,9 @@ class Evaluator:
                         {
                             **item,
                             "module_vertex_index": module_vertex_index,
-                            "module_id": self._get_frontend_node_id(module_vertex_index),
+                            "module_id": self._get_frontend_node_id(
+                                module_vertex_index
+                            ),
                             "module_name": module_name,
                         }
                     )

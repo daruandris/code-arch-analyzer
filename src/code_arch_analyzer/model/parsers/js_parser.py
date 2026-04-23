@@ -371,7 +371,12 @@ class JSParser(BaseParser):
         if not node:
             return None
 
-        if node.type in ("identifier", "property_identifier", "type_identifier", "private_property_identifier"):
+        if node.type in (
+            "identifier",
+            "property_identifier",
+            "type_identifier",
+            "private_property_identifier",
+        ):
             text = node.text.decode("utf8").strip()
             return text or None
 
@@ -387,7 +392,9 @@ class JSParser(BaseParser):
                 return self._get_node_name(left)
 
         if node.type in ("public_field_definition", "field_definition"):
-            name_node = node.child_by_field_name("name") or node.child_by_field_name("property")
+            name_node = node.child_by_field_name("name") or node.child_by_field_name(
+                "property"
+            )
             if name_node:
                 text = name_node.text.decode("utf8").strip()
                 return text or None
@@ -398,7 +405,12 @@ class JSParser(BaseParser):
             return text or None
 
         for child in node.children:
-            if child.type in ("identifier", "property_identifier", "type_identifier", "private_property_identifier"):
+            if child.type in (
+                "identifier",
+                "property_identifier",
+                "type_identifier",
+                "private_property_identifier",
+            ):
                 text = child.text.decode("utf8").strip()
                 if text:
                     return text
@@ -412,7 +424,7 @@ class JSParser(BaseParser):
             return f"anon_{node.type}_{node.id}"
 
         return raw_text
-    
+
     def _get_import_name(self, node: Node) -> str | None:
         if node.type == "identifier":
             return node.text.decode("utf8")
