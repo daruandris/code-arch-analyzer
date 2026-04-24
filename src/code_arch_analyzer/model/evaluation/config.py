@@ -98,7 +98,7 @@ QUALITY_ATTRIBUTE_CONFIG = {
         "P_ClustCost": 0.4,
     },
     "P3_OODesignQuality": {"P_TCC": 0.4, "P_LCOM4": 0.3, "P_D": 0.3},
-    "P4_DefectProneness": {"P_Degeneracy": 0.4, "P_PC": 0.6},
+    "P4_Resilience": {"P_Degeneracy": 0.4, "P_PC": 0.6},
 }
 
 ANTIPATTERN_CONFIG = {
@@ -198,21 +198,21 @@ GROUP_DEFINITIONS = {
     "P1_Modularity": {
         "title": "Modularity",
         "description": "A rendszer tagoltsága, függőségi szerkezete és moduláris leválaszthatósága.",
-        "metrics": ["P_Q", "P_MQ", "P_ClustCost"],
+        "metrics": list(QUALITY_ATTRIBUTE_CONFIG["P1_Modularity"].keys()),
         "penalties": [],
         "rules": [],
     },
     "P2_StructuralComplexity": {
         "title": "Structural complexity",
         "description": "A szerkezet bonyolultsága és a kapcsolatok összetettsége.",
-        "metrics": ["P_PC", "P_ClustCoef", "P_ClustCost"],
+        "metrics": list(QUALITY_ATTRIBUTE_CONFIG["P2_StructuralComplexity"].keys()),
         "penalties": ["Metric_CBO", "Metric_RFC", "Metric_NOM"],
         "rules": [],
     },
     "P3_OODesignQuality": {
         "title": "OO design quality",
         "description": "Kohézió, felelősségszétválasztás és objektumorientált tervezési minőség.",
-        "metrics": ["P_TCC", "P_LCOM4", "P_D"],
+        "metrics": list(QUALITY_ATTRIBUTE_CONFIG["P3_OODesignQuality"].keys()),
         "penalties": [
             "Metric_DIT",
             "Metric_NOC",
@@ -222,10 +222,10 @@ GROUP_DEFINITIONS = {
         ],
         "rules": ["Rule_DIP", "Rule_ISP", "Rule_LoD"],
     },
-    "P4_DefectProneness": {
-        "title": "Defect-proneness",
-        "description": "Hálózati sérülékenység, architekturális torzulások és hibaterjedési kockázat.",
-        "metrics": ["P_Degeneracy", "P_PC"],
+    "P4_Resilience": {
+        "title": "Resilience",
+        "description": "A rendszer ellenállóképessége hibaterjedéssel, ciklikus függőségekkel és strukturális törékenységgel szemben.",
+        "metrics": list(QUALITY_ATTRIBUTE_CONFIG["P4_Resilience"].keys()),
         "penalties": ["Rule_ADP", "Rule_SDP"],
         "rules": ["Rule_ADP", "Rule_SDP"],
     },

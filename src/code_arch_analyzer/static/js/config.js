@@ -225,10 +225,10 @@ export const SUMMARY_GROUPS = [
 		rules: ["Rule_DIP", "Rule_ISP", "Rule_LoD"],
 	},
 	{
-		id: "P4_DefectProneness",
-		title: "Defect-Proneness",
+		id: "P4_Resilience",
+		title: "Resilience",
 		description:
-			"Hálózati sérülékenység, architekturális torzulások és hibaterjedési kockázat.",
+			"A rendszer ellenállóképessége hibaterjedéssel, ciklikus függőségekkel és strukturális törékenységgel szemben.",
 		metrics: ["P_Degeneracy", "P_PC"],
 		penalties: ["Rule_ADP", "Rule_SDP"],
 		rules: ["Rule_ADP", "Rule_SDP"],

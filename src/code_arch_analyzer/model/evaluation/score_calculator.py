@@ -627,12 +627,10 @@ class ScoreCalculator:
         attenuation = 1.0 - min(1.0, penalty_sum)
         return max(0.0, min(100.0, p3_base * attenuation))
 
-    def calculate_p4_defect_proneness(
+    def calculate_p4_resilience(
         self, apply_criticality: bool = True
     ) -> float | None:
-        weights = QUALITY_ATTRIBUTE_CONFIG.get(
-            "P4_DefectProneness", {"P_Degeneracy": 0.4, "P_PC": 0.6}
-        )
+        weights = QUALITY_ATTRIBUTE_CONFIG["P4_Resilience"]
         components = [
             (weights["P_Degeneracy"], self.calculate_p_degeneracy()),
             (weights["P_PC"], self.calculate_p_pc()),
@@ -659,23 +657,3 @@ class ScoreCalculator:
         )
         attenuation = 1.0 - min(1.0, penalty_sum)
         return max(0.0, min(100.0, p4_base * attenuation))
-
-    # --- Visszafelé kompatibilis aliasok a régi hívási pontokhoz ---
-
-    def calculate_p2_complexity(self) -> float | None:
-        return self.calculate_p2_structural_complexity(apply_criticality=True)
-
-    def calculate_p3_understandability(self) -> float | None:
-        return self.calculate_p3_oo_design_quality(apply_criticality=True)
-
-    def calculate_p4_reusability(self) -> float | None:
-        return self.calculate_p4_defect_proneness(apply_criticality=True)
-
-    def calculate_p5_adaptability(self) -> float | None:
-        return None
-
-    def calculate_p6_testability(self) -> float | None:
-        return None
-
-    def calculate_p7_resilience(self) -> float | None:
-        return None

@@ -587,11 +587,9 @@ class Evaluator:
             }
         return group_details, rule_details, antipattern_details
 
-    def get_frontend_metrics(self) -> dict:
-        self.score_calculator.refresh_criticality_cache()
+    def _build_percentage_scores(self) -> dict:
         sc = self.score_calculator
-
-        percentages = {
+        return {
             "P_ClustCoef": sc.calculate_p_clustcoef(),
             "P_LCOM4": sc.calculate_p_lcom4(),
             "P_TCC": sc.calculate_p_tcc(),
@@ -603,14 +601,8 @@ class Evaluator:
             "P_Q": sc.calculate_p_q(),
         }
 
-        rules_status = {
-            rule_name: self.graph[f"{rule_name}_passed"]
-            if f"{rule_name}_passed" in self.graph.attributes()
-            else False
-            for rule_name in self.rules
-        }
-
-        penalties = {
+    def _build_penalties(self) -> dict:
+        return {
             "Metric_CBO": self._build_penalty_bundle(
                 "CBO", metric_threshold=THRESHOLDS["CBO_max"], node_types=["class"]
             ),
@@ -639,7 +631,31 @@ class Evaluator:
             "Rule_LoD": self._build_penalty_bundle("Rule_LoD", node_types=["class"]),
         }
 
-        antipatterns = {
+    def _build_group_scores(
+        self, *, apply_criticality: bool = True, store_on_graph: bool = True
+    ) -> dict:
+        sc = self.score_calculator
+        groups = {
+            "P1_Modularity": sc.calculate_p1_modularity(),
+            "P2_StructuralComplexity": sc.calculate_p2_structural_complexity(
+                apply_criticality=apply_criticality
+            ),
+            "P3_OODesignQuality": sc.calculate_p3_oo_design_quality(
+                apply_criticality=apply_criticality
+            ),
+            "P4_Resilience": sc.calculate_p4_resilience(
+                apply_criticality=apply_criticality
+            ),
+        }
+
+        if store_on_graph:
+            for key, value in groups.items():
+                self.graph[key] = value
+
+        return groups
+
+    def _build_raw_antipattern_summary(self) -> dict:
+        return {
             "Global_FunctionalDecomp": self._global_antipattern_results.get(
                 "AntiPattern_FunctionalDecomp", {"violated": False, "risk": 0.0}
             ),
@@ -660,50 +676,127 @@ class Evaluator:
             ),
         }
 
-        attributes = {
-            "P1_Modularity": sc.calculate_p1_modularity(),
-            "P2_StructuralComplexity": sc.calculate_p2_structural_complexity(
-                apply_criticality=True
-            ),
-            "P3_OODesignQuality": sc.calculate_p3_oo_design_quality(
-                apply_criticality=True
-            ),
-            "P4_DefectProneness": sc.calculate_p4_defect_proneness(
-                apply_criticality=True
-            ),
-        }
-        for key, value in attributes.items():
-            self.graph[key] = value
+    def _compact_penalties(self, penalties: dict) -> dict:
+        compact = {}
+        for penalty_id, bundle in penalties.items():
+            compact[penalty_id] = {
+                "value": self._to_float(bundle.get("with_criticality")),
+                "baseline": self._to_float(bundle.get("without_criticality")),
+            }
+        return compact
 
-        attributes_without_criticality = {
-            "P1_Modularity": sc.calculate_p1_modularity(),
-            "P2_StructuralComplexity": sc.calculate_p2_structural_complexity(
-                apply_criticality=False
+    def _build_frontend_rules(self, penalties: dict) -> dict:
+        full_details = self._build_rule_details(penalties)
+        compact = {}
+
+        for rule_id, detail in full_details.items():
+            penalty = detail.get("penalty") or {}
+            penalty_value = (
+                self._to_float(penalty.get("with_criticality"))
+                if isinstance(penalty, dict)
+                else self._to_float(penalty)
+            )
+
+            compact[rule_id] = {
+                "passed": bool(detail.get("passed", False)),
+                "penalty": penalty_value,
+                "affected_node_count": int(detail.get("affected_node_count", 0) or 0),
+                "affected_edge_count": int(detail.get("affected_edge_count", 0) or 0),
+                "highlight": detail.get(
+                    "highlight",
+                    {
+                        "node_ids": [],
+                        "edge_specs": [],
+                        "include_edges_between_nodes": False,
+                    },
+                ),
+            }
+
+        return compact
+
+    def _build_frontend_antipatterns(self, antipatterns: dict) -> dict:
+        full_details = self._build_antipattern_details(antipatterns)
+        compact = {}
+
+        for antipattern_id, detail in full_details.items():
+            item = {
+                "violated": bool(detail.get("violated", False)),
+                "risk": self._to_float(detail.get("risk")),
+                "affected_node_count": int(detail.get("affected_node_count", 0) or 0),
+                "affected_edge_count": int(detail.get("affected_edge_count", 0) or 0),
+                "highlight": detail.get(
+                    "highlight",
+                    {
+                        "node_ids": [],
+                        "edge_specs": [],
+                        "include_edges_between_nodes": False,
+                    },
+                ),
+            }
+
+            if "count" in detail:
+                item["count"] = int(detail.get("count", 0) or 0)
+
+            if "scope" in detail:
+                item["scope"] = detail.get("scope") or "project"
+
+            compact[antipattern_id] = item
+
+        return compact
+
+    def get_frontend_metrics(self) -> dict:
+        self.score_calculator.refresh_criticality_cache()
+
+        metrics = self._build_percentage_scores()
+        penalties = self._build_penalties()
+        antipatterns = self._build_raw_antipattern_summary()
+
+        return {
+            "schema_version": 2,
+            "groups": self._build_group_scores(
+                apply_criticality=True, store_on_graph=True
             ),
-            "P3_OODesignQuality": sc.calculate_p3_oo_design_quality(
-                apply_criticality=False
+            "metrics": metrics,
+            "penalties": self._compact_penalties(penalties),
+            "rules": self._build_frontend_rules(penalties),
+            "antipatterns": self._build_frontend_antipatterns(antipatterns),
+            "top_critical_modules": self.score_calculator.get_top_critical_modules(
+                limit=5
             ),
-            "P4_DefectProneness": sc.calculate_p4_defect_proneness(
-                apply_criticality=False
-            ),
+            "metadata": {
+                "node_count": self.graph.vcount(),
+                "edge_count": self.graph.ecount(),
+            },
         }
 
-        top_critical_modules = sc.get_top_critical_modules(limit=5)
+    def get_debug_metrics(self) -> dict:
+        self.score_calculator.refresh_criticality_cache()
+
+        metrics = self._build_percentage_scores()
+        penalties = self._build_penalties()
+        antipatterns = self._build_raw_antipattern_summary()
+        groups = self._build_group_scores(apply_criticality=True, store_on_graph=True)
+        groups_without_criticality = self._build_group_scores(
+            apply_criticality=False, store_on_graph=False
+        )
 
         group_details, rule_details, antipattern_details = self._build_group_details(
-            percentages, penalties, antipatterns
+            metrics, penalties, antipatterns
         )
+
         return {
-            "percentages": percentages,
-            "rules": rules_status,
+            "schema_version": 2,
+            "metrics": metrics,
             "penalties": penalties,
             "antipatterns": antipatterns,
-            "attributes": attributes,
-            "attributes_without_criticality": attributes_without_criticality,
+            "groups": groups,
+            "groups_without_criticality": groups_without_criticality,
             "rule_details": rule_details,
             "antipattern_details": antipattern_details,
             "group_details": group_details,
-            "top_critical_modules": top_critical_modules,
+            "top_critical_modules": self.score_calculator.get_top_critical_modules(
+                limit=5
+            ),
             "metadata": {
                 "node_count": self.graph.vcount(),
                 "edge_count": self.graph.ecount(),
