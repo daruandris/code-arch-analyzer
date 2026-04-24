@@ -11,8 +11,12 @@ def write_file(root: Path, rel: str, text: str) -> None:
     path.write_text(text.strip() + "\n", encoding="utf-8")
 
 
-def test_python_passthrough_module_is_collapsed_but_real_parent_is_kept(analyzer_cls, tmp_path):
-    write_file(tmp_path, "src/pkg/feature/core.py", "VALUE = 1\n\ndef run(): return VALUE")
+def test_python_passthrough_module_is_collapsed_but_real_parent_is_kept(
+    analyzer_cls, tmp_path
+):
+    write_file(
+        tmp_path, "src/pkg/feature/core.py", "VALUE = 1\n\ndef run(): return VALUE"
+    )
     write_file(tmp_path, "src/pkg/other/extra.py", "EXTRA = 2")
 
     graph = analyze_project(analyzer_cls, tmp_path)
@@ -25,8 +29,12 @@ def test_python_passthrough_module_is_collapsed_but_real_parent_is_kept(analyzer
     graph.assert_node(node_type="function", name="run")
 
 
-def test_javascript_passthrough_module_is_collapsed_and_import_edge_survives(analyzer_cls, tmp_path):
-    write_file(tmp_path, "src/pkg/feature/helper.js", "export function helper() { return 1; }")
+def test_javascript_passthrough_module_is_collapsed_and_import_edge_survives(
+    analyzer_cls, tmp_path
+):
+    write_file(
+        tmp_path, "src/pkg/feature/helper.js", "export function helper() { return 1; }"
+    )
     write_file(
         tmp_path,
         "src/pkg/feature/core.js",
@@ -50,7 +58,9 @@ def test_javascript_passthrough_module_is_collapsed_and_import_edge_survives(ana
     )
 
 
-def test_typescript_real_parent_module_with_two_children_is_not_collapsed(analyzer_cls, tmp_path):
+def test_typescript_real_parent_module_with_two_children_is_not_collapsed(
+    analyzer_cls, tmp_path
+):
     write_file(tmp_path, "src/pkg/a/core.ts", "export const A = 1;")
     write_file(tmp_path, "src/pkg/b/core.ts", "export const B = 2;")
 
@@ -62,7 +72,9 @@ def test_typescript_real_parent_module_with_two_children_is_not_collapsed(analyz
     graph.assert_no_node(node_type="module", name="src")
 
 
-def test_cpp_namespace_only_uses_namespace_module_and_merges_same_namespace(analyzer_cls, tmp_path):
+def test_cpp_namespace_only_uses_namespace_module_and_merges_same_namespace(
+    analyzer_cls, tmp_path
+):
     write_file(
         tmp_path,
         "a.cpp",
@@ -94,7 +106,9 @@ def test_cpp_namespace_only_uses_namespace_module_and_merges_same_namespace(anal
     )
 
 
-def test_cpp_file_with_namespace_and_global_code_keeps_global_file_module(analyzer_cls, tmp_path):
+def test_cpp_file_with_namespace_and_global_code_keeps_global_file_module(
+    analyzer_cls, tmp_path
+):
     write_file(
         tmp_path,
         "mixed.cpp",
@@ -117,7 +131,9 @@ def test_cpp_file_with_namespace_and_global_code_keeps_global_file_module(analyz
     graph.assert_node(node_type="function", name="outside")
 
 
-def test_cpp_header_source_logical_module_and_include_import_edge(analyzer_cls, tmp_path):
+def test_cpp_header_source_logical_module_and_include_import_edge(
+    analyzer_cls, tmp_path
+):
     write_file(
         tmp_path,
         "src/lib/math.hpp",
@@ -197,7 +213,9 @@ def test_java_package_modules_and_import_edge(analyzer_cls, tmp_path):
     )
 
 
-def test_csharp_same_namespace_is_one_module_and_using_import_edge_survives(analyzer_cls, tmp_path):
+def test_csharp_same_namespace_is_one_module_and_using_import_edge_survives(
+    analyzer_cls, tmp_path
+):
     write_file(
         tmp_path,
         "Support/A.cs",

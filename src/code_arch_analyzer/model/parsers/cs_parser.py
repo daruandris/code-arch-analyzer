@@ -280,10 +280,12 @@ class CSParser(BaseParser):
                             (n for n in self._collected_nodes if n["id"] == target_id),
                             None,
                         )
-                        if target_node and target_node["type"] == "interface":
-                            # Ellenőrizzük, hogy az aktuális node (forrás) micsoda
-                            if node.get("type") != "interface":
-                                rel_type = "implements"
+                        if (
+                            target_node
+                            and target_node["type"] == "interface"
+                            and node.get("type") != "interface"
+                        ):
+                            rel_type = "implements"
                     else:
                         target_id = self._ensure_external_node(
                             heritage_name, extra_nodes
@@ -441,9 +443,13 @@ class CSParser(BaseParser):
 
             # Kikeressük a forrás node-ot, hogy lássuk a típusát
             src_node = next((n for n in nodes if n["id"] == new_src), {})
-            
+
             # Csak akkor lesz implements, ha a forrás NEM interface
-            if label == "inherits" and new_trg in interface_ids and src_node.get("type") != "interface":
+            if (
+                label == "inherits"
+                and new_trg in interface_ids
+                and src_node.get("type") != "interface"
+            ):
                 label = "implements"
 
             if new_src == new_trg and label == "imports":

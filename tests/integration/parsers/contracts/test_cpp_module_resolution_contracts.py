@@ -11,7 +11,9 @@ def write_file(root: Path, rel: str, text: str) -> None:
     path.write_text(text.strip() + "\n", encoding="utf-8")
 
 
-def test_cpp_namespace_only_file_creates_namespace_module_not_file_module(analyzer_cls, tmp_path):
+def test_cpp_namespace_only_file_creates_namespace_module_not_file_module(
+    analyzer_cls, tmp_path
+):
     write_file(
         tmp_path,
         "only_namespace.cpp",
@@ -48,7 +50,9 @@ def test_cpp_file_without_namespace_creates_file_module(analyzer_cls, tmp_path):
     graph.assert_node(node_type="function", name="helper")
 
 
-def test_cpp_file_with_namespace_and_global_code_creates_both_modules(analyzer_cls, tmp_path):
+def test_cpp_file_with_namespace_and_global_code_creates_both_modules(
+    analyzer_cls, tmp_path
+):
     write_file(
         tmp_path,
         "mixed.cpp",
