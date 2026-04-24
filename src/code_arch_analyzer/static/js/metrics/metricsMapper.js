@@ -145,7 +145,9 @@ function buildAntipattern(apKey, metrics, nodeIndex, nodeViolations) {
 			label,
 			violated,
 			riskPercent:
-				backendAp?.risk != null ? Number(backendAp.risk) : affectedNodeIds.length,
+				backendAp?.risk != null
+					? Number(backendAp.risk)
+					: affectedNodeIds.length,
 			count: backendAp?.count ?? affectedNodeIds.length,
 			affectedNodeIds,
 			affectedNodeLabels: mapNodeLabels(affectedNodeIds, nodeIndex),
@@ -163,7 +165,7 @@ function buildAntipattern(apKey, metrics, nodeIndex, nodeViolations) {
 	}
 
 	const backendHighlight = normalizeHighlightSelection(backendAp?.highlight);
-	let fallbackIds = backendHighlight?.nodeIds || [];
+	const fallbackIds = backendHighlight?.nodeIds || [];
 
 	if (apKey === "Global_StovePipe" && fallbackIds.length === 0) {
 		for (const id of nodeViolations.get("Rule_DIP") || []) {

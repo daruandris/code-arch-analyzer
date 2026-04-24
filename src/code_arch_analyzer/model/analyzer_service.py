@@ -238,7 +238,7 @@ class AnalyzerService:
                 details=str(e),
             ) from e
 
-    def _evaluate_metrics(self, use_ai : bool, duplication_data: dict | None = None):
+    def _evaluate_metrics(self, use_ai: bool, duplication_data: dict | None = None):
         self._report(70, "Evaluating architectural metrics and rules...")
         try:
             evaluator = Evaluator(self._graph_builder.get_igraph())

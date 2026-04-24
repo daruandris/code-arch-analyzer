@@ -627,9 +627,7 @@ class ScoreCalculator:
         attenuation = 1.0 - min(1.0, penalty_sum)
         return max(0.0, min(100.0, p3_base * attenuation))
 
-    def calculate_p4_resilience(
-        self, apply_criticality: bool = True
-    ) -> float | None:
+    def calculate_p4_resilience(self, apply_criticality: bool = True) -> float | None:
         weights = QUALITY_ATTRIBUTE_CONFIG["P4_Resilience"]
         components = [
             (weights["P_Degeneracy"], self.calculate_p_degeneracy()),
