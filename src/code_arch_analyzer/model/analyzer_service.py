@@ -174,7 +174,7 @@ class AnalyzerService:
 
             # Phase 4: Architektúra kiértékelés (70-80%)
             # Itt adjuk át a duplikációs adatokat az evaluatornak vagy a riportnak
-            self._evaluate_metrics(dup_result)
+            self._evaluate_metrics(use_ai, dup_result)
 
             # Phase 5: JSON stream (85%)
             return self._generate_graph_stream()
@@ -238,11 +238,11 @@ class AnalyzerService:
                 details=str(e),
             ) from e
 
-    def _evaluate_metrics(self, duplication_data: dict | None = None):
+    def _evaluate_metrics(self, use_ai : bool, duplication_data: dict | None = None):
         self._report(70, "Evaluating architectural metrics and rules...")
         try:
             evaluator = Evaluator(self._graph_builder.get_igraph())
-            evaluator.evaluate()
+            evaluator.evaluate(use_ai)
             metrics_payload = evaluator.get_frontend_metrics()
             if duplication_data:
                 metrics_payload["code_duplication"] = duplication_data

@@ -7,13 +7,11 @@ THRESHOLDS = {
     "RFC_max": 40,
     "ISP_NOM_min": 2,
     "ISP_UR_min": 1 / 3,
-    "ClustCost_max_ratio": 0.3,  # Spaghetti detekciónál használt küszöb
+    "ClustCost_max_ratio": 0.3,
     "SwissArmyKnife_Ca_max": 10,
     "LavaFlow_iterations": 5,
 }
 
-# Hátrafelé kompatibilis, lapos paramétertár azoknak a moduloknak,
-# amelyek még nem lettek átírva a strukturált konfigurációra.
 PARAMS = {
     "lambda_cost": 2,
     "node_rank_damping": 0.85,

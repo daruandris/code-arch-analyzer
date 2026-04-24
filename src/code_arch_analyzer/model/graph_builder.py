@@ -164,13 +164,6 @@ class GraphBuilder:
     # GRAPH EXPORT & STREAMING
     # ==========================================
 
-    def build_graph(self) -> Dict[str, List[Dict[str, Any]]]:
-        """Returns the full graph in a Cytoscape.js compatible JSON format."""
-        elements = []
-        for batch in self.build_graph_stream(batch_size=float("inf")):
-            elements.extend(batch["elements"])
-        return {"elements": elements}
-
     def build_graph_stream(self, batch_size: int = 2000):
         """Natív Python objektumok streamelése (Nincs igraph konverziós lassulás)"""
         import_node_ids = {
