@@ -3,7 +3,7 @@ import {
 	PRESETS,
 	TYPES,
 	WEIGHTED_EDGE_TYPES,
-} from "../config.js";
+} from "../config/graphConfig.js";
 
 const TYPE_LOOKUPS = {
 	module: new Set([...TYPES.MODULES, "extmodule"]),
@@ -21,118 +21,123 @@ export class GraphFilter {
 		);
 		this.parentMap = new Map();
 		this.childrenMap = new Map();
-
-		this.edges.forEach((edge) => {
-			const { source, target, label } = edge.data;
-			if (label === "contains") {
-				this.parentMap.set(String(target), String(source));
-				if (!this.childrenMap.has(String(source)))
-					this.childrenMap.set(String(source), []);
-				this.childrenMap.get(String(source)).push(String(target));
-			}
-		});
+		this._buildContainmentMaps();
 	}
 
 	process(config) {
+		const ctx = this._buildContext(config);
+		const visibleNodeIds = this._collectVisibleNodes(ctx);
+		const { resultingContains, rolledEdges } = this._processEdges(ctx, visibleNodeIds);
+		const finalNodes = this.nodes.filter((node) =>
+			visibleNodeIds.has(String(node.data.id)),
+		);
+
+		return [...finalNodes, ...resultingContains, ...rolledEdges.values()];
+	}
+
+	_buildContainmentMaps() {
+		this.edges.forEach((edge) => {
+			const { source, target, label } = edge.data;
+			if (label !== "contains") return;
+
+			const src = String(source);
+			const tgt = String(target);
+			this.parentMap.set(tgt, src);
+			if (!this.childrenMap.has(src)) this.childrenMap.set(src, []);
+			this.childrenMap.get(src).push(tgt);
+		});
+	}
+
+	_buildContext(config) {
 		const preset = PRESETS[config.presetKey] || PRESETS.ALL;
 		const rootModuleId = String(config.rootModuleId || "ALL");
 		const toggles = normalizeToggles(config.toggles);
+		const focusNodes = this._resolveFocusNodes(rootModuleId);
 
-		let focusNodes = new Set(this.nodes.map((node) => String(node.data.id)));
-		if (rootModuleId !== "ALL" && this.nodeById.has(rootModuleId)) {
-			focusNodes = this._getDescendants(rootModuleId);
-			focusNodes.add(rootModuleId);
+		return { preset, rootModuleId, toggles, focusNodes };
+	}
+
+	_resolveFocusNodes(rootModuleId) {
+		if (rootModuleId === "ALL" || !this.nodeById.has(rootModuleId)) {
+			return new Set(this.nodes.map((node) => String(node.data.id)));
 		}
 
+		const focusNodes = this._getDescendants(rootModuleId);
+		focusNodes.add(rootModuleId);
+		return focusNodes;
+	}
+
+	_collectVisibleNodes({ focusNodes, toggles }) {
 		const visibleNodeIds = new Set();
 		for (const node of this.nodes) {
 			const id = String(node.data.id);
 			if (!focusNodes.has(id)) continue;
-			if (isNodeVisibleByToggles(node.data.type, toggles)) {
-				visibleNodeIds.add(id);
-			}
+			if (isNodeVisibleByToggles(node.data.type, toggles)) visibleNodeIds.add(id);
 		}
+		return visibleNodeIds;
+	}
 
+	_processEdges(ctx, visibleNodeIds) {
 		const rolledEdges = new Map();
 		const resultingContains = [];
 
 		for (const edge of this.edges) {
-			const { source, target, label } = edge.data;
-			const src = String(source);
-			const tgt = String(target);
-
-			if (label === "contains") {
-				if (
-					toggles.edges.contains &&
-					visibleNodeIds.has(src) &&
-					visibleNodeIds.has(tgt)
-				) {
-					resultingContains.push(edge);
-				}
+			if (edge.data.label === "contains") {
+				this._appendVisibleContainment(edge, ctx, visibleNodeIds, resultingContains);
 				continue;
 			}
 
-			const group = getEdgeGroup(label);
-			if (!group || !toggles.edges[group]) continue;
-
-			const displayLevel =
-				preset.edgeDisplayLevel[group] || inferDisplayLevel(group, toggles);
-			const sourceRep = this._resolveRepresentative(
-				src,
-				visibleNodeIds,
-				displayLevel,
-				focusNodes,
-				toggles,
-			);
-			const targetRep = this._resolveRepresentative(
-				tgt,
-				visibleNodeIds,
-				displayLevel,
-				focusNodes,
-				toggles,
-			);
-
-			if (!sourceRep || !targetRep || sourceRep === targetRep) continue;
-
-			// Határoló csomópontok engedélyezése (pl. külső modulok, amikre hivatkozunk)
-			if (
-				!visibleNodeIds.has(sourceRep) &&
-				this._allowBoundaryNode(sourceRep, rootModuleId, focusNodes, toggles)
-			) {
-				visibleNodeIds.add(sourceRep);
-			}
-			if (
-				!visibleNodeIds.has(targetRep) &&
-				this._allowBoundaryNode(targetRep, rootModuleId, focusNodes, toggles)
-			) {
-				visibleNodeIds.add(targetRep);
-			}
-
-			if (!visibleNodeIds.has(sourceRep) || !visibleNodeIds.has(targetRep))
-				continue;
-
-			const edgeKey = `${sourceRep}_${targetRep}_${label}`;
-			const isWeighted = WEIGHTED_EDGE_TYPES.includes(label);
-			const edgeWeight = Number(edge.data.weight || 1);
-			if (rolledEdges.has(edgeKey) && isWeighted) {
-				rolledEdges.get(edgeKey).data.weight += edgeWeight;
-			} else {
-				rolledEdges.set(edgeKey, {
-					data: {
-						id: edgeKey,
-						source: sourceRep,
-						target: targetRep,
-						label,
-						weight: isWeighted ? edgeWeight : 1,
-					},
-				});
-			}
+			this._appendRelationEdge(edge, ctx, visibleNodeIds, rolledEdges);
 		}
 
-		const finalNodes = this.nodes.filter((node) =>
-			visibleNodeIds.has(String(node.data.id)),
+		return { resultingContains, rolledEdges };
+	}
+
+	_appendVisibleContainment(edge, ctx, visibleNodeIds, resultingContains) {
+		const { source, target } = edge.data;
+		const src = String(source);
+		const tgt = String(target);
+		if (ctx.toggles.edges.contains && visibleNodeIds.has(src) && visibleNodeIds.has(tgt)) {
+			resultingContains.push(edge);
+		}
+	}
+
+	_appendRelationEdge(edge, ctx, visibleNodeIds, rolledEdges) {
+		const { source, target, label } = edge.data;
+		const group = getEdgeGroup(label);
+		if (!group || !ctx.toggles.edges[group]) return;
+
+		const displayLevel =
+			ctx.preset.edgeDisplayLevel[group] || inferDisplayLevel(group, ctx.toggles);
+		const sourceRep = this._resolveRepresentative(
+			String(source),
+			visibleNodeIds,
+			displayLevel,
+			ctx.focusNodes,
+			ctx.toggles,
 		);
-		return [...finalNodes, ...resultingContains, ...rolledEdges.values()];
+		const targetRep = this._resolveRepresentative(
+			String(target),
+			visibleNodeIds,
+			displayLevel,
+			ctx.focusNodes,
+			ctx.toggles,
+		);
+
+		if (!sourceRep || !targetRep || sourceRep === targetRep) return;
+
+		this._addBoundaryNode(sourceRep, ctx, visibleNodeIds);
+		this._addBoundaryNode(targetRep, ctx, visibleNodeIds);
+		if (!visibleNodeIds.has(sourceRep) || !visibleNodeIds.has(targetRep)) return;
+
+		rollEdge(rolledEdges, edge, sourceRep, targetRep, label);
+	}
+
+	_addBoundaryNode(nodeId, ctx, visibleNodeIds) {
+		if (visibleNodeIds.has(nodeId)) return;
+		if (this._allowBoundaryNode(nodeId, ctx.rootModuleId, ctx.focusNodes, ctx.toggles)) {
+			visibleNodeIds.add(nodeId);
+		}
 	}
 
 	_getDescendants(nodeId, outSet = new Set()) {
@@ -167,16 +172,9 @@ export class GraphFilter {
 		let current = String(nodeId);
 		while (current) {
 			const node = this.nodeById.get(current);
-			if (node) {
-				const isVisibleType = isNodeVisibleByToggles(node.data.type, toggles);
-				const matchesDisplay =
-					!displayLevel || TYPE_LOOKUPS[displayLevel]?.has(node.data.type);
-
-				// Ha találtunk egy megfelelő szülőt, azt adjuk vissza boundary-ként
-				if (isVisibleType && matchesDisplay) {
-					if (this._allowBoundaryNode(current, "ALL", focusNodes, toggles)) {
-						return current;
-					}
+			if (node && this._isBoundaryCandidate(node, displayLevel, toggles)) {
+				if (this._allowBoundaryNode(current, "ALL", focusNodes, toggles)) {
+					return current;
 				}
 			}
 			current = this.parentMap.get(current) || null;
@@ -189,6 +187,13 @@ export class GraphFilter {
 			}
 		}
 		return null;
+	}
+
+	_isBoundaryCandidate(node, displayLevel, toggles) {
+		const isVisibleType = isNodeVisibleByToggles(node.data.type, toggles);
+		const matchesDisplay =
+			!displayLevel || TYPE_LOOKUPS[displayLevel]?.has(node.data.type);
+		return isVisibleType && matchesDisplay;
 	}
 
 	_getVisibleAncestor(nodeId, visibleNodeIds, displayLevel = null) {
@@ -216,6 +221,27 @@ export class GraphFilter {
 		if (focusNodes.has(String(nodeId))) return true;
 		return TYPES.EXTERNAL.includes(node.data.type) || rootModuleId === "ALL";
 	}
+}
+
+function rollEdge(rolledEdges, edge, sourceRep, targetRep, label) {
+	const edgeKey = `${sourceRep}_${targetRep}_${label}`;
+	const isWeighted = WEIGHTED_EDGE_TYPES.includes(label);
+	const edgeWeight = Number(edge.data.weight || 1);
+
+	if (rolledEdges.has(edgeKey) && isWeighted) {
+		rolledEdges.get(edgeKey).data.weight += edgeWeight;
+		return;
+	}
+
+	rolledEdges.set(edgeKey, {
+		data: {
+			id: edgeKey,
+			source: sourceRep,
+			target: targetRep,
+			label,
+			weight: isWeighted ? edgeWeight : 1,
+		},
+	});
 }
 
 function isNodeVisibleByToggles(type, toggles) {

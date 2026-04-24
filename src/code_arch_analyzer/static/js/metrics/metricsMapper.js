@@ -6,7 +6,7 @@ import {
 	PENALTY_LABELS,
 	RULE_LABELS,
 	SUMMARY_GROUPS,
-} from "../config.js";
+} from "../config/metricsConfig.js";
 
 export function createMetricsViewModel(metrics, allElements) {
 	const nodeElements = (allElements || []).filter((el) => !el.data?.source);

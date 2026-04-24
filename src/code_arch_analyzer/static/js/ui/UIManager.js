@@ -1,139 +1,69 @@
+import { bindDom } from "./domSelectors.js";
+
+const GRAPH_STATE_KEYS = [
+	"emptyState",
+	"loadingState",
+	"errorState",
+	"mainContentArea",
+	"advancedGraphControls",
+	"nodeControls",
+	"edgeControls",
+];
+
+const PROGRESS_TITLES = [
+	{ max: 5, title: "Letöltés és előkészítés..." },
+	{ max: 50, title: "Kód olvasása és elemzése..." },
+	{ max: 70, title: "Kapcsolatok feltérképezése..." },
+	{ max: 86, title: "Metrikák és minőségelemzés..." },
+];
+
 export class UIManager {
 	constructor() {
-		this.dom = this._bindUI();
-	}
-
-	_bindUI() {
-		return {
-			cyContainer: document.querySelector("#cy"),
-			uploadForm: document.querySelector("#upload_form"),
-			typeLocal: document.querySelector("#typeLocal"),
-			typeGithub: document.querySelector("#typeGithub"),
-			localContainer: document.querySelector("#localInputContainer"),
-			githubContainer: document.querySelector("#githubInputContainer"),
-			pathInput: document.querySelector("#path_input"),
-			githubInput: document.querySelector("#github_input"),
-			browseBtn: document.querySelector("#browse_btn"),
-			downloadBtn: document.querySelector("#download_json"),
-			includeInput: document.querySelector("#include_input"),
-			excludeInput: document.querySelector("#exclude_input"),
-			defaultExcludesArea: document.querySelector("#default_excludes_area"),
-			useAiToggle: document.querySelector("#use_ai_toggle"),
-			aiSettingsContainer: document.querySelector("#aiSettingsContainer"),
-			aiProvider: document.querySelector("#ai_provider"),
-			aiModel: document.querySelector("#ai_model"),
-			aiApiKey: document.querySelector("#ai_api_key"),
-
-			// Állapot konténerek
-			emptyState: document.querySelector("#emptyState"),
-			loadingState: document.querySelector("#loadingState"),
-			loadingText: document.querySelector("#loadingText"),
-			errorState: document.querySelector("#errorState"),
-			errorText: document.querySelector("#errorText"),
-			errorDetailsContainer: document.querySelector("#errorDetailsContainer"),
-			errorDetails: document.querySelector("#errorDetails"),
-			mainContentArea: document.querySelector("#mainContentArea"),
-
-			// Gráf vezérlők
-			advancedGraphControls: document.querySelector("#advancedGraphControls"),
-			nodeControls: document.querySelector("#nodeControls"),
-			edgeControls: document.querySelector("#edgeControls"),
-			rootModuleSelect: document.querySelector("#rootModuleSelect"),
-			viewModeSelect: document.querySelector("#viewModeSelect"),
-
-			// Kapcsolók (Toggles)
-			tglNodeModule: document.querySelector("#tglNodeModule"),
-			tglNodeClass: document.querySelector("#tglNodeClass"),
-			tglNodeFunc: document.querySelector("#tglNodeFunc"),
-			tglNodeAttr: document.querySelector("#tglNodeAttr"),
-			tglNodeExt: document.querySelector("#tglNodeExt"),
-			tglEdgeContains: document.querySelector("#tglEdgeContains"),
-			tglEdgeImport: document.querySelector("#tglEdgeImport"),
-			tglEdgeInherit: document.querySelector("#tglEdgeInherit"),
-			tglEdgeCall: document.querySelector("#tglEdgeCall"),
-			tglEdgeRef: document.querySelector("#tglEdgeRef"),
-			tglEdgeAi: document.querySelector("#tglEdgeAi"),
-
-			// Egyéb UI elemek
-			btnRenderGraph: document.querySelector("#btnRenderGraph"),
-			renderOverlay: document.querySelector("#renderOverlay"),
-			metricsArea: document.querySelector("#metricsArea"),
-			activeHighlightBadge: document.querySelector("#activeHighlightBadge"),
-		};
+		this.dom = bindDom();
 	}
 
 	toggleSourceView() {
-		const isLocal = this.dom.typeLocal.checked;
-		this.dom.localContainer.classList.toggle("d-none", !isLocal);
-		this.dom.githubContainer.classList.toggle("d-none", isLocal);
-		this.dom.pathInput.required = isLocal;
-		this.dom.githubInput.required = !isLocal;
+		const d = this.dom;
+		const isLocal = d.typeLocal.checked;
+
+		d.localContainer.classList.toggle("d-none", !isLocal);
+		d.githubContainer.classList.toggle("d-none", isLocal);
+		d.pathInput.required = isLocal;
+		d.githubInput.required = !isLocal;
 	}
 
 	setUIState(state, message = "", details = "") {
-		const states = [
-			this.dom.emptyState,
-			this.dom.loadingState,
-			this.dom.errorState,
-			this.dom.mainContentArea,
-			this.dom.advancedGraphControls,
-			this.dom.nodeControls,
-			this.dom.edgeControls,
-		];
-
-		states.forEach((el) => {
-			el?.classList.add("d-none");
-		});
+		this._hideGraphStates();
+		this._resetErrorDetails();
 
 		if (state === "empty") {
-			this.dom.emptyState.classList.remove("d-none");
-		} else if (state === "loading") {
-			this.dom.loadingState.classList.remove("d-none");
-			this.dom.loadingText.innerText = message || "Betöltés...";
-		} else if (state === "error") {
-			this.dom.errorState.classList.remove("d-none");
-			this.dom.errorText.innerText = message;
-			if (details) {
-				this.dom.errorDetails.innerText = details;
-				this.dom.errorDetailsContainer.classList.remove("d-none");
-			}
-		} else if (state === "graph") {
-			this.dom.mainContentArea.classList.remove("d-none");
-			this.dom.mainContentArea.classList.add("d-flex");
-			this.dom.advancedGraphControls.classList.remove("d-none");
-			this.dom.nodeControls.classList.remove("d-none");
-			this.dom.edgeControls.classList.remove("d-none");
+			this._showEmptyState();
+			return;
+		}
+
+		if (state === "loading") {
+			this._showLoadingState(message);
+			return;
+		}
+
+		if (state === "error") {
+			this._showErrorState(message, details);
+			return;
+		}
+
+		if (state === "graph") {
+			this._showGraphState();
 		}
 	}
 
 	updateProgress(percent, message) {
-		const bar = document.querySelector("#analyzeProgressBar");
-		const subText = document.querySelector("#loadingSubText");
-		const titleText = document.querySelector("#loadingText");
-
-		if (bar) {
-			bar.style.width = `${percent}%`;
-			bar.innerText = `${percent}%`;
-			bar.className = `progress-bar progress-bar-striped progress-bar-animated ${percent >= 85 ? "bg-success" : "bg-primary"}`;
-		}
-
-		if (subText) subText.innerText = message;
-		if (titleText) {
-			if (percent < 5) titleText.innerText = "Letöltés és előkészítés...";
-			else if (percent < 50)
-				titleText.innerText = "Kód olvasása és elemzése...";
-			else if (percent < 70)
-				titleText.innerText = "Kapcsolatok feltérképezése...";
-			else if (percent <= 85)
-				titleText.innerText = "Metrikák és minőségelemzés...";
-			else titleText.innerText = "Gráf elrendezése és kirajzolása...";
-		}
+		this._updateProgressBar(percent);
+		if (this.dom.loadingSubText) this.dom.loadingSubText.innerText = message;
+		if (this.dom.loadingText) this.dom.loadingText.innerText = progressTitle(percent);
 	}
 
 	setAnalyzingState(isAnalyzing) {
-		const submitBtn = this.dom.uploadForm.querySelector(
-			'button[type="submit"]',
-		);
+		const submitBtn = this.dom.uploadForm.querySelector('button[type="submit"]');
 
 		// Csak akkor tiltjuk le a gombot, ha épp elkezdődik az elemzés.
 		// A visszakapcsolást az AppController végzi sikeres elemzés esetén.
@@ -146,4 +76,54 @@ export class UIManager {
 			submitBtn.innerText = isAnalyzing ? "Elemzés folyamatban..." : "Start";
 		}
 	}
+
+	_hideGraphStates() {
+		GRAPH_STATE_KEYS.forEach((key) => this.dom[key]?.classList.add("d-none"));
+	}
+
+	_resetErrorDetails() {
+		this.dom.errorDetailsContainer?.classList.add("d-none");
+		if (this.dom.errorDetails) this.dom.errorDetails.innerText = "";
+	}
+
+	_showEmptyState() {
+		this.dom.emptyState.classList.remove("d-none");
+	}
+
+	_showLoadingState(message) {
+		this.dom.loadingState.classList.remove("d-none");
+		this.dom.loadingText.innerText = message || "Betöltés...";
+	}
+
+	_showErrorState(message, details) {
+		this.dom.errorState.classList.remove("d-none");
+		this.dom.errorText.innerText = message;
+		if (!details) return;
+
+		this.dom.errorDetails.innerText = details;
+		this.dom.errorDetailsContainer.classList.remove("d-none");
+	}
+
+	_showGraphState() {
+		const d = this.dom;
+		d.mainContentArea.classList.remove("d-none");
+		d.mainContentArea.classList.add("d-flex");
+		d.advancedGraphControls.classList.remove("d-none");
+		d.nodeControls.classList.remove("d-none");
+		d.edgeControls.classList.remove("d-none");
+	}
+
+	_updateProgressBar(percent) {
+		const bar = this.dom.progressBar;
+		if (!bar) return;
+
+		bar.style.width = `${percent}%`;
+		bar.innerText = `${percent}%`;
+		bar.className = `progress-bar progress-bar-striped progress-bar-animated ${percent >= 85 ? "bg-success" : "bg-primary"}`;
+	}
+}
+
+function progressTitle(percent) {
+	const item = PROGRESS_TITLES.find(({ max }) => percent < max);
+	return item?.title || "Gráf elrendezése és kirajzolása...";
 }
