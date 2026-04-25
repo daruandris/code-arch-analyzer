@@ -1,4 +1,5 @@
 from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor, as_completed
+import json
 from code_arch_analyzer.persistence.file_system import FileSystem
 from code_arch_analyzer.model.graph_builder import GraphBuilder
 from code_arch_analyzer.model.resolvers.edge_resolver import EdgeResolver
@@ -148,7 +149,7 @@ class AnalyzerService:
         if not files_to_scan:
             return self._generate_graph_stream()
 
-        # Duplikációs elemzés indítása a háttérben az új osztály segítségével
+        # Duplikációs elemzés indítása a háttérben
         with ThreadPoolExecutor(max_workers=1) as dup_executor:
             dup_future = dup_executor.submit(
                 self._duplication_analyzer.analyze, files_to_scan
@@ -161,7 +162,7 @@ class AnalyzerService:
             # Phase 2: Élek feloldása (50-55%)
             self._resolve_edges(path)
 
-            # Phase 3: AI elemzés (55-70%)
+            # Phase 3: AI elemzés (Edges) (55-70%)
             self._run_ai_analysis(
                 path, include, exclude, use_ai, ai_provider, ai_model, ai_api_key
             )
@@ -172,8 +173,7 @@ class AnalyzerService:
             except Exception:
                 dup_result = None
 
-            # Phase 4: Architektúra kiértékelés (70-80%)
-            # Itt adjuk át a duplikációs adatokat az evaluatornak vagy a riportnak
+            # Phase 4: Architektúra kiértékelés és AI Validáció (70-80%)
             self._evaluate_metrics(use_ai, dup_result)
 
             # Phase 5: JSON stream (85%)
@@ -225,10 +225,16 @@ class AnalyzerService:
                 raise ValueError(f"Unsupported AI provider: {ai_provider}")
 
             self._ai_manager = AIManager(self._ai_client, self._file_system)
-            self._ai_manager.enhance_graph_with_semantic_edges(
-                self._graph_builder, path, include, exclude
+
+            self._report(60, "Initializing AI session and context...")
+            full_context_prompt = self._ai_manager.initialize_session(
+                self._graph_builder, path, include=include, exclude=exclude
             )
-            self._report(70, "AI analysis completed successfully.")
+
+            self._report(65, "Discovering semantic edges and entry points...")
+            self._ai_manager.discover_edges(self._graph_builder, full_context_prompt)
+
+            self._report(70, "AI Phase 1 (Edges) completed successfully.")
 
         except Exception as e:
             raise AnalysisError(
@@ -239,11 +245,31 @@ class AnalyzerService:
             ) from e
 
     def _evaluate_metrics(self, use_ai: bool, duplication_data: dict | None = None):
-        self._report(70, "Evaluating architectural metrics and rules...")
+        self._report(70, "Architectural metrics and rules...")
         try:
             evaluator = Evaluator(self._graph_builder.get_igraph())
             evaluator.evaluate(use_ai)
+
+            # AI FD Validáció, ha engedélyezve van
+            if use_ai and self._ai_manager:
+                self._report(75, "AI-szintű Functional Decomposition validáció...")
+                try:
+                    self._validate_fd_with_ai(evaluator)
+                except Exception as e:
+                    print(
+                        f"[WARNING] AI FD Validation failed, falling back to static results: {e}"
+                    )
+
+            self._report(80, "Generating final metrics payload...")
             metrics_payload = evaluator.get_frontend_metrics()
+
+            file_name = "debug_metrics.json"
+            debug_metrics = evaluator.get_debug_metrics()
+            with open(file_name, "w", encoding="utf-8") as f:
+                json.dump(debug_metrics, f, indent=4, ensure_ascii=False)
+
+            print(f"A metrikák sikeresen elmentve a '{file_name}' fájlba.")
+
             if duplication_data:
                 metrics_payload["code_duplication"] = duplication_data
 
@@ -252,10 +278,62 @@ class AnalyzerService:
         except Exception as e:
             raise AnalysisError(
                 "evaluation",
-                "Evaluating metrcis and rules was unsuccessfull.",
+                "Evaluating metrics and rules was unsuccessful.",
                 stage="evaluation",
                 details=str(e),
             ) from e
+
+    def _validate_fd_with_ai(self, evaluator: Evaluator):
+        """Kinyeri a gyanúsítottakat az Evaluator-ból, validáltatja, majd visszaszűri az eredményeket."""
+        fd_details = evaluator._node_antipattern_details.get(
+            "AntiPattern_FunctionalDecomp", []
+        )
+        if not fd_details:
+            return
+
+        # 1. Payload összeállítása az AI Manager számára
+        suspects_for_ai = []
+        for detail in fd_details:
+            if not detail.get("node_ids"):
+                continue
+
+            node_idx = detail["node_ids"][0]
+            frontend_id = evaluator._get_frontend_node_id(node_idx)
+
+            suspects_for_ai.append(
+                {
+                    "node_id": frontend_id,
+                    "reasons": detail.get("suspect_reasons", []),
+                    "nom": detail.get("nom", 0),
+                    "noa": detail.get("noa", 0),
+                }
+            )
+
+        # 2. LLM hívás a már aktív sessionön keresztül
+        if suspects_for_ai:
+            confirmed_frontend_ids = (
+                self._ai_manager.validate_functional_decompositions(suspects_for_ai)
+            )
+
+            # 3. Szűrés: Csak azokat tartjuk meg, amiket az AI megerősített
+            confirmed_node_indices = []
+            filtered_details = []
+
+            for detail in fd_details:
+                node_idx = detail["node_ids"][0]
+                frontend_id = evaluator._get_frontend_node_id(node_idx)
+
+                if frontend_id in confirmed_frontend_ids:
+                    confirmed_node_indices.append(node_idx)
+                    filtered_details.append(detail)
+
+            # Felülírjuk az Evaluator listáit a tisztított adatokkal
+            evaluator._node_antipattern_occurrences["AntiPattern_FunctionalDecomp"] = (
+                confirmed_node_indices
+            )
+            evaluator._node_antipattern_details["AntiPattern_FunctionalDecomp"] = (
+                filtered_details
+            )
 
     def _generate_graph_stream(self) -> dict:
         self._report(85, "Generating Graph JSON for transfer...")
@@ -274,15 +352,6 @@ class AnalyzerService:
     # ==========================================
 
     def _infer_source_module_id(self, node: dict, rel_path: str) -> str:
-        """
-        Resolve the real containing module ID for an import node.
-
-        Why this exists:
-        - several parsers do not always populate `module_id` on import nodes
-        - using `rel_path` as fallback creates synthetic UNKNOWN vertices in GraphBuilder
-        because `rel_path` is often not an actual graph node id
-        - those UNKNOWN vertices then pollute subsystem detection and global antipatterns
-        """
         explicit_module_id = node.get("module_id")
         if explicit_module_id and explicit_module_id in {
             n["id"] for n in self._graph_builder.get_nodes()
@@ -295,12 +364,10 @@ class AnalyzerService:
             if candidate in {n["id"] for n in self._graph_builder.get_nodes()}:
                 return candidate
 
-        # Fallback 1: exact rel_path only if it really exists as a graph node
         existing_ids = {n["id"] for n in self._graph_builder.get_nodes()}
         if rel_path in existing_ids:
             return rel_path
 
-        # Fallback 2: find the deepest module whose id is a prefix of the node id
         module_candidates = [
             n["id"]
             for n in self._graph_builder.get_nodes()
@@ -309,8 +376,6 @@ class AnalyzerService:
         if module_candidates:
             return max(module_candidates, key=len)
 
-        # Final fallback: if nothing better exists, keep the explicit value if present,
-        # otherwise rel_path. This should be rare after the prefixes above.
         return explicit_module_id or rel_path
 
     def _register_result(self, result: dict):
@@ -373,10 +438,6 @@ class AnalyzerService:
     def _process_parsed_result(
         self, result: dict | None, processed: int, total_files: int
     ):
-        """
-        Handles progress reporting and registers the parsed data into the graph.
-        Shared between synchronous and asynchronous parsing.
-        """
         if processed % max(1, total_files // 20) == 0 or processed == total_files:
             current_pct = 5 + int((processed / total_files) * 45)
             self._report(current_pct, f"Parsing files ({processed}/{total_files})")
@@ -387,7 +448,7 @@ class AnalyzerService:
         if "error" in result:
             raise AnalysisError(
                 "parsing",
-                f"Proble processing file: {result['rel_path']}",
+                f"Problem processing file: {result['rel_path']}",
                 stage="parse_file",
                 details=result["error"],
             )

@@ -95,11 +95,19 @@ class LavaFlowAntiPattern(BaseAntiPattern):
         )
 
         safe_nodes = set()
-        queue = deque(
-            v.index
-            for v in self.graph.vs
-            if v.attributes().get("is_entry_point", False)
-        )
+        queue = deque()
+
+        ai_edge_labels = {"internal_api_call", "interop_call"}
+        for v in self.graph.vs:
+            if v.attributes().get("is_entry_point", False):
+                queue.append(v.index)
+            else:
+                # Ha jön bele AI által talált szemantikus él, tekintsük élőnek (gyökérnek)
+                in_edges = self.graph.incident(v.index, mode="in")
+                for e_idx in in_edges:
+                    if self.graph.es[e_idx]["label"] in ai_edge_labels:
+                        queue.append(v.index)
+                        break
         while queue:
             curr = queue.popleft()
             if curr in safe_nodes:
@@ -213,13 +221,14 @@ class LavaFlowAntiPattern(BaseAntiPattern):
                     continue
 
                 risk_sum = 0.0
-                for edge_id in index.in_edge_ids_by_label[vertex_id].get("calls", ()):
-                    source_id = index.edge_sources[edge_id]
-                    source_v = self.graph.vs[source_id]
-                    risk_sum += (
-                        source_v.attributes().get("AntiPattern_LavaFlow_Risk", 0.0)
-                        or 0.0
-                    )
+                for label in use_edge_labels:
+                    for edge_id in index.in_edge_ids_by_label[vertex_id].get(label, ()):
+                        source_id = index.edge_sources[edge_id]
+                        source_v = self.graph.vs[source_id]
+                        risk_sum += (
+                            source_v.attributes().get("AntiPattern_LavaFlow_Risk", 0.0)
+                            or 0.0
+                        )
 
                 new_risk = min(1.0, risk_sum / in_deg_use)
                 current_risk = (
@@ -239,6 +248,8 @@ class LavaFlowAntiPattern(BaseAntiPattern):
             if not changed:
                 break
 
+        # 1. Kigyűjtjük az elsődleges gyanúsítottakat egy halmazba a gyors kereséshez
+        raw_violations = set()
         for vertex_id in targets:
             if (
                 self.graph.vs[vertex_id]
@@ -246,9 +257,28 @@ class LavaFlowAntiPattern(BaseAntiPattern):
                 .get("AntiPattern_LavaFlow_Risk", 0.0)
                 or 0.0
             ) >= 0.7:
-                violations.append(vertex_id)
+                raw_violations.add(vertex_id)
 
-        return violations
+        # 2. TISZTÍTÓ FÁZIS: Bottom-Up megmentés
+        # Ha egy osztály/interfész gyanúsított, de van legalább egy élő metódusa,
+        # akkor maga az osztály is él!
+        for vertex_id in list(raw_violations):
+            if index.vertex_types[vertex_id] in ("class", "abstractclass", "interface"):
+                has_alive_method = False
+
+                for child_id in index.contains_children[vertex_id]:
+                    # Ha a gyerek egy metódus, és NINCS benne a halott listában
+                    if index.vertex_types[child_id] in ("method", "function"):
+                        if child_id not in raw_violations:
+                            has_alive_method = True
+                            break
+
+                # Ha találtunk élő metódust, levesszük az osztályról a Lava Flow bélyeget
+                if has_alive_method:
+                    raw_violations.remove(vertex_id)
+                    self.graph.vs[vertex_id]["AntiPattern_LavaFlow_Risk"] = 0.0
+
+        return list(raw_violations)
 
 
 class _ScopedAntiPattern(BaseAntiPattern):
