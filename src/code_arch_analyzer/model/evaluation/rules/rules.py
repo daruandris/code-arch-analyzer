@@ -375,13 +375,13 @@ class ISPRule(BaseRule):
         if self._computed:
             return
         self._computed = True
-        
+
         index = get_graph_index(self.graph)
         nom_max = THRESHOLDS.get("NOM_max", 14)
         ca_max = THRESHOLDS.get("SwissArmyKnife_Ca_max", 10)
-        
+
         interfaces = index.get_vertices_of_types(("interface", "abstractclass"))
-        
+
         for interface_id in interfaces:
             i_node = self.graph.vs[interface_id]
             nom = i_node.attributes().get("NOM", 0) or 0
@@ -398,28 +398,32 @@ class ISPRule(BaseRule):
                 for src_id in index.get_in_neighbors(interface_id, label):
                     if index.vertex_types[src_id] == "class":
                         implementors.append((src_id, label))
-            
+
             i_methods = [
-                child_id for child_id in index.contains_children[interface_id]
+                child_id
+                for child_id in index.contains_children[interface_id]
                 if index.vertex_types[child_id] == "method"
             ]
             m_exp_i_len = len(i_methods)
-            
+
             ur_sum = 0.0
             impl_count = len(implementors)
             edge_specs = []
-            
+
             if m_exp_i_len > 0 and impl_count > 0:
                 for class_id, edge_label in implementors:
                     c_methods = [
-                        child_id for child_id in index.contains_children[class_id]
+                        child_id
+                        for child_id in index.contains_children[class_id]
                         if index.vertex_types[child_id] == "method"
                     ]
                     # Precíz használat-számolás
                     used_count = self._count_used_methods(c_methods, i_methods)
                     ur = used_count / m_exp_i_len
                     ur_sum += ur
-                    edge_specs.append(_edge_spec(self.graph, class_id, interface_id, edge_label))
+                    edge_specs.append(
+                        _edge_spec(self.graph, class_id, interface_id, edge_label)
+                    )
 
             # 2. Töredékes használat mutatója
             s2_fragmentation = 1.0 - (ur_sum / impl_count) if impl_count > 0 else 0.0
@@ -436,25 +440,29 @@ class ISPRule(BaseRule):
             else:
                 confidence = 1.0
 
-            risk = (0.4 * s1_size + 0.4 * s2_fragmentation + 0.2 * s3_in_degree) * confidence
+            risk = (
+                0.4 * s1_size + 0.4 * s2_fragmentation + 0.2 * s3_in_degree
+            ) * confidence
 
             # Ha a rizikó elég nagy, ISP sértésnek minősül
             if risk >= 0.7:
                 self._violations.append(interface_id)
-                self._details.append({
-                    "kind": "oversized_interface_contract",
-                    "node_ids": [interface_id] + [c_id for c_id, _ in implementors],
-                    "primary_node_ids": [interface_id],
-                    "edge_specs": edge_specs,
-                    "include_edges_between_nodes": False,
-                    "metrics_details": {
-                        "risk": risk,
-                        "nom": nom,
-                        "impl_count": impl_count,
-                        "ur_avg": (ur_sum / impl_count) if impl_count > 0 else 0.0,
-                        "confidence": confidence
+                self._details.append(
+                    {
+                        "kind": "oversized_interface_contract",
+                        "node_ids": [interface_id] + [c_id for c_id, _ in implementors],
+                        "primary_node_ids": [interface_id],
+                        "edge_specs": edge_specs,
+                        "include_edges_between_nodes": False,
+                        "metrics_details": {
+                            "risk": risk,
+                            "nom": nom,
+                            "impl_count": impl_count,
+                            "ur_avg": (ur_sum / impl_count) if impl_count > 0 else 0.0,
+                            "confidence": confidence,
+                        },
                     }
-                })
+                )
 
     def check(self) -> bool:
         self._compute()
@@ -481,9 +489,13 @@ class ISPRule(BaseRule):
         for c_m_idx in c_methods:
             active_edges = index.out_edge_ids_by_label[c_m_idx].get("calls", [])
             if not active_edges:
-                active_edges = index.out_edge_ids_by_label[c_m_idx].get("references", [])
+                active_edges = index.out_edge_ids_by_label[c_m_idx].get(
+                    "references", []
+                )
             else:
-                active_edges = active_edges + index.out_edge_ids_by_label[c_m_idx].get("references", [])
+                active_edges = active_edges + index.out_edge_ids_by_label[c_m_idx].get(
+                    "references", []
+                )
 
             if not active_edges:
                 continue

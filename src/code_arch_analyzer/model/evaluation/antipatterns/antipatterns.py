@@ -1,5 +1,5 @@
 from __future__ import annotations
-from collections import deque, defaultdict
+from collections import deque
 import igraph as ig
 from code_arch_analyzer.model.evaluation.antipatterns.base_antipattern import (
     BaseAntiPattern,
@@ -12,9 +12,6 @@ from code_arch_analyzer.model.evaluation.config import (
 from code_arch_analyzer.model.evaluation.graph_index import get_graph_index
 from code_arch_analyzer.model.evaluation.graph_utils import (
     build_module_scope_subgraph,
-    get_module_category,
-    get_subsystem_scope_modules,
-    get_top_level_meaningful_modules,
 )
 from code_arch_analyzer.model.evaluation.metrics.global_metrics import (
     ClustCostMetric,
@@ -41,21 +38,26 @@ class TheBlobAntiPattern(BaseAntiPattern):
             v = self.graph.vs[vertex_id]
             nom = v.attributes().get("NOM", 0) or 0
             cbo = v.attributes().get("CBO", 0) or 0
-            
+
             # TCC (Kohézió): ha hiányzik, feltételezzük, hogy magas (1.0)
             tcc = v.attributes().get("TCC", 1.0)
             if tcc is None:
                 tcc = 1.0
 
-            s_size = min(1.0, max(0.0, (nom - nom_max) / nom_max)) if nom_max > 0 else 0.0
-            s_coup = min(1.0, max(0.0, (cbo - cbo_max) / cbo_max)) if cbo_max > 0 else 0.0
+            s_size = (
+                min(1.0, max(0.0, (nom - nom_max) / nom_max)) if nom_max > 0 else 0.0
+            )
+            s_coup = (
+                min(1.0, max(0.0, (cbo - cbo_max) / cbo_max)) if cbo_max > 0 else 0.0
+            )
             s_coh = 1.0 - tcc
 
             # Kapcsolódó osztályok kigyűjtése
             coupled_class_ids = {
                 index.get_other_endpoint(edge_id, vertex_id)
                 for edge_id in index.all_edge_ids[vertex_id]
-                if index.vertex_types[index.get_other_endpoint(edge_id, vertex_id)] == "class"
+                if index.vertex_types[index.get_other_endpoint(edge_id, vertex_id)]
+                == "class"
             }
             coupled_class_ids.discard(vertex_id)
 
@@ -65,7 +67,7 @@ class TheBlobAntiPattern(BaseAntiPattern):
                     (self.graph.vs[n].attributes().get("NOM", 0) or 0)
                     for n in coupled_class_ids
                 ) / len(coupled_class_ids)
-                
+
             # Környezet "butasága"
             s_surr = max(0.0, 1.0 - (2 * mu_n) / nom_max) if nom_max > 0 else 0.0
 
@@ -82,32 +84,34 @@ class TheBlobAntiPattern(BaseAntiPattern):
             v["AntiPattern_TheBlob_Risk"] = r
             if r >= 0.75:
                 violations.append(vertex_id)
-                
+
                 # Részletek elmentése a debug JSON számára
-                self._occurrence_details.append({
-                    "node_ids": [vertex_id],
-                    "edge_specs": [],
-                    "include_edges_between_nodes": False,
-                    "risk": r,
-                    "metrics_details": {
-                        "nom": nom,
-                        "cbo": cbo,
-                        "tcc": tcc,
-                        "mu_n": mu_n,
-                        "components": {
-                            "s_size": s_size,
-                            "s_coup": s_coup,
-                            "s_coh": s_coh,
-                            "s_surr": s_surr
+                self._occurrence_details.append(
+                    {
+                        "node_ids": [vertex_id],
+                        "edge_specs": [],
+                        "include_edges_between_nodes": False,
+                        "risk": r,
+                        "metrics_details": {
+                            "nom": nom,
+                            "cbo": cbo,
+                            "tcc": tcc,
+                            "mu_n": mu_n,
+                            "components": {
+                                "s_size": s_size,
+                                "s_coup": s_coup,
+                                "s_coh": s_coh,
+                                "s_surr": s_surr,
+                            },
+                            "applied_weights": {
+                                "w_size": w_size,
+                                "w_coup": w_coup,
+                                "w_coh": w_coh,
+                                "w_surr": w_surr,
+                            },
                         },
-                        "applied_weights": {
-                            "w_size": w_size,
-                            "w_coup": w_coup,
-                            "w_coh": w_coh,
-                            "w_surr": w_surr
-                        }
                     }
-                })
+                )
 
         return violations
 
@@ -317,6 +321,7 @@ class LavaFlowAntiPattern(BaseAntiPattern):
                     self.graph.vs[vertex_id]["AntiPattern_LavaFlow_Risk"] = 0.0
 
         return list(raw_violations)
+
 
 class FunctionalDecompositionAntiPattern(BaseAntiPattern):
     _USE_EDGE_LABELS = {"calls", "references"}
@@ -670,9 +675,14 @@ class SpaghettiCodeAntiPattern(BaseAntiPattern):
                 parent_scc = res.get("details", {}).get("max_scc_size", 0)
 
                 # Emergens logika
-                if (max_child_risk < threshold and risk >= threshold) or risk > max_child_risk + 0.05 or (parent_scc > max_child_scc and parent_scc >= config.get(
-                    "scc_safe_size", 3
-                )):
+                if (
+                    (max_child_risk < threshold and risk >= threshold)
+                    or risk > max_child_risk + 0.05
+                    or (
+                        parent_scc > max_child_scc
+                        and parent_scc >= config.get("scc_safe_size", 3)
+                    )
+                ):
                     is_emergent_spaghetti = True
 
             if is_emergent_spaghetti:
@@ -895,7 +905,7 @@ class SwissArmyKnifeAntiPattern(BaseAntiPattern):
 
     def detect(self) -> list[int]:
         violations = []
-        self._occurrence_details = [] 
+        self._occurrence_details = []
         nom_max = THRESHOLDS["NOM_max"]
         index = self.graph_index
 
@@ -911,18 +921,24 @@ class SwissArmyKnifeAntiPattern(BaseAntiPattern):
             s_size = min(1.0, max(0.0, (nom - nom_max) / nom_max))
 
             # 2. "Pengék" / Szolgáltatások száma (Interfészek)
-            implements_edges = index.out_edge_ids_by_label[vertex_id].get("implements", [])
+            implements_edges = index.out_edge_ids_by_label[vertex_id].get(
+                "implements", []
+            )
             interface_count = len(implements_edges)
             # 2 vagy több interfész implementálása már nagyon gyanús
-            s_interfaces = min(1.0, interface_count / 2.0) 
+            s_interfaces = min(1.0, interface_count / 2.0)
 
             # 3. Feldolgozási komplexitás (A SAK dolgozik, nem csak adatot tárol)
             # Megszámoljuk az átlagos kimenő hívásokat metódusonként
-            methods = [child for child in index.contains_children[vertex_id] if index.vertex_types[child] == "method"]
+            methods = [
+                child
+                for child in index.contains_children[vertex_id]
+                if index.vertex_types[child] == "method"
+            ]
             total_calls = 0
             for m_id in methods:
                 total_calls += len(index.out_edge_ids_by_label[m_id].get("calls", []))
-            
+
             avg_calls = total_calls / len(methods) if methods else 0.0
             # Ha egy metódus átlagosan legalább 2.5 másik metódust hív, az már komoly "motor"
             s_processing = min(1.0, avg_calls / 2.5)
@@ -940,24 +956,26 @@ class SwissArmyKnifeAntiPattern(BaseAntiPattern):
 
             if r >= 0.75:
                 violations.append(vertex_id)
-                
-                self._occurrence_details.append({
-                    "node_ids": [vertex_id],
-                    "edge_specs": [],
-                    "include_edges_between_nodes": False,
-                    "risk": r,
-                    "metrics_details": {
-                        "nom": nom,
-                        "interface_count": interface_count,
-                        "avg_calls_per_method": avg_calls,
-                        "tcc": tcc,
-                        "components": {
-                            "s_size": s_size,
-                            "s_interfaces": s_interfaces,
-                            "s_processing": s_processing,
-                            "s_coh": s_coh
-                        }
+
+                self._occurrence_details.append(
+                    {
+                        "node_ids": [vertex_id],
+                        "edge_specs": [],
+                        "include_edges_between_nodes": False,
+                        "risk": r,
+                        "metrics_details": {
+                            "nom": nom,
+                            "interface_count": interface_count,
+                            "avg_calls_per_method": avg_calls,
+                            "tcc": tcc,
+                            "components": {
+                                "s_size": s_size,
+                                "s_interfaces": s_interfaces,
+                                "s_processing": s_processing,
+                                "s_coh": s_coh,
+                            },
+                        },
                     }
-                })
+                )
 
         return violations

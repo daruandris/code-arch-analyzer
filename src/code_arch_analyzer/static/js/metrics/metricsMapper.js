@@ -144,9 +144,7 @@ function buildAntipattern(apKey, metrics, nodeIndex, nodeViolations) {
 		label,
 		violated,
 		riskPercent:
-			backendAp?.risk != null
-				? Number(backendAp.risk)
-				: affectedNodeIds.length,
+			backendAp?.risk != null ? Number(backendAp.risk) : affectedNodeIds.length,
 		count: backendAp?.count ?? affectedNodeIds.length,
 		affectedNodeIds,
 		affectedNodeLabels: mapNodeLabels(affectedNodeIds, nodeIndex),

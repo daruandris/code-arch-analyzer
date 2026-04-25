@@ -382,7 +382,7 @@ class Evaluator:
             "Node_SwissArmyKnife_Count": "AntiPattern_SwissArmyKnife",
             "Node_Spaghetti_Count": "AntiPattern_Spaghetti",
         }
-        
+
         for frontend_name, internal_name in local_mapping.items():
             occurrences = self._node_antipattern_details.get(internal_name, []) or []
             selection = self._merge_occurrence_details(occurrences)

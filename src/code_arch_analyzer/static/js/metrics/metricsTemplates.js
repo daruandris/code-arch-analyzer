@@ -279,7 +279,7 @@ function renderAntipatternDetails(ap) {
 		ap.highlightSelection,
 		ap.affectedNodeIds,
 	);
-	
+
 	// LETISZTÍTOTT SZÖVEG GENERÁLÁS (Minden antiminta darabszám alapú lett)
 	let scoreText = "";
 	if (ap.id === "Node_FunctionalDecomp_Count") {
@@ -289,7 +289,7 @@ function renderAntipatternDetails(ap) {
 	} else {
 		scoreText = `${ap.count} node(s)`;
 	}
-	
+
 	const statusClass = ap.violated ? "text-danger" : "text-success";
 	const badgeClass = ap.violated ? "value-danger" : "value-success";
 	const scopeText = ap.details?.scope ? `Scope: ${ap.details.scope}` : null;
