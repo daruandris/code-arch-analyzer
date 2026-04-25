@@ -365,75 +365,108 @@ class DIPRule(BaseRule):
 
 
 class ISPRule(BaseRule):
-    def check(self) -> bool:
-        return len(self.get_violations()) == 0
+    def __init__(self, graph: ig.Graph):
+        super().__init__(graph)
+        self._computed = False
+        self._violations: list[int] = []
+        self._details: list[dict] = []
 
-    def get_violations(self) -> list[int]:
-        return sorted(
-            {interface_id for interface_id, _, _ in self._get_violating_pairs()}
-        )
-
-    def get_violation_details(self) -> list[dict]:
-        details = []
-        for interface_id, class_id, edge_label in self._get_violating_pairs():
-            details.append(
-                {
-                    "kind": "oversized_interface_contract",
-                    "node_ids": [interface_id, class_id],
-                    "primary_node_ids": [interface_id],
-                    "edge_specs": [
-                        _edge_spec(self.graph, class_id, interface_id, edge_label)
-                    ],
-                    "include_edges_between_nodes": False,
-                }
-            )
-        return _dedupe_details(self.graph, details)
-
-    def _get_violating_pairs(self) -> list[tuple[int, int, str]]:
-        """Interface Segregation Principle: Clients should not be forced to depend upon interfaces they do not use."""
+    def _compute(self):
+        if self._computed:
+            return
+        self._computed = True
+        
         index = get_graph_index(self.graph)
-        theta_nom = THRESHOLDS.get("ISP_NOM_min", 2)
-        theta_ur = THRESHOLDS.get("ISP_UR_min", 1 / 3)
-        violations: list[tuple[int, int, str]] = []
-
+        nom_max = THRESHOLDS.get("NOM_max", 14)
+        ca_max = THRESHOLDS.get("SwissArmyKnife_Ca_max", 10)
+        
         interfaces = index.get_vertices_of_types(("interface", "abstractclass"))
+        
         for interface_id in interfaces:
-            interface_v = self.graph.vs[interface_id]
-            if (interface_v.attributes().get("NOM", 0) or 0) < theta_nom:
+            i_node = self.graph.vs[interface_id]
+            nom = i_node.attributes().get("NOM", 0) or 0
+
+            # 1. Zajszűrés: Ha alig van metódusa, nem lehet "Kövér Interfész"
+            if nom < 3:
                 continue
 
-            implementors: list[tuple[int, str]] = [
-                (src_id, "implements")
-                for src_id in index.get_in_neighbors(interface_id, "implements")
-                if index.vertex_types[src_id] == "class"
-            ]
-            implementors.extend(
-                (src_id, "inherits")
-                for src_id in index.get_in_neighbors(interface_id, "inherits")
-                if index.vertex_types[src_id] == "class"
-            )
+            s1_size = min(1.0, nom / nom_max) if nom_max > 0 else 0.0
 
+            # Implementáló osztályok és hivatkozások kigyűjtése
+            implementors = []
+            for label in ("implements", "inherits"):
+                for src_id in index.get_in_neighbors(interface_id, label):
+                    if index.vertex_types[src_id] == "class":
+                        implementors.append((src_id, label))
+            
             i_methods = [
-                child_id
-                for child_id in index.contains_children[interface_id]
+                child_id for child_id in index.contains_children[interface_id]
                 if index.vertex_types[child_id] == "method"
             ]
             m_exp_i_len = len(i_methods)
-            if m_exp_i_len == 0:
-                continue
+            
+            ur_sum = 0.0
+            impl_count = len(implementors)
+            edge_specs = []
+            
+            if m_exp_i_len > 0 and impl_count > 0:
+                for class_id, edge_label in implementors:
+                    c_methods = [
+                        child_id for child_id in index.contains_children[class_id]
+                        if index.vertex_types[child_id] == "method"
+                    ]
+                    # Precíz használat-számolás
+                    used_count = self._count_used_methods(c_methods, i_methods)
+                    ur = used_count / m_exp_i_len
+                    ur_sum += ur
+                    edge_specs.append(_edge_spec(self.graph, class_id, interface_id, edge_label))
 
-            for class_id, edge_label in implementors:
-                c_methods = [
-                    child_id
-                    for child_id in index.contains_children[class_id]
-                    if index.vertex_types[child_id] == "method"
-                ]
-                used_methods_count = self._count_used_methods(c_methods, i_methods)
-                ur = used_methods_count / m_exp_i_len
-                if ur < theta_ur:
-                    violations.append((interface_id, class_id, edge_label))
+            # 2. Töredékes használat mutatója
+            s2_fragmentation = 1.0 - (ur_sum / impl_count) if impl_count > 0 else 0.0
 
-        return violations
+            # 3. Kliensek száma (Fan-in)
+            in_refs = len(index.in_edge_ids[interface_id])
+            s3_in_degree = min(1.0, in_refs / ca_max) if ca_max > 0 else 0.0
+
+            # 4. Bizonyossági faktor a hiányos adat elkerülésére
+            if impl_count == 0:
+                confidence = 0.4
+            elif impl_count == 1:
+                confidence = 0.7
+            else:
+                confidence = 1.0
+
+            risk = (0.4 * s1_size + 0.4 * s2_fragmentation + 0.2 * s3_in_degree) * confidence
+
+            # Ha a rizikó elég nagy, ISP sértésnek minősül
+            if risk >= 0.7:
+                self._violations.append(interface_id)
+                self._details.append({
+                    "kind": "oversized_interface_contract",
+                    "node_ids": [interface_id] + [c_id for c_id, _ in implementors],
+                    "primary_node_ids": [interface_id],
+                    "edge_specs": edge_specs,
+                    "include_edges_between_nodes": False,
+                    "metrics_details": {
+                        "risk": risk,
+                        "nom": nom,
+                        "impl_count": impl_count,
+                        "ur_avg": (ur_sum / impl_count) if impl_count > 0 else 0.0,
+                        "confidence": confidence
+                    }
+                })
+
+    def check(self) -> bool:
+        self._compute()
+        return len(self._violations) == 0
+
+    def get_violations(self) -> list[int]:
+        self._compute()
+        return self._violations
+
+    def get_violation_details(self) -> list[dict]:
+        self._compute()
+        return _dedupe_details(self.graph, self._details)
 
     def _count_used_methods(self, c_methods: list[int], i_methods: list[int]) -> int:
         index = get_graph_index(self.graph)
@@ -448,13 +481,9 @@ class ISPRule(BaseRule):
         for c_m_idx in c_methods:
             active_edges = index.out_edge_ids_by_label[c_m_idx].get("calls", [])
             if not active_edges:
-                active_edges = index.out_edge_ids_by_label[c_m_idx].get(
-                    "references", []
-                )
+                active_edges = index.out_edge_ids_by_label[c_m_idx].get("references", [])
             else:
-                active_edges = active_edges + index.out_edge_ids_by_label[c_m_idx].get(
-                    "references", []
-                )
+                active_edges = active_edges + index.out_edge_ids_by_label[c_m_idx].get("references", [])
 
             if not active_edges:
                 continue

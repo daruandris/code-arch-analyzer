@@ -129,65 +129,25 @@ function buildAntipattern(apKey, metrics, nodeIndex, nodeViolations) {
 	const backendAp = metrics?.antipatterns?.[apKey] ?? null;
 	const label = ANTIPATTERN_LABELS[apKey] || apKey;
 
-	if (apKey.startsWith("Node_")) {
-		const violationName = NODE_VIOLATION_MAP[apKey];
-		const fallbackIds = Array.from(nodeViolations.get(violationName) || []);
-
-		const highlightSelection =
-			normalizeHighlightSelection(backendAp?.highlight) ||
-			buildNodeOnlySelection(fallbackIds);
-
-		const affectedNodeIds = highlightSelection?.nodeIds || fallbackIds;
-		const violated = backendAp?.violated ?? affectedNodeIds.length > 0;
-
-		return {
-			id: apKey,
-			label,
-			violated,
-			riskPercent:
-				backendAp?.risk != null
-					? Number(backendAp.risk)
-					: affectedNodeIds.length,
-			count: backendAp?.count ?? affectedNodeIds.length,
-			affectedNodeIds,
-			affectedNodeLabels: mapNodeLabels(affectedNodeIds, nodeIndex),
-			affectedEdgeCount: Number(
-				backendAp?.affected_edge_count ??
-					highlightSelection?.edgeSpecs?.length ??
-					0,
-			),
-			highlightSelection,
-			description: violated
-				? "Local antipattern occurrences were found."
-				: "No local antipattern occurrence was detected.",
-			details: backendAp || null,
-		};
-	}
-
-	const backendHighlight = normalizeHighlightSelection(backendAp?.highlight);
-	const fallbackIds = backendHighlight?.nodeIds || [];
-
-	if (apKey === "Global_StovePipe" && fallbackIds.length === 0) {
-		for (const id of nodeViolations.get("Rule_DIP") || []) {
-			const node = nodeIndex.get(String(id));
-			if (node?.type === "module" || node?.type === "namespace") {
-				fallbackIds.push(String(id));
-			}
-		}
-	}
+	const violationName = NODE_VIOLATION_MAP[apKey];
+	const fallbackIds = Array.from(nodeViolations.get(violationName) || []);
 
 	const highlightSelection =
-		backendHighlight || buildNodeOnlySelection(fallbackIds);
+		normalizeHighlightSelection(backendAp?.highlight) ||
+		buildNodeOnlySelection(fallbackIds);
 
-	const affectedNodeIds = highlightSelection?.nodeIds || [];
-	const violated = backendAp?.violated ?? false;
+	const affectedNodeIds = highlightSelection?.nodeIds || fallbackIds;
+	const violated = backendAp?.violated ?? affectedNodeIds.length > 0;
 
 	return {
 		id: apKey,
 		label,
 		violated,
-		riskPercent: Number(backendAp?.risk || 0) * 100,
-		count: backendAp?.affected_node_count ?? affectedNodeIds.length,
+		riskPercent:
+			backendAp?.risk != null
+				? Number(backendAp.risk)
+				: affectedNodeIds.length,
+		count: backendAp?.count ?? affectedNodeIds.length,
 		affectedNodeIds,
 		affectedNodeLabels: mapNodeLabels(affectedNodeIds, nodeIndex),
 		affectedEdgeCount: Number(
@@ -197,8 +157,8 @@ function buildAntipattern(apKey, metrics, nodeIndex, nodeViolations) {
 		),
 		highlightSelection,
 		description: violated
-			? "The antipattern threshold was exceeded."
-			: "The antipattern is monitored but currently below the violation threshold.",
+			? "Local antipattern occurrences were found."
+			: "No local antipattern occurrence was detected.",
 		details: backendAp || null,
 	};
 }

@@ -28,14 +28,15 @@ class Evaluator:
             "AntiPattern_TheBlob": [],
             "AntiPattern_LavaFlow": [],
             "AntiPattern_SwissArmyKnife": [],
+            "AntiPattern_Spaghetti": [],
         }
         self._node_antipattern_details = {
             "AntiPattern_FunctionalDecomp": [],
             "AntiPattern_TheBlob": [],
             "AntiPattern_LavaFlow": [],
             "AntiPattern_SwissArmyKnife": [],
+            "AntiPattern_Spaghetti": [],
         }
-        self._global_antipattern_results = {}
 
         self.node_metrics = {
             "FO": FOMetric(self.graph),
@@ -84,10 +85,6 @@ class Evaluator:
             "AntiPattern_Spaghetti": SpaghettiCodeAntiPattern(self.graph),
         }
 
-        self.antipatterns_global = {
-            "AntiPattern_StovePipe": StovePipeSystemAntiPattern(self.graph),
-        }
-
     def evaluate(self, use_ai: bool = False):
         self._rule_violations = {rule_name: [] for rule_name in self.rules}
         self._rule_violation_details = {rule_name: [] for rule_name in self.rules}
@@ -97,7 +94,6 @@ class Evaluator:
         self._node_antipattern_details = {
             ap_name: [] for ap_name in self.antipatterns_node
         }
-        self._global_antipattern_results = {}
 
         self._calculate_node_metrics()
         self.score_calculator.refresh_criticality_cache()
@@ -142,12 +138,6 @@ class Evaluator:
                 if ap_name not in current:
                     current.append(ap_name)
                 v["violations"] = current
-
-        for ap_name, ap_instance in self.antipatterns_global.items():
-            result = ap_instance.detect() or {"violated": False, "risk": 0.0}
-            self._global_antipattern_results[ap_name] = result
-            self.graph[f"{ap_name}_violated"] = bool(result.get("violated", False))
-            self.graph[f"{ap_name}_risk"] = float(result.get("risk", 0.0) or 0.0)
 
     def _calculate_node_metrics(self):
         for metric_name, metric_calculator in self.node_metrics.items():
@@ -353,43 +343,6 @@ class Evaluator:
             "include_edges_between_nodes": include_edges_between_nodes,
         }
 
-    def _build_global_antipattern_selection(self, result: dict) -> dict:
-        selection = {
-            "node_ids": self._resolve_global_antipattern_vertex_ids(result),
-            "edge_specs": [],
-            "include_edges_between_nodes": bool(
-                result.get("include_edges_between_nodes", False)
-            ),
-        }
-        for spec in result.get("affected_edge_specs", []) or []:
-            payload = self._build_edge_payload(spec)
-            if payload is not None:
-                selection["edge_specs"].append(payload)
-        return self._merge_occurrence_details([selection])
-
-    def _resolve_global_antipattern_vertex_ids(self, result: dict) -> list[int]:
-        ids: list[int] = []
-
-        explicit_ids = result.get("affected_node_ids") or result.get(
-            "detected_on_module_ids"
-        )
-        if explicit_ids:
-            ids.extend(item for item in explicit_ids if isinstance(item, int))
-
-        highlight_ids = result.get("highlight_node_ids") or []
-        if highlight_ids:
-            ids.extend(item for item in highlight_ids if isinstance(item, int))
-
-        for item in result.get("detected_on_modules") or []:
-            if isinstance(item, int):
-                ids.append(item)
-            elif isinstance(item, dict):
-                module_id = item.get("module_id", item.get("id"))
-                if isinstance(module_id, int):
-                    ids.append(module_id)
-
-        return sorted(set(ids))
-
     def _build_rule_details(self, penalties: dict) -> dict:
         details = {}
         for rule_name in self.rules:
@@ -429,6 +382,7 @@ class Evaluator:
             "Node_SwissArmyKnife_Count": "AntiPattern_SwissArmyKnife",
             "Node_Spaghetti_Count": "AntiPattern_Spaghetti",
         }
+        
         for frontend_name, internal_name in local_mapping.items():
             occurrences = self._node_antipattern_details.get(internal_name, []) or []
             selection = self._merge_occurrence_details(occurrences)
@@ -465,96 +419,6 @@ class Evaluator:
                         internal_name, []
                     ),
                 },
-            }
-
-        global_mapping = {
-            "Global_StovePipe": "AntiPattern_StovePipe",
-        }
-
-        def _normalize_global_raw_result(
-            raw_result: dict, affected_ids: list[int]
-        ) -> dict:
-            raw = dict(raw_result or {})
-
-            raw["affected_vertex_indices"] = list(affected_ids)
-
-            # Frontendre stabil string ID-k menjenek ki
-            raw["affected_node_ids"] = [
-                self._get_frontend_node_id(vertex_id) for vertex_id in affected_ids
-            ]
-            raw["detected_on_module_ids"] = [
-                self._get_frontend_node_id(vertex_id) for vertex_id in affected_ids
-            ]
-
-            normalized_modules = []
-            for vertex_id in affected_ids:
-                if not (0 <= vertex_id < self.graph.vcount()):
-                    continue
-                v = self.graph.vs[vertex_id]
-                attrs = v.attributes()
-                normalized_modules.append(
-                    {
-                        "module_id": self._get_frontend_node_id(vertex_id),
-                        "vertex_index": vertex_id,
-                        "name": str(
-                            attrs.get("name")
-                            or attrs.get("label")
-                            or self._get_frontend_node_id(vertex_id)
-                        ),
-                    }
-                )
-            raw["detected_on_modules"] = normalized_modules
-
-            normalized_scope_results = []
-            for item in raw_result.get("scope_results", []) or []:
-                module_vertex_index = item.get("module_id")
-                if (
-                    isinstance(module_vertex_index, int)
-                    and 0 <= module_vertex_index < self.graph.vcount()
-                ):
-                    module_vertex = self.graph.vs[module_vertex_index]
-                    module_name = str(
-                        module_vertex.attributes().get("name")
-                        or module_vertex.attributes().get("label")
-                        or self._get_frontend_node_id(module_vertex_index)
-                    )
-                    normalized_scope_results.append(
-                        {
-                            **item,
-                            "module_vertex_index": module_vertex_index,
-                            "module_id": self._get_frontend_node_id(
-                                module_vertex_index
-                            ),
-                            "module_name": module_name,
-                        }
-                    )
-                else:
-                    normalized_scope_results.append(item)
-
-            raw["scope_results"] = normalized_scope_results
-            return raw
-
-        for frontend_name, internal_name in global_mapping.items():
-            raw_result = self._global_antipattern_results.get(internal_name, {})
-            selection = self._build_global_antipattern_selection(raw_result)
-            affected_ids = selection["node_ids"]
-            affected_edges = selection["edge_specs"]
-
-            details[frontend_name] = {
-                "id": frontend_name,
-                "label": ANTIPATTERN_LABELS.get(frontend_name, frontend_name),
-                "violated": bool(raw_result.get("violated", False)),
-                "risk": float(raw_result.get("risk", 0.0) or 0.0),
-                "scope": raw_result.get("scope", "project"),
-                "affected_node_count": len(affected_ids),
-                "affected_frontend_node_ids": [
-                    self._get_frontend_node_id(vertex_id) for vertex_id in affected_ids
-                ],
-                "affected_nodes": self._summarize_vertices(affected_ids),
-                "affected_edge_count": len(affected_edges),
-                "affected_edges": affected_edges,
-                "highlight": self._build_highlight_payload(selection),
-                "raw": _normalize_global_raw_result(raw_result, affected_ids),
             }
 
         return details
@@ -673,9 +537,6 @@ class Evaluator:
             "Node_Spaghetti_Count": len(
                 self._node_antipattern_occurrences.get("AntiPattern_Spaghetti", [])
             ),
-            "Global_StovePipe": self._global_antipattern_results.get(
-                "AntiPattern_StovePipe", {"violated": False, "risk": 0.0}
-            ),
             "Node_TheBlob_Count": len(
                 self._node_antipattern_occurrences.get("AntiPattern_TheBlob", [])
             ),
@@ -747,9 +608,6 @@ class Evaluator:
 
             if "count" in detail:
                 item["count"] = int(detail.get("count", 0) or 0)
-
-            if "scope" in detail:
-                item["scope"] = detail.get("scope") or "project"
 
             compact[antipattern_id] = item
 

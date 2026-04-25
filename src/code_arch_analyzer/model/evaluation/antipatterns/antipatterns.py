@@ -24,36 +24,38 @@ from code_arch_analyzer.model.evaluation.metrics.global_metrics import (
 
 class TheBlobAntiPattern(BaseAntiPattern):
     def get_occurrence_details(self) -> list[dict]:
-        return [
-            {
-                "node_ids": [node_id],
-                "edge_specs": [],
-                "include_edges_between_nodes": False,
-            }
-            for node_id in (self.detect() or [])
-        ]
+        # Ha még nem futott le a detektálás, lefuttatjuk
+        if not hasattr(self, "_occurrence_details"):
+            self.detect()
+        return getattr(self, "_occurrence_details", [])
 
     def detect(self) -> list[int]:
         violations = []
+        self._occurrence_details = []  # Itt tároljuk a JSON-be szánt részleteket
         nom_max = THRESHOLDS["NOM_max"]
         cbo_max = THRESHOLDS["CBO_max"]
+        nom_critical = 22  # A nagyon magas Blob határ
         index = self.graph_index
 
         for vertex_id in index.vertices_by_type.get("class", ()):
             v = self.graph.vs[vertex_id]
             nom = v.attributes().get("NOM", 0) or 0
             cbo = v.attributes().get("CBO", 0) or 0
-            tcc = v.attributes().get("TCC", 1) or 1
+            
+            # TCC (Kohézió): ha hiányzik, feltételezzük, hogy magas (1.0)
+            tcc = v.attributes().get("TCC", 1.0)
+            if tcc is None:
+                tcc = 1.0
 
-            s_size = min(1.0, max(0.0, (nom - nom_max) / nom_max)) if nom_max > 0 else 0
-            s_coup = min(1.0, max(0.0, (cbo - cbo_max) / cbo_max)) if cbo_max > 0 else 0
+            s_size = min(1.0, max(0.0, (nom - nom_max) / nom_max)) if nom_max > 0 else 0.0
+            s_coup = min(1.0, max(0.0, (cbo - cbo_max) / cbo_max)) if cbo_max > 0 else 0.0
             s_coh = 1.0 - tcc
 
+            # Kapcsolódó osztályok kigyűjtése
             coupled_class_ids = {
                 index.get_other_endpoint(edge_id, vertex_id)
                 for edge_id in index.all_edge_ids[vertex_id]
-                if index.vertex_types[index.get_other_endpoint(edge_id, vertex_id)]
-                == "class"
+                if index.vertex_types[index.get_other_endpoint(edge_id, vertex_id)] == "class"
             }
             coupled_class_ids.discard(vertex_id)
 
@@ -63,13 +65,49 @@ class TheBlobAntiPattern(BaseAntiPattern):
                     (self.graph.vs[n].attributes().get("NOM", 0) or 0)
                     for n in coupled_class_ids
                 ) / len(coupled_class_ids)
+                
+            # Környezet "butasága"
             s_surr = max(0.0, 1.0 - (2 * mu_n) / nom_max) if nom_max > 0 else 0.0
 
-            r = 0.4 * s_size + 0.3 * s_coup + 0.15 * s_coh + 0.15 * s_surr
+            # --- Dinamikus Súlyozás ---
+            if nom >= nom_critical:
+                w_size, w_coup, w_coh, w_surr = 0.50, 0.25, 0.15, 0.10
+            elif nom >= nom_max:
+                w_size, w_coup, w_coh, w_surr = 0.30, 0.25, 0.15, 0.30
+            else:
+                w_size, w_coup, w_coh, w_surr = 0.40, 0.30, 0.15, 0.15
+
+            r = w_size * s_size + w_coup * s_coup + w_coh * s_coh + w_surr * s_surr
 
             v["AntiPattern_TheBlob_Risk"] = r
-            if r >= 0.7:
+            if r >= 0.75:
                 violations.append(vertex_id)
+                
+                # Részletek elmentése a debug JSON számára
+                self._occurrence_details.append({
+                    "node_ids": [vertex_id],
+                    "edge_specs": [],
+                    "include_edges_between_nodes": False,
+                    "risk": r,
+                    "metrics_details": {
+                        "nom": nom,
+                        "cbo": cbo,
+                        "tcc": tcc,
+                        "mu_n": mu_n,
+                        "components": {
+                            "s_size": s_size,
+                            "s_coup": s_coup,
+                            "s_coh": s_coh,
+                            "s_surr": s_surr
+                        },
+                        "applied_weights": {
+                            "w_size": w_size,
+                            "w_coup": w_coup,
+                            "w_coh": w_coh,
+                            "w_surr": w_surr
+                        }
+                    }
+                })
 
         return violations
 
@@ -279,85 +317,6 @@ class LavaFlowAntiPattern(BaseAntiPattern):
                     self.graph.vs[vertex_id]["AntiPattern_LavaFlow_Risk"] = 0.0
 
         return list(raw_violations)
-
-
-class _ScopedAntiPattern(BaseAntiPattern):
-    def _get_scope_modules(self) -> list[int]:
-        return get_subsystem_scope_modules(self.graph)
-
-    def _scope_name(self, module_id: int) -> str:
-        return str(self.graph.vs[module_id].attributes().get("name") or module_id)
-
-    def _build_scope_result(
-        self,
-        *,
-        risk_threshold: float,
-        scope_results: list[dict],
-        project_result: dict | None = None,
-    ) -> dict:
-        if project_result is not None:
-            project_scope_ids = project_result.get(
-                "affected_node_ids"
-            ) or get_top_level_meaningful_modules(self.graph)
-
-            detected_on_modules = [
-                {
-                    "id": self.graph.vs[module_id].attributes().get("id", module_id),
-                    "module_id": module_id,
-                    "name": self._scope_name(module_id),
-                }
-                for module_id in project_scope_ids
-                if isinstance(module_id, int) and 0 <= module_id < self.graph.vcount()
-            ]
-
-            return {
-                "violated": bool(project_result["risk"] >= risk_threshold),
-                "risk": float(project_result["risk"]),
-                "scope": "project",
-                "detected_on_modules": detected_on_modules,
-                "detected_on_module_ids": [
-                    item["module_id"] for item in detected_on_modules
-                ],
-                "affected_node_ids": [item["id"] for item in detected_on_modules],
-                "affected_edge_specs": project_result.get("affected_edge_specs", []),
-                "include_edges_between_nodes": bool(
-                    project_result.get("include_edges_between_nodes", False)
-                ),
-                "scope_results": [],
-                "details": project_result.get("details", {}),
-            }
-
-        max_risk = max((result["risk"] for result in scope_results), default=0.0)
-
-        detected_on_modules = [
-            {
-                "id": self.graph.vs[result["module_id"]]
-                .attributes()
-                .get("id", result["module_id"]),
-                "module_id": result["module_id"],
-                "name": result["module_name"],
-                "risk": result["risk"],
-            }
-            for result in scope_results
-            if result["risk"] >= risk_threshold
-            and isinstance(result.get("module_id"), int)
-            and 0 <= result["module_id"] < self.graph.vcount()
-        ]
-
-        return {
-            "violated": len(detected_on_modules) > 0,
-            "risk": float(max_risk),
-            "scope": "subsystems",
-            "detected_on_modules": detected_on_modules,
-            "detected_on_module_ids": [
-                item["module_id"] for item in detected_on_modules
-            ],
-            "affected_node_ids": [item["id"] for item in detected_on_modules],
-            "affected_edge_specs": [],
-            "include_edges_between_nodes": False,
-            "scope_results": scope_results,
-        }
-
 
 class FunctionalDecompositionAntiPattern(BaseAntiPattern):
     _USE_EDGE_LABELS = {"calls", "references"}
@@ -928,244 +887,77 @@ class SpaghettiCodeAntiPattern(BaseAntiPattern):
         return min(1.0, clust_cost / float(max_possible_cost))
 
 
-class StovePipeSystemAntiPattern(BaseAntiPattern):
-    def detect(self) -> dict:
-        config = ANTIPATTERN_CONFIG["StovePipe"]
-        index = self.graph_index
-
-        def module_payload(vertex_idx: int) -> dict:
-            attrs = self.graph.vs[vertex_idx].attributes()
-            return {
-                "module_id": vertex_idx,
-                "id": attrs.get("id", vertex_idx),
-                "name": attrs.get("name")
-                or attrs.get("label")
-                or attrs.get("id")
-                or str(vertex_idx),
-            }
-
-        subsystem_ids = get_subsystem_scope_modules(self.graph)
-        if not subsystem_ids:
-            # Fallback: Ha nincsenek dedikált alrendszerek, vegyük a legfelső szintű kód-hordozó modulokat
-            subsystem_ids = get_top_level_meaningful_modules(self.graph)
-
-        if not subsystem_ids:
-            # Végső fallback: az összes kód-hordozó modul
-            subsystem_ids = [
-                m_id
-                for m_id in index.vertices_by_type.get("module", [])
-                if get_module_category(self.graph, m_id) == "code_bearing"
-            ]
-
-        # Ha még így sincs elég alrendszer a kommunikációhoz, nincs Stovepipe
-        if len(subsystem_ids) <= 1:
-            return {
-                "violated": False,
-                "risk": 0.0,
-                "scope": "project",
-                "detected_on_modules": [],
-                "detected_on_module_ids": [],
-                "affected_node_ids": [],
-                "affected_edge_specs": [],
-                "include_edges_between_nodes": False,
-                "details": {
-                    "s_density": 0.0,
-                    "s_adhoc": 0.0,
-                    "s_boundary_abs": 0.0,
-                },
-            }
-
-        # 2. Hozzuk létre a fa alapú leképezést: melyik node melyik alrendszerhez tartozik
-        node_to_subsystem: dict[int, int] = {}
-        for sys_id in subsystem_ids:
-            queue = deque([sys_id])
-            while queue:
-                curr = queue.popleft()
-                node_to_subsystem[curr] = sys_id
-                # Lemegyünk a tartalmazási fán
-                for child_id in index.contains_children[curr]:
-                    if child_id not in node_to_subsystem:
-                        queue.append(child_id)
-
-        # Segédfüggvény: felgöngyölíti a metódust/attribútumot az osztályáig/függvényéig
-        def resolve_logical_unit(vertex_idx: int) -> int | None:
-            v_type = index.vertex_types[vertex_idx]
-            if v_type in ("class", "abstractclass", "interface", "function"):
-                return vertex_idx
-
-            curr = vertex_idx
-            visited = set()
-            while curr not in visited:
-                visited.add(curr)
-                parents = [
-                    index.edge_sources[e]
-                    for e in index.in_edge_ids_by_label[curr].get("contains", ())
-                ]
-                if not parents:
-                    return curr
-
-                curr = parents[0]
-                curr_type = index.vertex_types[curr]
-                if curr_type in ("class", "abstractclass", "interface", "function"):
-                    return curr
-                if curr_type == "module":
-                    return vertex_idx
-
-            return vertex_idx
-
-        inter_subsystem_edges: set[tuple[int, int]] = set()
-        target_entities_by_pair = defaultdict(set)
-        abstract_targets = set()
-        all_targets = set()
-        affected_subsystem_ids = set()
-
-        # 3. Kapcsolatok elemzése az ALRENDSZEREK között
-        for edge_id, label in enumerate(index.edge_labels):
-            if label not in {
-                "calls",
-                "references",
-                "imports",
-                "inherits",
-                "implements",
-                "internal_api_call",
-                "interop_call",
-                "process_spawn",
-                "message_exchange",
-            }:
-                continue
-
-            src_node = index.edge_sources[edge_id]
-            tgt_node = index.edge_targets[edge_id]
-
-            src_sys = node_to_subsystem.get(src_node)
-            tgt_sys = node_to_subsystem.get(tgt_node)
-
-            # Csak a különböző alrendszerek közötti hívások érdekelnek minket
-            if src_sys is None or tgt_sys is None or src_sys == tgt_sys:
-                continue
-
-            pair = tuple(sorted((src_sys, tgt_sys)))
-            inter_subsystem_edges.add(pair)
-            affected_subsystem_ids.update(pair)
-
-            # Célpont logikai egységének feloldása
-            tgt_entity = resolve_logical_unit(tgt_node)
-            if tgt_entity is not None:
-                target_entities_by_pair[pair].add(tgt_entity)
-                all_targets.add(tgt_entity)
-
-                # Nézzük meg, hogy a célpont OOD absztrakció-e
-                if index.vertex_types[tgt_entity] in ("interface", "abstractclass"):
-                    abstract_targets.add(tgt_entity)
-
-        # Kiszámítások
-        num_subsystems = len(subsystem_ids)
-        possible_pairs = (num_subsystems * (num_subsystems - 1)) / 2.0
-
-        # 1. S_density (Sűrűség)
-        s_density = (
-            len(inter_subsystem_edges) / possible_pairs if possible_pairs > 0 else 0.0
-        )
-
-        # 2. S_adhoc (Szélesség)
-        avg_width = (
-            sum(len(targets) for targets in target_entities_by_pair.values())
-            / len(target_entities_by_pair)
-            if target_entities_by_pair
-            else 0.0
-        )
-        theta_wide = config.get("theta_wide", 4.0)
-        s_adhoc = min(1.0, avg_width / theta_wide) if theta_wide > 0 else 1.0
-
-        # 3. S_boundary_abs (Határmenti absztrakció hiánya)
-        s_boundary_abs = (
-            1.0 - (len(abstract_targets) / len(all_targets)) if all_targets else 0.0
-        )
-
-        # Végső rizikó szorzatos modellel
-        weights = config.get("weights", {"density": 0.4, "adhoc": 0.6})
-        w_density = weights.get("density", 0.4)
-        w_adhoc = weights.get("adhoc", 0.6)
-
-        risk = (w_density * s_density + w_adhoc * s_adhoc) * s_boundary_abs
-
-        point_to_point_pairs = [
-            {
-                "source_module_id": src,
-                "target_module_id": tgt,
-                "source_module_name": module_payload(src)["name"],
-                "target_module_name": module_payload(tgt)["name"],
-            }
-            for src, tgt in sorted(inter_subsystem_edges)
-        ]
-
-        affected_subsystem_list = sorted(affected_subsystem_ids)
-
-        return {
-            "violated": risk >= config.get("risk_threshold", 0.7),
-            "risk": risk,
-            "scope": "project",
-            "detected_on_modules": [
-                module_payload(sys_id) for sys_id in affected_subsystem_list
-            ],
-            "detected_on_module_ids": affected_subsystem_list,
-            "affected_node_ids": affected_subsystem_list,
-            "affected_edge_specs": [
-                {
-                    "source_vertex_index": src,
-                    "target_vertex_index": tgt,
-                    "label": None,
-                    "directed": False,
-                }
-                for src, tgt in sorted(inter_subsystem_edges)
-            ],
-            "include_edges_between_nodes": False,
-            "details": {
-                "s_density": s_density,
-                "s_adhoc": s_adhoc,
-                "s_boundary_abs": s_boundary_abs,
-                "avg_width": avg_width,
-                "abstract_targets_count": len(abstract_targets),
-                "total_targets_count": len(all_targets),
-                "analyzed_subsystems": num_subsystems,
-                "point_to_point_pairs": point_to_point_pairs,
-            },
-        }
-
-
 class SwissArmyKnifeAntiPattern(BaseAntiPattern):
+    def get_occurrence_details(self) -> list[dict]:
+        if not hasattr(self, "_occurrence_details"):
+            self.detect()
+        return getattr(self, "_occurrence_details", [])
+
     def detect(self) -> list[int]:
         violations = []
+        self._occurrence_details = [] 
         nom_max = THRESHOLDS["NOM_max"]
-        ca_max = THRESHOLDS["SwissArmyKnife_Ca_max"]
         index = self.graph_index
 
-        for vertex_id in index.get_vertices_of_types(("interface", "abstractclass")):
-            i_node = self.graph.vs[vertex_id]
-            nom = i_node.attributes().get("NOM", 0) or 0
+        for vertex_id in index.vertices_by_type.get("class", ()):
+            v = self.graph.vs[vertex_id]
+            nom = v.attributes().get("NOM", 0) or 0
 
-            s1 = min(1.0, nom / nom_max) if nom_max > 0 else 0
+            # 1. Alapfeltétel: Egy svájci bicska hatalmas.
+            if nom < nom_max:
+                v["AntiPattern_SwissArmyKnife_Risk"] = 0.0
+                continue
 
-            impl_class_ids = [
-                index.edge_sources[edge_id]
-                for edge_id in index.in_edge_ids_by_label[vertex_id].get(
-                    "implements", ()
-                )
-            ]
+            s_size = min(1.0, max(0.0, (nom - nom_max) / nom_max))
 
-            ur_sum = 0
-            for class_id in impl_class_ids:
-                ur_sum += self.graph.vs[class_id].attributes().get(f"UR_{vertex_id}", 0)
+            # 2. "Pengék" / Szolgáltatások száma (Interfészek)
+            implements_edges = index.out_edge_ids_by_label[vertex_id].get("implements", [])
+            interface_count = len(implements_edges)
+            # 2 vagy több interfész implementálása már nagyon gyanús
+            s_interfaces = min(1.0, interface_count / 2.0) 
 
-            s2 = 1.0 - (ur_sum / len(impl_class_ids)) if impl_class_ids else 0.0
+            # 3. Feldolgozási komplexitás (A SAK dolgozik, nem csak adatot tárol)
+            # Megszámoljuk az átlagos kimenő hívásokat metódusonként
+            methods = [child for child in index.contains_children[vertex_id] if index.vertex_types[child] == "method"]
+            total_calls = 0
+            for m_id in methods:
+                total_calls += len(index.out_edge_ids_by_label[m_id].get("calls", []))
+            
+            avg_calls = total_calls / len(methods) if methods else 0.0
+            # Ha egy metódus átlagosan legalább 2.5 másik metódust hív, az már komoly "motor"
+            s_processing = min(1.0, avg_calls / 2.5)
 
-            in_refs = len(index.in_edge_ids[vertex_id])
-            s3 = min(1.0, in_refs / ca_max)
+            # 4. Kohézió hiánya (független funkciók egy osztályban)
+            tcc = v.attributes().get("TCC", 1.0)
+            if tcc is None:
+                tcc = 1.0
+            s_coh = 1.0 - tcc
 
-            r = 0.4 * s1 + 0.4 * s2 + 0.2 * s3
-            i_node["AntiPattern_SwissArmyKnife_Risk"] = r
+            # Új elméleti súlyozás:
+            # A SAK egy hatalmas (0.25), sokarcú (0.25), és KEMÉNYEN DOLGOZÓ (0.40) logikai osztály.
+            r = 0.25 * s_size + 0.25 * s_interfaces + 0.40 * s_processing + 0.10 * s_coh
+            v["AntiPattern_SwissArmyKnife_Risk"] = r
 
-            if r >= 0.7:
+            if r >= 0.75:
                 violations.append(vertex_id)
+                
+                self._occurrence_details.append({
+                    "node_ids": [vertex_id],
+                    "edge_specs": [],
+                    "include_edges_between_nodes": False,
+                    "risk": r,
+                    "metrics_details": {
+                        "nom": nom,
+                        "interface_count": interface_count,
+                        "avg_calls_per_method": avg_calls,
+                        "tcc": tcc,
+                        "components": {
+                            "s_size": s_size,
+                            "s_interfaces": s_interfaces,
+                            "s_processing": s_processing,
+                            "s_coh": s_coh
+                        }
+                    }
+                })
 
         return violations

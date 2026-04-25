@@ -147,11 +147,6 @@ ANTIPATTERN_CONFIG = {
             "low_clust": 0.25,
         },
     },
-    "StovePipe": {
-        "risk_threshold": 0.7,
-        "theta_wide": 4.0,
-        "weights": {"density": 0.4, "adhoc": 0.6},
-    },
 }
 
 MODULE_DEPENDENCY_EDGE_LABELS = {
@@ -199,7 +194,6 @@ RULE_LABELS = {
 ANTIPATTERN_LABELS = {
     "Node_FunctionalDecomp_Count": "Functional Decomposition",
     "Node_Spaghetti_Count": "Spaghetti Code",
-    "Global_StovePipe": "StovePipe System",
     "Node_TheBlob_Count": "The Blob",
     "Node_LavaFlow_Count": "Lava Flow",
     "Node_SwissArmyKnife_Count": "Swiss Army Knife",

@@ -33,7 +33,6 @@ export const RULE_LABELS = {
 
 export const ANTIPATTERN_LABELS = {
 	Node_Spaghetti_Count: "Spaghetti Code",
-	Global_StovePipe: "StovePipe System",
 	Node_FunctionalDecomp_Count: "Functional Decomposition",
 	Node_TheBlob_Count: "The Blob",
 	Node_LavaFlow_Count: "Lava Flow",

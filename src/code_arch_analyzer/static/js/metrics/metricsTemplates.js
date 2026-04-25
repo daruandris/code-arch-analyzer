@@ -279,16 +279,17 @@ function renderAntipatternDetails(ap) {
 		ap.highlightSelection,
 		ap.affectedNodeIds,
 	);
+	
+	// LETISZTÍTOTT SZÖVEG GENERÁLÁS (Minden antiminta darabszám alapú lett)
 	let scoreText = "";
 	if (ap.id === "Node_FunctionalDecomp_Count") {
 		scoreText = `${ap.count} class(es)`;
 	} else if (ap.id === "Node_Spaghetti_Count") {
 		scoreText = `${ap.count} module(s)`;
-	} else if (ap.id.startsWith("Node_")) {
-		scoreText = `${ap.count} node(s)`;
 	} else {
-		scoreText = `${formatPercentRaw(ap.riskPercent)} risk`;
+		scoreText = `${ap.count} node(s)`;
 	}
+	
 	const statusClass = ap.violated ? "text-danger" : "text-success";
 	const badgeClass = ap.violated ? "value-danger" : "value-success";
 	const scopeText = ap.details?.scope ? `Scope: ${ap.details.scope}` : null;
@@ -323,8 +324,8 @@ function renderAffectedNodes(
 ) {
 	if (item.affectedNodeLabels.length === 0) {
 		return isAntipattern
-			? '<div class="item-subtle mt-2">No concrete node list is available yet for this global antipattern in the current backend response.</div>'
-			: '<div class="item-subtle mt-2">A backend currently does not expose more precise affected nodes for this rule, or the current analysis found none.</div>';
+			? '<div class="item-subtle mt-2">Nem található konkrét érintett csomópont ehhez az antimintához a jelenlegi elemzésben.</div>'
+			: '<div class="item-subtle mt-2">A backend jelenleg nem szolgáltat pontos csomópontlistát ehhez a szabályhoz, vagy nincs érintett elem.</div>';
 	}
 
 	return `
