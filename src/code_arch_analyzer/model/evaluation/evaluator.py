@@ -670,7 +670,9 @@ class Evaluator:
                     "AntiPattern_FunctionalDecomp", []
                 )
             ),
-            "Node_Spaghetti_Count": len(self._node_antipattern_occurrences.get("AntiPattern_Spaghetti", [])),
+            "Node_Spaghetti_Count": len(
+                self._node_antipattern_occurrences.get("AntiPattern_Spaghetti", [])
+            ),
             "Global_StovePipe": self._global_antipattern_results.get(
                 "AntiPattern_StovePipe", {"violated": False, "risk": 0.0}
             ),
