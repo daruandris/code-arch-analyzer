@@ -81,10 +81,10 @@ class Evaluator:
             "AntiPattern_TheBlob": TheBlobAntiPattern(self.graph),
             "AntiPattern_LavaFlow": LavaFlowAntiPattern(self.graph),
             "AntiPattern_SwissArmyKnife": SwissArmyKnifeAntiPattern(self.graph),
+            "AntiPattern_Spaghetti": SpaghettiCodeAntiPattern(self.graph),
         }
 
         self.antipatterns_global = {
-            "AntiPattern_Spaghetti": SpaghettiCodeAntiPattern(self.graph),
             "AntiPattern_StovePipe": StovePipeSystemAntiPattern(self.graph),
         }
 
@@ -427,6 +427,7 @@ class Evaluator:
             "Node_TheBlob_Count": "AntiPattern_TheBlob",
             "Node_LavaFlow_Count": "AntiPattern_LavaFlow",
             "Node_SwissArmyKnife_Count": "AntiPattern_SwissArmyKnife",
+            "Node_Spaghetti_Count": "AntiPattern_Spaghetti",
         }
         for frontend_name, internal_name in local_mapping.items():
             occurrences = self._node_antipattern_details.get(internal_name, []) or []
@@ -467,7 +468,6 @@ class Evaluator:
             }
 
         global_mapping = {
-            "Global_Spaghetti": "AntiPattern_Spaghetti",
             "Global_StovePipe": "AntiPattern_StovePipe",
         }
 
@@ -670,9 +670,7 @@ class Evaluator:
                     "AntiPattern_FunctionalDecomp", []
                 )
             ),
-            "Global_Spaghetti": self._global_antipattern_results.get(
-                "AntiPattern_Spaghetti", {"violated": False, "risk": 0.0}
-            ),
+            "Node_Spaghetti_Count": len(self._node_antipattern_occurrences.get("AntiPattern_Spaghetti", [])),
             "Global_StovePipe": self._global_antipattern_results.get(
                 "AntiPattern_StovePipe", {"violated": False, "risk": 0.0}
             ),

@@ -32,7 +32,7 @@ export const RULE_LABELS = {
 };
 
 export const ANTIPATTERN_LABELS = {
-	Global_Spaghetti: "Spaghetti Code",
+	Node_Spaghetti_Count: "Spaghetti Code",
 	Global_StovePipe: "StovePipe System",
 	Node_FunctionalDecomp_Count: "Functional Decomposition",
 	Node_TheBlob_Count: "The Blob",
@@ -83,6 +83,7 @@ export const NODE_VIOLATION_MAP = {
 	Node_TheBlob_Count: "AntiPattern_TheBlob",
 	Node_LavaFlow_Count: "AntiPattern_LavaFlow",
 	Node_SwissArmyKnife_Count: "AntiPattern_SwissArmyKnife",
+	Node_Spaghetti_Count: "AntiPattern_Spaghetti",
 };
 
 export function getScoreState(score) {

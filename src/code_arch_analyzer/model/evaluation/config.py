@@ -198,7 +198,7 @@ RULE_LABELS = {
 
 ANTIPATTERN_LABELS = {
     "Node_FunctionalDecomp_Count": "Functional Decomposition",
-    "Global_Spaghetti": "Spaghetti Code",
+    "Node_Spaghetti_Count": "Spaghetti Code",
     "Global_StovePipe": "StovePipe System",
     "Node_TheBlob_Count": "The Blob",
     "Node_LavaFlow_Count": "Lava Flow",

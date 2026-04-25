@@ -279,12 +279,16 @@ function renderAntipatternDetails(ap) {
 		ap.highlightSelection,
 		ap.affectedNodeIds,
 	);
-	const scoreText =
-		ap.id === "Node_FunctionalDecomp_Count"
-			? `${ap.count} class(es)`
-			: ap.id.startsWith("Node_")
-				? `${ap.count} node(s)`
-				: `${formatPercentRaw(ap.riskPercent)} risk`;
+	let scoreText = "";
+	if (ap.id === "Node_FunctionalDecomp_Count") {
+		scoreText = `${ap.count} class(es)`;
+	} else if (ap.id === "Node_Spaghetti_Count") {
+		scoreText = `${ap.count} module(s)`;
+	} else if (ap.id.startsWith("Node_")) {
+		scoreText = `${ap.count} node(s)`;
+	} else {
+		scoreText = `${formatPercentRaw(ap.riskPercent)} risk`;
+	}
 	const statusClass = ap.violated ? "text-danger" : "text-success";
 	const badgeClass = ap.violated ? "value-danger" : "value-success";
 	const scopeText = ap.details?.scope ? `Scope: ${ap.details.scope}` : null;
