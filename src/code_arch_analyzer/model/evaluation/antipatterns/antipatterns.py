@@ -1,5 +1,6 @@
 from __future__ import annotations
 from collections import deque, defaultdict
+import re
 import igraph as ig
 from code_arch_analyzer.model.evaluation.antipatterns.base_antipattern import (
     BaseAntiPattern,
@@ -330,118 +331,250 @@ class _ScopedAntiPattern(BaseAntiPattern):
         }
 
 
-class FunctionalDecompositionAntiPattern(_ScopedAntiPattern):
-    def detect(self) -> dict:
+class FunctionalDecompositionAntiPattern(BaseAntiPattern):
+    _USE_EDGE_LABELS = {"calls", "references"}
+    _LOCAL_INHERITANCE_EDGE_LABELS = {"inherits", "implements"}
+    _PROJECT_LOCAL_TYPES = {"class", "abstractclass", "interface"}
+
+    def get_occurrence_details(self) -> list[dict]:
+        if not hasattr(self, "_occurrence_details"):
+            self.detect()
+        return list(self._occurrence_details)
+
+    def detect(self) -> list[int]:
         config = ANTIPATTERN_CONFIG["FunctionalDecomp"]
-        scope_modules = self._get_scope_modules()
-        if not scope_modules:
-            return self._build_scope_result(
-                risk_threshold=config["risk_threshold"],
-                project_result=self._evaluate_graph(self.graph),
-                scope_results=[],
-            )
+        index = self.graph_index
 
-        scope_results = []
-        for module_id in scope_modules:
-            scoped_graph = build_module_scope_subgraph(self.graph, module_id)
-            result = self._evaluate_graph(scoped_graph)
-            scope_results.append(
-                {
-                    "module_id": module_id,
-                    "module_name": self._scope_name(module_id),
-                    "risk": result["risk"],
-                    "details": result["details"],
-                }
-            )
+        risk_threshold = float(config.get("risk_threshold", 0.5) or 0.5)
+        candidate_types = set(config.get("candidate_types", ("class", "abstractclass")))
 
-        return self._build_scope_result(
-            risk_threshold=config["risk_threshold"], scope_results=scope_results
-        )
+        self._occurrence_details = []
 
-    def _evaluate_graph(self, graph: ig.Graph) -> dict:
-        config = ANTIPATTERN_CONFIG["FunctionalDecomp"]
-        index = get_graph_index(graph)
-
-        eligible_class_ids = [
-            class_id
-            for class_id in index.vertices_by_type.get("class", ())
-            if not is_data_class(graph, class_id)
-        ]
-        class_method_ids = [
-            node_id
-            for class_id in eligible_class_ids
-            for node_id in index.contains_children[class_id]
-            if index.vertex_types[node_id] == "method"
-        ]
-
-        if (
-            len(eligible_class_ids) < config["min_eligible_classes"]
-            or len(class_method_ids) < config["min_class_methods"]
-        ):
-            return {
-                "risk": 0.0,
-                "details": {
-                    "structural_poverty": 0.0,
-                    "procedural_chains": 0.0,
-                    "eligible_classes": len(eligible_class_ids),
-                    "class_methods": len(class_method_ids),
-                },
-            }
-
-        poor_class_ids = [
-            class_id
-            for class_id in eligible_class_ids
-            if (graph.vs[class_id].attributes().get("DIT", 0) or 0) == 0
-            and (graph.vs[class_id].attributes().get("NOC", 0) or 0) == 0
-            and (graph.vs[class_id].attributes().get("NOM", 0) or 0) <= 2
-        ]
-        s_poor = len(poor_class_ids) / len(eligible_class_ids)
-
-        func_ids = index.get_vertices_of_types(("function", "method"))
-        fo_values = [
-            graph.vs[func_id].attributes().get("FO", 0) or 0 for func_id in func_ids
-        ]
-        avg_fo = sum(fo_values) / len(fo_values) if fo_values else 0.0
-        fo_cutoff = max(
-            config["fo_outlier_min"],
-            avg_fo * config["fo_outlier_multiplier"],
-        )
-
-        procedural_chain_nodes = []
-        for func_id in func_ids:
-            vertex = graph.vs[func_id]
-            fo = vertex.attributes().get("FO", 0) or 0
-            if fo < fo_cutoff:
-                continue
-
-            has_attr_reference = any(
-                index.edge_labels[edge_id] == "references"
-                and index.vertex_types[index.edge_targets[edge_id]] == "attribute"
-                for edge_id in index.out_edge_ids[func_id]
-            )
-            if not has_attr_reference:
-                procedural_chain_nodes.append(func_id)
-
-        proc_ratio = len(procedural_chain_nodes) / len(func_ids) if func_ids else 0.0
-        s_proc = min(1.0, proc_ratio * config["proc_chain_scale"])
-
-        weights = config["weights"]
-        risk = (
-            weights["structural_poverty"] * s_poor
-            + weights["procedural_chains"] * s_proc
-        )
-        return {
-            "risk": risk,
-            "details": {
-                "structural_poverty": s_poor,
-                "procedural_chains": s_proc,
-                "eligible_classes": len(eligible_class_ids),
-                "class_methods": len(class_method_ids),
-                "poor_classes": len(poor_class_ids),
-                "procedural_chain_nodes": len(procedural_chain_nodes),
-            },
+        data_class_ids = {
+            class_id for class_id in index.get_vertices_of_types(config.get("data_class_types", ("class",)))
+            if self._is_structural_data_class(class_id)
         }
 
+        data_member_to_class: dict[int, int] = {}
+        for data_class_id in data_class_ids:
+            for child_id in index.contains_children[data_class_id]:
+                data_member_to_class[child_id] = data_class_id
+
+        violations: list[int] = []
+
+        # Brown szerinti procedurális "cselekvő" nevek (Xerces és DECOR specifikus szavakkal is)
+        procedural_keywords = (
+                "handler", "processor", "resolver", "dispatcher", 
+                "calculator", "evaluator", "manager", "action", 
+                "routine", "utility", "checker", "detector", "traverser"
+            )
+
+        for class_id in index.get_vertices_of_types(candidate_types):
+            vertex = self.graph.vs[class_id]
+            attrs = vertex.attributes()
+            name = str(attrs.get("name") or "")
+
+            methods = self._class_methods(class_id)
+            nom = self._to_float(attrs.get("NOM"), default=float(len(methods)))
+            
+            # Kizárjuk a Data Class-okat és az igazán pici osztályokat
+            if class_id in data_class_ids or nom < 2:
+                continue
+
+            has_project_local_inheritance = self._has_project_local_inheritance(class_id)
+
+            attributes = [
+                child for child in index.contains_children[class_id] 
+                if index.vertex_types[child] == "attribute"
+            ]
+            noa = len(attributes)
+
+            used_data_class_ids = self._collect_used_data_classes(
+                owner_class_id=class_id,
+                method_ids=methods,
+                data_class_ids=data_class_ids,
+                data_member_to_class=data_member_to_class,
+            )
+            normalized_name = name.lower().replace("_", "").replace("-", "")
+
+
+            is_procedural_name = any(normalized_name.endswith(kw) for kw in procedural_keywords)
+
+            # --- ESET 1: "A Stateless Processor" ---
+            # Kevés az állapot (NOA <= 2), de sok a metódus.
+            case1_risk = 0.0
+            if noa <= 2 and nom >= 5:
+                case1_risk = min(1.0, nom / 15.0)
+                if is_procedural_name:
+                    case1_risk = min(1.0, case1_risk + 0.3)
+
+            # --- ESET 2: "A Data Manipulator" ---
+            # Adatosztályokon operál, de NINCS sok saját állapota (ha lenne, Blob lenne).
+            case2_risk = 0.0
+            if len(used_data_class_ids) >= 3 and noa <= 3:
+                case2_risk = min(1.0, len(used_data_class_ids) / 6.0)
+                if is_procedural_name:
+                    case2_risk = min(1.0, case2_risk + 0.2)
+
+            # --- ESET 3: Name-driven procedurális heurisztika ---
+            # Ha egyértelműen procedurális neve van és van benne viselkedés.
+            case3_risk = 0.0
+            if is_procedural_name and nom >= 4:
+                case3_risk = 0.7 + min(0.3, nom / 20.0)
+                if noa > 5:  # Ha túl sok állapota van, az csorbítja a procedurális profilt
+                    case3_risk -= 0.3
+
+            # --- ESET 4: "Utility Szerű" ---
+            case4_risk = 0.0
+            if nom >= 15 and not has_project_local_inheritance and noa <= 2:
+                case4_risk = min(1.0, nom / 20.0)
+
+            # A végső rizikó a LEGMAGASABB érték a fenti esetekből
+            max_risk = max(case1_risk, case2_risk, case3_risk, case4_risk)
+
+            if max_risk >= risk_threshold:
+                reasons = []
+                if case1_risk >= risk_threshold: reasons.append(f"High method count ({nom}) with low attribute count ({noa})")
+                if case2_risk >= risk_threshold: reasons.append(f"Strong coupling to external data structures ({len(used_data_class_ids)} data classes used) with low internal state")
+                if case3_risk >= risk_threshold: reasons.append(f"Name indicates procedural subroutine ('{name}') combined with behavior")
+                if case4_risk >= risk_threshold: reasons.append(f"High method count ({nom}) without project-level abstraction and very low state")
+
+                violations.append(class_id)
+                self._occurrence_details.append({
+                    "node_ids": [class_id],
+                    "edge_specs": [],
+                    "include_edges_between_nodes": False,
+                    "risk": max_risk,
+                    "nom": nom,
+                    "noa": noa,
+                    "used_data_class_count": len(used_data_class_ids),
+                    "suspect_reasons": reasons
+                })
+
+        return violations
+
+    def _is_structural_data_class(self, class_id: int) -> bool:
+        """
+        Tisztán strukturális Data Class detektálás a DECOR logikája alapján.
+        Egy adatosztálynak van állapota (NOA > 0), a metódusai pedig jellemzően
+        nem végeznek bonyolult külső hívásokat (alacsony Fan-Out/WOC).
+        """
+        index = self.graph_index
+        children = index.contains_children[class_id]
+        
+        attributes = [c for c in children if index.vertex_types[c] == "attribute"]
+        methods = [c for c in children if index.vertex_types[c] == "method"]
+        
+        # 1. Kell lennie állapotnak, különben csak Utility class lenne
+        if len(attributes) == 0:
+            return False
+            
+        # 2. Viselkedés vizsgálata: hány metódus végez komoly KÜLSŐ hívást?
+        behavior_method_count = 0
+        for method_id in methods:
+            external_calls = 0
+            for edge_id in index.out_edge_ids_by_label[method_id].get("calls", []):
+                target_id = index.edge_targets[edge_id]
+                target_owner = index.get_enclosing_class(target_id)
+                # Ha a hívott metódus egy másik osztályhoz tartozik, az külső hívás
+                if target_owner != class_id:
+                    external_calls += 1
+            
+            # Megengedünk metódusonként legfeljebb 1 külső hívást (pl. Objects.equals(a, b))
+            if external_calls > 1:
+                behavior_method_count += 1
+                
+        # 3. Tolerancia: A metódusok egy kis százaléka (pl. 20%) lehet igazi viselkedés, 
+        # hogy robusztus maradjon a modell nagy rendszereken is.
+        allowed_behavior_methods = max(2, int(len(methods) * 0.2))
+        
+        return behavior_method_count <= allowed_behavior_methods
+
+    def _class_methods(self, class_id: int) -> list[int]:
+        index = self.graph_index
+        return [
+            child_id
+            for child_id in index.contains_children[class_id]
+            if index.vertex_types[child_id] == "method"
+        ]
+
+    def _has_project_local_inheritance(self, class_id: int) -> bool:
+        index = self.graph_index
+        for edge_id in index.out_edge_ids[class_id]:
+            if index.edge_labels[edge_id] not in self._LOCAL_INHERITANCE_EDGE_LABELS:
+                continue
+            target_id = index.edge_targets[edge_id]
+            if self._is_project_local_type(target_id):
+                return True
+        return False
+
+    def _is_project_local_type(self, vertex_id: int) -> bool:
+        if not (0 <= vertex_id < self.graph.vcount()):
+            return False
+        index = self.graph_index
+        if index.vertex_types[vertex_id] not in self._PROJECT_LOCAL_TYPES:
+            return False
+        attrs = self.graph.vs[vertex_id].attributes()
+        if attrs.get("is_external") or attrs.get("external"):
+            return False
+        return index.get_enclosing_module(vertex_id) is not None
+
+    def _collect_used_data_classes(
+        self,
+        *,
+        owner_class_id: int,
+        method_ids: list[int],
+        data_class_ids: set[int],
+        data_member_to_class: dict[int, int],
+    ) -> set[int]:
+        index = self.graph_index
+        used_data_class_ids: set[int] = set()
+        source_ids = [owner_class_id, *method_ids]
+
+        for source_id in source_ids:
+            for edge_id in index.out_edge_ids[source_id]:
+                if index.edge_labels[edge_id] not in self._USE_EDGE_LABELS:
+                    continue
+                target_id = index.edge_targets[edge_id]
+                data_class_id = self._resolve_data_class_target(
+                    target_id=target_id,
+                    data_class_ids=data_class_ids,
+                    data_member_to_class=data_member_to_class,
+                    allow_member_resolution=(source_id != owner_class_id),
+                )
+                if data_class_id is None or data_class_id == owner_class_id:
+                    continue
+                used_data_class_ids.add(data_class_id)
+        return used_data_class_ids
+
+    def _resolve_data_class_target(
+        self,
+        *,
+        target_id: int,
+        data_class_ids: set[int],
+        data_member_to_class: dict[int, int],
+        allow_member_resolution: bool = True,
+    ) -> int | None:
+        if target_id in data_class_ids:
+            return target_id
+        if not allow_member_resolution:
+            return None
+        direct_owner = data_member_to_class.get(target_id)
+        if direct_owner in data_class_ids:
+            return direct_owner
+        enclosing_class = self.graph_index.get_enclosing_class(target_id)
+        if enclosing_class in data_class_ids:
+            return enclosing_class
+        return None
+
+    @staticmethod
+    def _to_float(value, *, default: float = 0.0) -> float:
+        try:
+            if value is None:
+                return default
+            return float(value)
+        except (TypeError, ValueError):
+            return default
 
 class SpaghettiCodeAntiPattern(_ScopedAntiPattern):
     def detect(self) -> dict:

@@ -15,39 +15,71 @@ class AIManager:
         self._file_system = file_system
 
     # ==========================================
-    # MAIN PIPELINE
-    # ==========================================
-    def enhance_graph_with_semantic_edges(
-        self,
-        graph_builder: GraphBuilder,
-        project_path: str,
-        include: list | None = None,
-        exclude: list | None = None,
-    ) -> None:
-        """
-        Orchestrates the AI-driven graph enhancement process.
-        It gathers context, prompts the LLM via tool-calling, and applies the discovered insights.
-        """
-        print("[AI MANAGER] Building semantic context for the LLM...")
-
-        system_prompt = self._load_prompt("edge_finding_system.txt")
-        user_prompt = self._prepare_user_prompt(
-            graph_builder, project_path, include, exclude
-        )
-
-        print(
-            "[AI MANAGER] Starting analysis (this may take a while due to tool calls)..."
-        )
-
-        raw_json_response = self._ai_client.discover_edges(
-            system_prompt, user_prompt, project_path
-        )
-
-        self._process_and_apply_ai_edges(raw_json_response, graph_builder)
-
-    # ==========================================
     # CONTEXT & PROMPT PREPARATION
     # ==========================================
+    def _load_prompt(self, filename: str) -> str:
+        # A mappaszerkezetedtől függően frissítsd a path-t, ha szükséges!
+        content = self._file_system.read_file(f"prompts/{filename}")
+        if not content:
+            # Ha esetleg máshol vannak a promptok:
+            content = self._file_system.read_file(filename) 
+        return content
+    
+    def initialize_session(self, graph_builder: GraphBuilder, project_path: str, include=None, exclude=None):
+        """Első lépés: Betölti a kontextust egy stateful sessionbe."""
+        print("[AI MANAGER] Inicializáljuk a hosszan tartó LLM Session-t...")
+        system_prompt = self._load_prompt("edge_finding_system.txt")
+        self._active_session = self._ai_client.start_chat_session(system_prompt, project_path)
+
+        # Felépítjük a fát
+        tree_structure = self._build_directory_tree_string(project_path, include, exclude)
+        relevant_nodes = [
+            {"id": n["id"], "name": n["name"], "type": n["type"]}
+            for n in graph_builder.get_nodes()
+            if n["type"] in STRUCTURAL_NODE_TYPES
+        ]
+        nodes_str = json.dumps(relevant_nodes, indent=2)
+        
+        user_message_template = self._load_prompt("edge_finding_user.txt")
+        full_context_prompt = user_message_template.replace("{tree_structure}", tree_structure).replace("{nodes_str}", nodes_str)
+        
+        return full_context_prompt
+    
+    def discover_edges(self, graph_builder: GraphBuilder, full_context_prompt: str) -> None:
+        """Kikeresi a rejtett kapcsolatokat a betáplált kontextus alapján."""
+        if not self._active_session:
+            raise ValueError("Az AI session nincs inicializálva!")
+
+        print("[AI MANAGER] Szemantikus élek és belépési pontok keresése...")
+        response = self._ai_client.send_message(self._active_session, full_context_prompt)
+        
+        
+        parsed = json.loads(response)
+        self._apply_edges(parsed.get("edges", []), graph_builder)
+        self._apply_entry_points(parsed.get("entry_points", []), graph_builder)
+        
+    
+    def validate_functional_decompositions(self, suspects: list[dict]) -> set[str]:
+        """A korábban megnyitott sessionben validáltatja a gyanús osztályokat."""
+        if not suspects or not self._active_session:
+            return set()
+
+        print(f"[AI MANAGER] {len(suspects)} Functional Decomposition gyanúsított validálása az LLM-mel...")
+        
+        prompt_template = self._load_prompt("fd_validation_user.txt")
+        suspects_json = json.dumps(suspects, indent=2)
+        user_prompt = prompt_template.replace("{suspects}", suspects_json)
+        print("[AI MANAGER] Várakozás az LLM válaszára (a kódolvasások miatt ez eltarthat egy ideig)...")
+        response = self._ai_client.send_message(self._active_session, user_prompt)
+        
+        clean_response = response.strip("` \n").replace("```json\n", "").replace("```", "")
+        parsed = json.loads(clean_response)
+        confirmed = set(parsed.get("confirmed_node_ids", []))
+            
+        print(f"[AI MANAGER] Sikeres validáció! Az LLM {len(confirmed)} igazi Functional Decomposition-t hagyott jóvá a {len(suspects)} gyanúsítottból.")
+        return set(parsed.get("confirmed_node_ids", []))
+       
+
     def _prepare_user_prompt(
         self,
         graph_builder: GraphBuilder,

@@ -32,9 +32,9 @@ export const RULE_LABELS = {
 };
 
 export const ANTIPATTERN_LABELS = {
-	Global_FunctionalDecomp: "Functional Decomposition",
 	Global_Spaghetti: "Spaghetti Code",
 	Global_StovePipe: "StovePipe System",
+	Node_FunctionalDecomp_Count: "Functional Decomposition",
 	Node_TheBlob_Count: "The Blob",
 	Node_LavaFlow_Count: "Lava Flow",
 	Node_SwissArmyKnife_Count: "Swiss Army Knife",
@@ -79,6 +79,7 @@ export const SUMMARY_GROUPS = [
 ];
 
 export const NODE_VIOLATION_MAP = {
+	Node_FunctionalDecomp_Count: "AntiPattern_FunctionalDecomp",
 	Node_TheBlob_Count: "AntiPattern_TheBlob",
 	Node_LavaFlow_Count: "AntiPattern_LavaFlow",
 	Node_SwissArmyKnife_Count: "AntiPattern_SwissArmyKnife",

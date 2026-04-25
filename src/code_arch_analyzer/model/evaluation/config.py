@@ -104,15 +104,26 @@ QUALITY_ATTRIBUTE_CONFIG = {
 ANTIPATTERN_CONFIG = {
     "FunctionalDecomp": {
         "risk_threshold": 0.7,
-        "weights": {
-            "structural_poverty": 0.65,
-            "procedural_chains": 0.35,
-        },
-        "min_eligible_classes": 2,
-        "min_class_methods": 4,
-        "fo_outlier_multiplier": 2.0,
-        "fo_outlier_min": 4,
-        "proc_chain_scale": 3.0,
+        "min_class_methods": 3,
+        "theta_nom": THRESHOLDS["NOM_max"],
+        "theta_dc": 3,
+        "min_used_data_classes": 1,
+        "candidate_types": ("class", "abstractclass"),
+        "data_class_types": ("class",),
+        "data_class_min_attributes": 1,
+        "data_class_max_behavior_methods": 0,
+        "excluded_data_class_name_tokens": (
+            "Exception",
+            "Impl",
+            "Handler",
+            "Parser",
+            "Validator",
+            "Resolver",
+            "Serializer",
+            "Factory",
+            "Grammar",
+            "Symbols",
+        ),
     },
     "Spaghetti": {
         "risk_threshold": 0.7,
@@ -186,7 +197,7 @@ RULE_LABELS = {
 }
 
 ANTIPATTERN_LABELS = {
-    "Global_FunctionalDecomp": "Functional Decomposition",
+    "Node_FunctionalDecomp_Count": "Functional Decomposition",
     "Global_Spaghetti": "Spaghetti Code",
     "Global_StovePipe": "StovePipe System",
     "Node_TheBlob_Count": "The Blob",

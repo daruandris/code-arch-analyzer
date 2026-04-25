@@ -24,11 +24,13 @@ class Evaluator:
         self._rule_violations = {rule_name: [] for rule_name in RULE_LABELS}
         self._rule_violation_details = {rule_name: [] for rule_name in RULE_LABELS}
         self._node_antipattern_occurrences = {
+            "AntiPattern_FunctionalDecomp": [],
             "AntiPattern_TheBlob": [],
             "AntiPattern_LavaFlow": [],
             "AntiPattern_SwissArmyKnife": [],
         }
         self._node_antipattern_details = {
+            "AntiPattern_FunctionalDecomp": [],
             "AntiPattern_TheBlob": [],
             "AntiPattern_LavaFlow": [],
             "AntiPattern_SwissArmyKnife": [],
@@ -73,15 +75,13 @@ class Evaluator:
         }
 
         self.antipatterns_node = {
+            "AntiPattern_FunctionalDecomp": FunctionalDecompositionAntiPattern(self.graph),
             "AntiPattern_TheBlob": TheBlobAntiPattern(self.graph),
             "AntiPattern_LavaFlow": LavaFlowAntiPattern(self.graph),
             "AntiPattern_SwissArmyKnife": SwissArmyKnifeAntiPattern(self.graph),
         }
 
         self.antipatterns_global = {
-            "AntiPattern_FunctionalDecomp": FunctionalDecompositionAntiPattern(
-                self.graph
-            ),
             "AntiPattern_Spaghetti": SpaghettiCodeAntiPattern(self.graph),
             "AntiPattern_StovePipe": StovePipeSystemAntiPattern(self.graph),
         }
@@ -121,7 +121,7 @@ class Evaluator:
 
     def _evaluate_antipatterns(self, use_ai: bool = False):
         for ap_name, ap_instance in self.antipatterns_node.items():
-            if not use_ai and ap_name == "AntiPattern_LavaFlow":
+            if not use_ai and ap_name in("AntiPattern_LavaFlow", "AntiPattern_FunctionalDecomp"):
                 self._node_antipattern_occurrences[ap_name] = []
                 self._node_antipattern_details[ap_name] = []
                 continue
@@ -418,6 +418,7 @@ class Evaluator:
         details = {}
 
         local_mapping = {
+            "Node_FunctionalDecomp_Count": "AntiPattern_FunctionalDecomp",
             "Node_TheBlob_Count": "AntiPattern_TheBlob",
             "Node_LavaFlow_Count": "AntiPattern_LavaFlow",
             "Node_SwissArmyKnife_Count": "AntiPattern_SwissArmyKnife",
@@ -453,11 +454,14 @@ class Evaluator:
                         frontend_name,
                         len(self._node_antipattern_occurrences.get(internal_name, [])),
                     ),
+                    "occurrences": occurrences,
+                    "violating_vertex_indices": self._node_antipattern_occurrences.get(
+                        internal_name, []
+                    ),
                 },
             }
 
         global_mapping = {
-            "Global_FunctionalDecomp": "AntiPattern_FunctionalDecomp",
             "Global_Spaghetti": "AntiPattern_Spaghetti",
             "Global_StovePipe": "AntiPattern_StovePipe",
         }
@@ -656,8 +660,10 @@ class Evaluator:
 
     def _build_raw_antipattern_summary(self) -> dict:
         return {
-            "Global_FunctionalDecomp": self._global_antipattern_results.get(
-                "AntiPattern_FunctionalDecomp", {"violated": False, "risk": 0.0}
+            "Node_FunctionalDecomp_Count": len(
+                self._node_antipattern_occurrences.get(
+                    "AntiPattern_FunctionalDecomp", []
+                )
             ),
             "Global_Spaghetti": self._global_antipattern_results.get(
                 "AntiPattern_Spaghetti", {"violated": False, "risk": 0.0}

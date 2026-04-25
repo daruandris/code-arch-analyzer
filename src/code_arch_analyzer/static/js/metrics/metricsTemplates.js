@@ -273,9 +273,12 @@ function renderRuleDetails(rule) {
 function renderAntipatternDetails(ap) {
 	const idsAttr = ap.affectedNodeIds.join(",");
 	const highlightAttr = highlightPayloadAttr(ap.highlightSelection, ap.affectedNodeIds);
-	const scoreText = ap.id.startsWith("Node_")
-		? `${ap.count} node(s)`
-		: `${formatPercentRaw(ap.riskPercent)} risk`;
+	const scoreText =
+	ap.id === "Node_FunctionalDecomp_Count"
+		? `${ap.count} class(es)`
+		: ap.id.startsWith("Node_")
+			? `${ap.count} node(s)`
+			: `${formatPercentRaw(ap.riskPercent)} risk`;
 	const statusClass = ap.violated ? "text-danger" : "text-success";
 	const badgeClass = ap.violated ? "value-danger" : "value-success";
 	const scopeText = ap.details?.scope ? `Scope: ${ap.details.scope}` : null;
