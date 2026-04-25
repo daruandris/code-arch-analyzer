@@ -4,7 +4,9 @@ export class MetricsPanel {
 	constructor(container, callbacks = {}) {
 		this.container = container;
 		this.callbacks = callbacks;
-		this.container.addEventListener("click", (event) => this._handleClick(event));
+		this.container.addEventListener("click", (event) =>
+			this._handleClick(event),
+		);
 	}
 
 	clear() {
@@ -80,7 +82,10 @@ function parseHighlightPayload(rawPayload) {
 	try {
 		return JSON.parse(rawPayload);
 	} catch (error) {
-		console.warn("Failed to parse highlight payload from metrics panel.", error);
+		console.warn(
+			"Failed to parse highlight payload from metrics panel.",
+			error,
+		);
 		return null;
 	}
 }

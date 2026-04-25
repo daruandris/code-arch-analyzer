@@ -46,10 +46,10 @@ function renderAntipatternSection(detectedAps, monitoredAps) {
                Detected Antipatterns
             </h5>
             ${
-						detectedAps.length > 0
-							? `<div class="d-flex flex-column gap-2">${detectedAps.map(renderAntipatternDetails).join("")}</div>`
-							: `<div class="alert alert-success py-2 small mb-0">Nincs detektált antipattern a rendszerben.</div>`
-					}
+							detectedAps.length > 0
+								? `<div class="d-flex flex-column gap-2">${detectedAps.map(renderAntipatternDetails).join("")}</div>`
+								: `<div class="alert alert-success py-2 small mb-0">Nincs detektált antipattern a rendszerben.</div>`
+						}
             ${renderMonitoredAntipatterns(monitoredAps)}
         </div>`;
 }
@@ -90,8 +90,8 @@ function renderTopModulesCard(modules) {
         <h6 class="fw-bold mb-3 d-flex align-items-center gap-2"> Top 5 Critical Modules</h6>
         <div class="critical-modules-list">
             ${modules
-						.map(
-							(m, i) => `
+							.map(
+								(m, i) => `
                 <div class="critical-module-item">
                     <div class="text-truncate fw-medium" title="${escapeHtml(m.label)}" style="max-width: 70%; font-size: 0.85rem;">
                         <span class="text-muted me-1">#${i + 1}</span> ${escapeHtml(m.label)}
@@ -99,8 +99,8 @@ function renderTopModulesCard(modules) {
                     <span class="badge bg-danger rounded-pill">Kritikus</span>
                 </div>
             `,
-						)
-						.join("")}
+							)
+							.join("")}
         </div>
     </div>`;
 }
@@ -147,16 +147,16 @@ function renderDuplicationBlocks(blocks) {
                 <div class="small fw-bold text-secondary mb-2">Legnagyobb ismétlődések:</div>
                 <div class="duplication-blocks" style="max-height: 100px; overflow-y: auto;">
                     ${blocks
-							.slice(0, 10)
-							.map(
-								(b) => `
+											.slice(0, 10)
+											.map(
+												(b) => `
                         <div class="dup-block-item small mb-1 border-bottom pb-1">
                             <span class="text-primary text-truncate d-inline-block" style="max-width: 60%; vertical-align: bottom;">${escapeHtml(b.file)}</span>
                             <span class="text-muted ms-1">(${escapeHtml(b.lines)} sor)</span>
                         </div>
                     `,
-							)
-							.join("")}
+											)
+											.join("")}
                 </div>
             </div>
         `;
@@ -248,7 +248,10 @@ function renderRuleSection(violatedRules) {
 
 function renderRuleDetails(rule) {
 	const idsAttr = rule.affectedNodeIds.join(",");
-	const highlightAttr = highlightPayloadAttr(rule.highlightSelection, rule.affectedNodeIds);
+	const highlightAttr = highlightPayloadAttr(
+		rule.highlightSelection,
+		rule.affectedNodeIds,
+	);
 	return `
     <details class="nested-detail">
       <summary>
@@ -272,13 +275,16 @@ function renderRuleDetails(rule) {
 
 function renderAntipatternDetails(ap) {
 	const idsAttr = ap.affectedNodeIds.join(",");
-	const highlightAttr = highlightPayloadAttr(ap.highlightSelection, ap.affectedNodeIds);
+	const highlightAttr = highlightPayloadAttr(
+		ap.highlightSelection,
+		ap.affectedNodeIds,
+	);
 	const scoreText =
-	ap.id === "Node_FunctionalDecomp_Count"
-		? `${ap.count} class(es)`
-		: ap.id.startsWith("Node_")
-			? `${ap.count} node(s)`
-			: `${formatPercentRaw(ap.riskPercent)} risk`;
+		ap.id === "Node_FunctionalDecomp_Count"
+			? `${ap.count} class(es)`
+			: ap.id.startsWith("Node_")
+				? `${ap.count} node(s)`
+				: `${formatPercentRaw(ap.riskPercent)} risk`;
 	const statusClass = ap.violated ? "text-danger" : "text-success";
 	const badgeClass = ap.violated ? "value-danger" : "value-success";
 	const scopeText = ap.details?.scope ? `Scope: ${ap.details.scope}` : null;
@@ -305,7 +311,12 @@ function renderAntipatternDetails(ap) {
   `;
 }
 
-function renderAffectedNodes(item, idsAttr, highlightAttr, isAntipattern = false) {
+function renderAffectedNodes(
+	item,
+	idsAttr,
+	highlightAttr,
+	isAntipattern = false,
+) {
 	if (item.affectedNodeLabels.length === 0) {
 		return isAntipattern
 			? '<div class="item-subtle mt-2">No concrete node list is available yet for this global antipattern in the current backend response.</div>'

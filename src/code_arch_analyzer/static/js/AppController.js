@@ -26,7 +26,8 @@ export class AppController {
 		this.isAnalyzing = false;
 		this.graphManager = new GraphManager(this.ui.dom.cyContainer);
 		this.metricsPanel = new MetricsPanel(this.ui.dom.metricsArea, {
-			onHighlight: (selection, label) => this._handleHighlight(selection, label),
+			onHighlight: (selection, label) =>
+				this._handleHighlight(selection, label),
 			onClearHighlight: () => this._clearHighlight(),
 		});
 
@@ -64,11 +65,15 @@ export class AppController {
 
 	_bindGraphEvents() {
 		const d = this.ui.dom;
-		d.rootModuleSelect.addEventListener("change", () => this._handleRenderRequest());
+		d.rootModuleSelect.addEventListener("change", () =>
+			this._handleRenderRequest(),
+		);
 		d.viewModeSelect.addEventListener("change", (event) =>
 			this._handlePresetChange(event),
 		);
-		d.btnRenderGraph.addEventListener("click", () => this._handleRenderRequest());
+		d.btnRenderGraph.addEventListener("click", () =>
+			this._handleRenderRequest(),
+		);
 		this._graphToggleElements().forEach((toggle) =>
 			toggle.addEventListener("change", () => this._handleToggleChange()),
 		);
@@ -269,7 +274,9 @@ export class AppController {
 	_populateModuleDropdown() {
 		const select = this.ui.dom.rootModuleSelect;
 		select.innerHTML = '<option value="ALL">Teljes rendszer</option>';
-		this._moduleElements().forEach((mod) => select.appendChild(moduleOption(mod)));
+		this._moduleElements().forEach((mod) =>
+			select.appendChild(moduleOption(mod)),
+		);
 	}
 
 	_moduleElements() {
@@ -398,7 +405,9 @@ export class AppController {
 
 	_restoreGraphHighlight() {
 		if (!this.state.activeHighlight) return;
-		this.graphManager.highlightSelection(this.state.activeHighlight, { fit: false });
+		this.graphManager.highlightSelection(this.state.activeHighlight, {
+			fit: false,
+		});
 	}
 
 	_renderMetricsIfPossible() {
@@ -474,7 +483,9 @@ export class AppController {
 	}
 
 	_selectedSourceType() {
-		return this.ui.dom.typeLocal.checked ? SOURCE_TYPES.LOCAL : SOURCE_TYPES.GITHUB;
+		return this.ui.dom.typeLocal.checked
+			? SOURCE_TYPES.LOCAL
+			: SOURCE_TYPES.GITHUB;
 	}
 
 	_selectedSourceValue(sourceType) {

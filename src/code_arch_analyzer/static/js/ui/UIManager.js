@@ -59,11 +59,14 @@ export class UIManager {
 	updateProgress(percent, message) {
 		this._updateProgressBar(percent);
 		if (this.dom.loadingSubText) this.dom.loadingSubText.innerText = message;
-		if (this.dom.loadingText) this.dom.loadingText.innerText = progressTitle(percent);
+		if (this.dom.loadingText)
+			this.dom.loadingText.innerText = progressTitle(percent);
 	}
 
 	setAnalyzingState(isAnalyzing) {
-		const submitBtn = this.dom.uploadForm.querySelector('button[type="submit"]');
+		const submitBtn = this.dom.uploadForm.querySelector(
+			'button[type="submit"]',
+		);
 
 		// Csak akkor tiltjuk le a gombot, ha épp elkezdődik az elemzés.
 		// A visszakapcsolást az AppController végzi sikeres elemzés esetén.

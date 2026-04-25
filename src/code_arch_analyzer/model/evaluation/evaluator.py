@@ -75,7 +75,9 @@ class Evaluator:
         }
 
         self.antipatterns_node = {
-            "AntiPattern_FunctionalDecomp": FunctionalDecompositionAntiPattern(self.graph),
+            "AntiPattern_FunctionalDecomp": FunctionalDecompositionAntiPattern(
+                self.graph
+            ),
             "AntiPattern_TheBlob": TheBlobAntiPattern(self.graph),
             "AntiPattern_LavaFlow": LavaFlowAntiPattern(self.graph),
             "AntiPattern_SwissArmyKnife": SwissArmyKnifeAntiPattern(self.graph),
@@ -121,7 +123,10 @@ class Evaluator:
 
     def _evaluate_antipatterns(self, use_ai: bool = False):
         for ap_name, ap_instance in self.antipatterns_node.items():
-            if not use_ai and ap_name in("AntiPattern_LavaFlow", "AntiPattern_FunctionalDecomp"):
+            if not use_ai and ap_name in (
+                "AntiPattern_LavaFlow",
+                "AntiPattern_FunctionalDecomp",
+            ):
                 self._node_antipattern_occurrences[ap_name] = []
                 self._node_antipattern_details[ap_name] = []
                 continue

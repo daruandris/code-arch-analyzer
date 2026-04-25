@@ -101,7 +101,9 @@ export class GraphManager {
 
 	_collectHighlightedElements(selection) {
 		const nodeIdSet = new Set(selection.nodeIds);
-		const nodes = this.cy.nodes().filter((node) => nodeIdSet.has(String(node.id())));
+		const nodes = this.cy
+			.nodes()
+			.filter((node) => nodeIdSet.has(String(node.id())));
 		const explicitEdges = this._explicitHighlightEdges(selection.edgeSpecs);
 		const inferredEdges = this._inferredHighlightEdges(selection, nodeIdSet);
 		const edges = explicitEdges.union(inferredEdges);

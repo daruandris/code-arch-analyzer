@@ -5,6 +5,7 @@ from google.genai import types
 
 from code_arch_analyzer.persistence.file_system import FileSystem
 
+
 class BaseAIClient(ABC):
     def __init__(self, file_system: FileSystem):
         self._file_system = file_system
@@ -18,6 +19,7 @@ class BaseAIClient(ABC):
     def send_message(self, session, user_prompt: str) -> str:
         """Üzenetet küld az aktív beszélgetésbe, megőrizve a kontextust."""
         pass
+
 
 class GeminiClient(BaseAIClient):
     def __init__(
@@ -45,16 +47,21 @@ class GeminiClient(BaseAIClient):
 
     def _get_read_file_tool(self, project_path: str):
         """Létrehoz egy eszközt, amit a Gemini futtatni tud a fájlok beolvasására."""
+
         def read_file(file_path: str) -> str:
             """Reads the content of a file from the project."""
             self.current_calls += 1
             if self.current_calls > self.max_tool_calls:
                 return "Error: Maximum tool call limit reached to save tokens."
             full_path = self._file_system.join_path(project_path, file_path)
-            print(f"[AI AGENT - Gemini] 📈 Fájl kontextushoz adva ({self.current_calls}): {full_path}")
+            print(
+                f"[AI AGENT - Gemini] 📈 Fájl kontextushoz adva ({self.current_calls}): {full_path}"
+            )
             content = self._file_system.read_file(full_path)
-            return content if content else f"Error: File not found or empty: {full_path}"
-            
+            return (
+                content if content else f"Error: File not found or empty: {full_path}"
+            )
+
         return read_file
 
     def start_chat_session(self, system_prompt: str, project_path: str):
@@ -68,14 +75,14 @@ class GeminiClient(BaseAIClient):
 
     def send_message(self, session, user_prompt: str) -> str:
         self.current_calls = 0  # Tool hívások nullázása körönként
-        
+
         response = session.send_message(user_prompt)
         text_response = response.text.strip()
-        
+
         # Tisztítjuk a JSON markdown formázást
         if text_response.startswith("```json"):
             text_response = text_response[7:]
         if text_response.endswith("```"):
             text_response = text_response[:-3]
-            
+
         return text_response.strip()

@@ -1,6 +1,5 @@
 from __future__ import annotations
 from collections import deque, defaultdict
-import re
 import igraph as ig
 from code_arch_analyzer.model.evaluation.antipatterns.base_antipattern import (
     BaseAntiPattern,
@@ -16,7 +15,6 @@ from code_arch_analyzer.model.evaluation.graph_utils import (
     get_module_category,
     get_subsystem_scope_modules,
     get_top_level_meaningful_modules,
-    is_data_class,
 )
 from code_arch_analyzer.model.evaluation.metrics.global_metrics import (
     ClustCostMetric,
@@ -351,7 +349,10 @@ class FunctionalDecompositionAntiPattern(BaseAntiPattern):
         self._occurrence_details = []
 
         data_class_ids = {
-            class_id for class_id in index.get_vertices_of_types(config.get("data_class_types", ("class",)))
+            class_id
+            for class_id in index.get_vertices_of_types(
+                config.get("data_class_types", ("class",))
+            )
             if self._is_structural_data_class(class_id)
         }
 
@@ -364,10 +365,20 @@ class FunctionalDecompositionAntiPattern(BaseAntiPattern):
 
         # Brown szerinti procedurális "cselekvő" nevek (Xerces és DECOR specifikus szavakkal is)
         procedural_keywords = (
-                "handler", "processor", "resolver", "dispatcher", 
-                "calculator", "evaluator", "manager", "action", 
-                "routine", "utility", "checker", "detector", "traverser"
-            )
+            "handler",
+            "processor",
+            "resolver",
+            "dispatcher",
+            "calculator",
+            "evaluator",
+            "manager",
+            "action",
+            "routine",
+            "utility",
+            "checker",
+            "detector",
+            "traverser",
+        )
 
         for class_id in index.get_vertices_of_types(candidate_types):
             vertex = self.graph.vs[class_id]
@@ -376,15 +387,18 @@ class FunctionalDecompositionAntiPattern(BaseAntiPattern):
 
             methods = self._class_methods(class_id)
             nom = self._to_float(attrs.get("NOM"), default=float(len(methods)))
-            
+
             # Kizárjuk a Data Class-okat és az igazán pici osztályokat
             if class_id in data_class_ids or nom < 2:
                 continue
 
-            has_project_local_inheritance = self._has_project_local_inheritance(class_id)
+            has_project_local_inheritance = self._has_project_local_inheritance(
+                class_id
+            )
 
             attributes = [
-                child for child in index.contains_children[class_id] 
+                child
+                for child in index.contains_children[class_id]
                 if index.vertex_types[child] == "attribute"
             ]
             noa = len(attributes)
@@ -397,8 +411,9 @@ class FunctionalDecompositionAntiPattern(BaseAntiPattern):
             )
             normalized_name = name.lower().replace("_", "").replace("-", "")
 
-
-            is_procedural_name = any(normalized_name.endswith(kw) for kw in procedural_keywords)
+            is_procedural_name = any(
+                normalized_name.endswith(kw) for kw in procedural_keywords
+            )
 
             # --- ESET 1: "A Stateless Processor" ---
             # Kevés az állapot (NOA <= 2), de sok a metódus.
@@ -421,7 +436,9 @@ class FunctionalDecompositionAntiPattern(BaseAntiPattern):
             case3_risk = 0.0
             if is_procedural_name and nom >= 4:
                 case3_risk = 0.7 + min(0.3, nom / 20.0)
-                if noa > 5:  # Ha túl sok állapota van, az csorbítja a procedurális profilt
+                if (
+                    noa > 5
+                ):  # Ha túl sok állapota van, az csorbítja a procedurális profilt
                     case3_risk -= 0.3
 
             # --- ESET 4: "Utility Szerű" ---
@@ -434,22 +451,36 @@ class FunctionalDecompositionAntiPattern(BaseAntiPattern):
 
             if max_risk >= risk_threshold:
                 reasons = []
-                if case1_risk >= risk_threshold: reasons.append(f"High method count ({nom}) with low attribute count ({noa})")
-                if case2_risk >= risk_threshold: reasons.append(f"Strong coupling to external data structures ({len(used_data_class_ids)} data classes used) with low internal state")
-                if case3_risk >= risk_threshold: reasons.append(f"Name indicates procedural subroutine ('{name}') combined with behavior")
-                if case4_risk >= risk_threshold: reasons.append(f"High method count ({nom}) without project-level abstraction and very low state")
+                if case1_risk >= risk_threshold:
+                    reasons.append(
+                        f"High method count ({nom}) with low attribute count ({noa})"
+                    )
+                if case2_risk >= risk_threshold:
+                    reasons.append(
+                        f"Strong coupling to external data structures ({len(used_data_class_ids)} data classes used) with low internal state"
+                    )
+                if case3_risk >= risk_threshold:
+                    reasons.append(
+                        f"Name indicates procedural subroutine ('{name}') combined with behavior"
+                    )
+                if case4_risk >= risk_threshold:
+                    reasons.append(
+                        f"High method count ({nom}) without project-level abstraction and very low state"
+                    )
 
                 violations.append(class_id)
-                self._occurrence_details.append({
-                    "node_ids": [class_id],
-                    "edge_specs": [],
-                    "include_edges_between_nodes": False,
-                    "risk": max_risk,
-                    "nom": nom,
-                    "noa": noa,
-                    "used_data_class_count": len(used_data_class_ids),
-                    "suspect_reasons": reasons
-                })
+                self._occurrence_details.append(
+                    {
+                        "node_ids": [class_id],
+                        "edge_specs": [],
+                        "include_edges_between_nodes": False,
+                        "risk": max_risk,
+                        "nom": nom,
+                        "noa": noa,
+                        "used_data_class_count": len(used_data_class_ids),
+                        "suspect_reasons": reasons,
+                    }
+                )
 
         return violations
 
@@ -461,14 +492,14 @@ class FunctionalDecompositionAntiPattern(BaseAntiPattern):
         """
         index = self.graph_index
         children = index.contains_children[class_id]
-        
+
         attributes = [c for c in children if index.vertex_types[c] == "attribute"]
         methods = [c for c in children if index.vertex_types[c] == "method"]
-        
+
         # 1. Kell lennie állapotnak, különben csak Utility class lenne
         if len(attributes) == 0:
             return False
-            
+
         # 2. Viselkedés vizsgálata: hány metódus végez komoly KÜLSŐ hívást?
         behavior_method_count = 0
         for method_id in methods:
@@ -479,15 +510,15 @@ class FunctionalDecompositionAntiPattern(BaseAntiPattern):
                 # Ha a hívott metódus egy másik osztályhoz tartozik, az külső hívás
                 if target_owner != class_id:
                     external_calls += 1
-            
+
             # Megengedünk metódusonként legfeljebb 1 külső hívást (pl. Objects.equals(a, b))
             if external_calls > 1:
                 behavior_method_count += 1
-                
-        # 3. Tolerancia: A metódusok egy kis százaléka (pl. 20%) lehet igazi viselkedés, 
+
+        # 3. Tolerancia: A metódusok egy kis százaléka (pl. 20%) lehet igazi viselkedés,
         # hogy robusztus maradjon a modell nagy rendszereken is.
         allowed_behavior_methods = max(2, int(len(methods) * 0.2))
-        
+
         return behavior_method_count <= allowed_behavior_methods
 
     def _class_methods(self, class_id: int) -> list[int]:
@@ -575,6 +606,7 @@ class FunctionalDecompositionAntiPattern(BaseAntiPattern):
             return float(value)
         except (TypeError, ValueError):
             return default
+
 
 class SpaghettiCodeAntiPattern(_ScopedAntiPattern):
     def detect(self) -> dict:

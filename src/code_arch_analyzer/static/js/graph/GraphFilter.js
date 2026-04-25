@@ -27,7 +27,10 @@ export class GraphFilter {
 	process(config) {
 		const ctx = this._buildContext(config);
 		const visibleNodeIds = this._collectVisibleNodes(ctx);
-		const { resultingContains, rolledEdges } = this._processEdges(ctx, visibleNodeIds);
+		const { resultingContains, rolledEdges } = this._processEdges(
+			ctx,
+			visibleNodeIds,
+		);
 		const finalNodes = this.nodes.filter((node) =>
 			visibleNodeIds.has(String(node.data.id)),
 		);
@@ -72,7 +75,8 @@ export class GraphFilter {
 		for (const node of this.nodes) {
 			const id = String(node.data.id);
 			if (!focusNodes.has(id)) continue;
-			if (isNodeVisibleByToggles(node.data.type, toggles)) visibleNodeIds.add(id);
+			if (isNodeVisibleByToggles(node.data.type, toggles))
+				visibleNodeIds.add(id);
 		}
 		return visibleNodeIds;
 	}
@@ -83,7 +87,12 @@ export class GraphFilter {
 
 		for (const edge of this.edges) {
 			if (edge.data.label === "contains") {
-				this._appendVisibleContainment(edge, ctx, visibleNodeIds, resultingContains);
+				this._appendVisibleContainment(
+					edge,
+					ctx,
+					visibleNodeIds,
+					resultingContains,
+				);
 				continue;
 			}
 
@@ -97,7 +106,11 @@ export class GraphFilter {
 		const { source, target } = edge.data;
 		const src = String(source);
 		const tgt = String(target);
-		if (ctx.toggles.edges.contains && visibleNodeIds.has(src) && visibleNodeIds.has(tgt)) {
+		if (
+			ctx.toggles.edges.contains &&
+			visibleNodeIds.has(src) &&
+			visibleNodeIds.has(tgt)
+		) {
 			resultingContains.push(edge);
 		}
 	}
@@ -108,7 +121,8 @@ export class GraphFilter {
 		if (!group || !ctx.toggles.edges[group]) return;
 
 		const displayLevel =
-			ctx.preset.edgeDisplayLevel[group] || inferDisplayLevel(group, ctx.toggles);
+			ctx.preset.edgeDisplayLevel[group] ||
+			inferDisplayLevel(group, ctx.toggles);
 		const sourceRep = this._resolveRepresentative(
 			String(source),
 			visibleNodeIds,
@@ -128,14 +142,22 @@ export class GraphFilter {
 
 		this._addBoundaryNode(sourceRep, ctx, visibleNodeIds);
 		this._addBoundaryNode(targetRep, ctx, visibleNodeIds);
-		if (!visibleNodeIds.has(sourceRep) || !visibleNodeIds.has(targetRep)) return;
+		if (!visibleNodeIds.has(sourceRep) || !visibleNodeIds.has(targetRep))
+			return;
 
 		rollEdge(rolledEdges, edge, sourceRep, targetRep, label);
 	}
 
 	_addBoundaryNode(nodeId, ctx, visibleNodeIds) {
 		if (visibleNodeIds.has(nodeId)) return;
-		if (this._allowBoundaryNode(nodeId, ctx.rootModuleId, ctx.focusNodes, ctx.toggles)) {
+		if (
+			this._allowBoundaryNode(
+				nodeId,
+				ctx.rootModuleId,
+				ctx.focusNodes,
+				ctx.toggles,
+			)
+		) {
 			visibleNodeIds.add(nodeId);
 		}
 	}
