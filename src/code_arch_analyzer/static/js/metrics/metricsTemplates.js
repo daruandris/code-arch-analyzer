@@ -6,15 +6,24 @@ const METRIC_INFO_TARGETS = [
 	{ target: "metric-q", regex: /q[-\s]?modularity|\bp_q\b|^q$/ },
 	{ target: "metric-pc", regex: /propagation cost|\bpc\b|p_pc/ },
 	{ target: "metric-clustcost", regex: /clust(?:ering)?\s*cost|p_clustcost/ },
-	{ target: "metric-clustcoef", regex: /clust(?:ering)?\s*coef|clustering coefficient|p_clustcoef/ },
+	{
+		target: "metric-clustcoef",
+		regex: /clust(?:ering)?\s*coef|clustering coefficient|p_clustcoef/,
+	},
 	{ target: "metric-tcc", regex: /tight class cohesion|\btcc\b|p_tcc/ },
 	{ target: "metric-lcom4", regex: /lack of cohesion|\blcom4\b|p_lcom4/ },
-	{ target: "metric-d", regex: /distance from (?:the )?main sequence|\bp_d\b|^d$/ },
+	{
+		target: "metric-d",
+		regex: /distance from (?:the )?main sequence|\bp_d\b|^d$/,
+	},
 	{ target: "metric-degeneracy", regex: /degeneracy|p_degeneracy/ },
 	{ target: "metric-nom", regex: /number of methods|\bnom\b|metric_nom/ },
 	{ target: "metric-noc", regex: /number of children|\bnoc\b|metric_noc/ },
 	{ target: "metric-dit", regex: /depth of inheritance|\bdit\b|metric_dit/ },
-	{ target: "metric-cbo", regex: /coupling between objects|\bcbo\b|metric_cbo/ },
+	{
+		target: "metric-cbo",
+		regex: /coupling between objects|\bcbo\b|metric_cbo/,
+	},
 	{ target: "metric-rfc", regex: /response for class|\brfc\b|metric_rfc/ },
 	{ target: "metric-a", regex: /abstractness|\bp_a\b|^a$/ },
 	{ target: "metric-i", regex: /instability|\bp_i\b|^i$/ },
@@ -32,25 +41,37 @@ const RULE_INFO_TARGETS = [
 ];
 
 const ANTIPATTERN_INFO_TARGETS = [
-	{ target: "antipattern-functional-decomposition", regex: /functional decomposition/ },
+	{
+		target: "antipattern-functional-decomposition",
+		regex: /functional decomposition/,
+	},
 	{ target: "antipattern-spaghetti", regex: /spaghetti/ },
 	{ target: "antipattern-stovepipe", regex: /stove\s*pipe|stovepipe/ },
 	{ target: "antipattern-blob", regex: /\bblob\b|the blob/ },
 	{ target: "antipattern-lava-flow", regex: /lava\s*flow|lavaflow/ },
 	{ target: "antipattern-swiss-army-knife", regex: /swiss army knife/ },
-	{ target: "antipattern-cut-paste", regex: /cut.?and.?paste|duplication|duplicated code/ },
+	{
+		target: "antipattern-cut-paste",
+		regex: /cut.?and.?paste|duplication|duplicated code/,
+	},
 ];
 
 const PENALTY_INFO_TARGETS = [
 	...RULE_INFO_TARGETS,
-	{ target: "metric-cbo", regex: /\bcbo\b|coupling between objects|metric_cbo/ },
+	{
+		target: "metric-cbo",
+		regex: /\bcbo\b|coupling between objects|metric_cbo/,
+	},
 	{ target: "metric-rfc", regex: /\brfc\b|response for class|metric_rfc/ },
 	{ target: "metric-nom", regex: /\bnom\b|number of methods|metric_nom/ },
 	{ target: "metric-noc", regex: /\bnoc\b|number of children|metric_noc/ },
 	{ target: "metric-dit", regex: /\bdit\b|depth of inheritance|metric_dit/ },
 	{ target: "metric-lcom4", regex: /\blcom4\b|lack of cohesion|metric_lcom4/ },
 	{ target: "metric-tcc", regex: /\btcc\b|tight class cohesion|metric_tcc/ },
-	{ target: "metric-d", regex: /\bp_d\b|distance from (?:the )?main sequence|\bd\b/ },
+	{
+		target: "metric-d",
+		regex: /\bp_d\b|distance from (?:the )?main sequence|\bd\b/,
+	},
 ];
 
 export function renderEmptyMetrics() {
@@ -398,10 +419,10 @@ function renderAffectedNodes(
 	isAntipattern = false,
 ) {
 	if (item.affectedNodeLabels.length === 0) {
-    return isAntipattern
-      ? '<div class="item-subtle mt-2">No concrete affected node was found for this antipattern in the current analysis.</div>'
-      : '<div class="item-subtle mt-2">The backend did not provide a precise affected node list for this rule, or there is no affected element.</div>';
-  }
+		return isAntipattern
+			? '<div class="item-subtle mt-2">No concrete affected node was found for this antipattern in the current analysis.</div>'
+			: '<div class="item-subtle mt-2">The backend did not provide a precise affected node list for this rule, or there is no affected element.</div>';
+	}
 
 	return `
           <ul class="entity-list">
@@ -447,7 +468,9 @@ function normalizeInfoLabel(label = "") {
 
 function findInfoTarget(label, mappings, fallback) {
 	const normalized = normalizeInfoLabel(label);
-	return mappings.find((item) => item.regex.test(normalized))?.target || fallback;
+	return (
+		mappings.find((item) => item.regex.test(normalized))?.target || fallback
+	);
 }
 
 function metricInfoTarget(label = "") {

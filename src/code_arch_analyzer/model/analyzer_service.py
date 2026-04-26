@@ -1,5 +1,4 @@
 from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor, as_completed
-import json
 from code_arch_analyzer.persistence.file_system import FileSystem
 from code_arch_analyzer.model.graph_builder import GraphBuilder
 from code_arch_analyzer.model.resolvers.edge_resolver import EdgeResolver
@@ -184,7 +183,11 @@ class AnalyzerService:
         self._report(50, "Resolving imports and references...")
         try:
             self._edge_resolver.resolve(
-                self.pending_imports, self.export_registry, self._graph_builder, path, progress_callback=self._report
+                self.pending_imports,
+                self.export_registry,
+                self._graph_builder,
+                path,
+                progress_callback=self._report,
             )
             for parser in self._parser_factory.get_unique_parsers():
                 parser.post_process(self._graph_builder)
@@ -258,12 +261,12 @@ class AnalyzerService:
             self._report(80, "Generating final metrics payload...")
             metrics_payload = evaluator.get_frontend_metrics()
 
-            #file_name = "debug_metrics.json"
-            #debug_metrics = evaluator.get_debug_metrics()
-            #with open(file_name, "w", encoding="utf-8") as f:
-                #json.dump(debug_metrics, f, indent=4, ensure_ascii=False)
+            # file_name = "debug_metrics.json"
+            # debug_metrics = evaluator.get_debug_metrics()
+            # with open(file_name, "w", encoding="utf-8") as f:
+            # json.dump(debug_metrics, f, indent=4, ensure_ascii=False)
 
-            #print(f"A metrikák sikeresen elmentve a '{file_name}' fájlba.")
+            # print(f"A metrikák sikeresen elmentve a '{file_name}' fájlba.")
 
             if duplication_data:
                 metrics_payload["code_duplication"] = duplication_data

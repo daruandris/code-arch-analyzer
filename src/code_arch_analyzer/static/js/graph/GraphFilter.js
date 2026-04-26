@@ -123,30 +123,48 @@ export class GraphFilter {
 		const displayLevel =
 			ctx.preset.edgeDisplayLevel[group] ||
 			inferDisplayLevel(group, ctx.toggles);
-        
+
 		const sourceRep = this._resolveRepresentative(
 			String(source),
 			visibleNodeIds,
 			displayLevel,
-			ctx
+			ctx,
 		);
 		const targetRep = this._resolveRepresentative(
 			String(target),
 			visibleNodeIds,
 			displayLevel,
-			ctx
+			ctx,
 		);
 
 		if (!sourceRep || !targetRep || sourceRep === targetRep) return;
 
-        const sourceAllowed = visibleNodeIds.has(sourceRep) || this._allowBoundaryNode(sourceRep, ctx.rootModuleId, ctx.focusNodes, ctx.toggles);
-        const targetAllowed = visibleNodeIds.has(targetRep) || this._allowBoundaryNode(targetRep, ctx.rootModuleId, ctx.focusNodes, ctx.toggles);
+		const sourceAllowed =
+			visibleNodeIds.has(sourceRep) ||
+			this._allowBoundaryNode(
+				sourceRep,
+				ctx.rootModuleId,
+				ctx.focusNodes,
+				ctx.toggles,
+			);
+		const targetAllowed =
+			visibleNodeIds.has(targetRep) ||
+			this._allowBoundaryNode(
+				targetRep,
+				ctx.rootModuleId,
+				ctx.focusNodes,
+				ctx.toggles,
+			);
 
-        if (!sourceAllowed || !targetAllowed) return;
+		if (!sourceAllowed || !targetAllowed) return;
 
-        if (ctx.rootModuleId !== "ALL" && !visibleNodeIds.has(sourceRep) && !visibleNodeIds.has(targetRep)) {
-            return;
-        }
+		if (
+			ctx.rootModuleId !== "ALL" &&
+			!visibleNodeIds.has(sourceRep) &&
+			!visibleNodeIds.has(targetRep)
+		) {
+			return;
+		}
 
 		this._addBoundaryNode(sourceRep, ctx, visibleNodeIds);
 		this._addBoundaryNode(targetRep, ctx, visibleNodeIds);
@@ -177,12 +195,7 @@ export class GraphFilter {
 		return outSet;
 	}
 
-	_resolveRepresentative(
-		nodeId,
-		visibleNodeIds,
-		displayLevel,
-		ctx
-	) {
+	_resolveRepresentative(nodeId, visibleNodeIds, displayLevel, ctx) {
 		const visibleAncestor = this._getVisibleAncestor(
 			nodeId,
 			visibleNodeIds,
@@ -200,14 +213,28 @@ export class GraphFilter {
 		while (current) {
 			const node = this.nodeById.get(current);
 			if (node && this._isBoundaryCandidate(node, displayLevel, ctx.toggles)) {
-				if (this._allowBoundaryNode(current, ctx.rootModuleId, ctx.focusNodes, ctx.toggles)) {
+				if (
+					this._allowBoundaryNode(
+						current,
+						ctx.rootModuleId,
+						ctx.focusNodes,
+						ctx.toggles,
+					)
+				) {
 					return current;
 				}
 			}
 			current = this.parentMap.get(current) || null;
 		}
 
-		if (this._allowBoundaryNode(nodeId, ctx.rootModuleId, ctx.focusNodes, ctx.toggles)) {
+		if (
+			this._allowBoundaryNode(
+				nodeId,
+				ctx.rootModuleId,
+				ctx.focusNodes,
+				ctx.toggles,
+			)
+		) {
 			const node = this.nodeById.get(String(nodeId));
 			if (node && isNodeVisibleByToggles(node.data.type, ctx.toggles)) {
 				return String(nodeId);

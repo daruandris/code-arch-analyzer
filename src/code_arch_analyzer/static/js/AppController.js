@@ -11,8 +11,8 @@ import { GraphManager } from "./graph/graphManager.js";
 import { normalizeHighlightSelection } from "./graph/highlightSelection.js";
 import { createMetricsViewModel } from "./metrics/metricsMapper.js";
 import { MetricsPanel } from "./metrics/metricsPanel.js";
-import { UIManager } from "./ui/UIManager.js";
 import { InfoPanel } from "./ui/infoPanel.js";
+import { UIManager } from "./ui/UIManager.js";
 
 const SOURCE_TYPES = {
 	LOCAL: "local",

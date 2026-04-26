@@ -29,12 +29,12 @@ class EdgeResolver:
         export_registry: dict,
         graph_builder,
         project_root_path: str,
-        progress_callback=None
+        progress_callback=None,
     ):
         """Resolve all imports first, then reconnect unresolved dynamic edges."""
         if progress_callback:
             progress_callback(40, "Resolving imports...")
-            
+
         for imp in pending_imports:
             target_rel_path = self._path_resolver.resolve(
                 imp["dir_path"], imp["source"], project_root_path

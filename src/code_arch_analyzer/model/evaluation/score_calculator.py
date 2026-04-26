@@ -323,7 +323,7 @@ class ScoreCalculator:
 
         avg_cc = sum(valid_cc) / len(valid_cc)
         print(f"Average clustcoef: {avg_cc}")
-        return max(0.0, min(100.0, (1.0 - (avg_cc*1.5)) * 100.0))
+        return max(0.0, min(100.0, (1.0 - (avg_cc * 1.5)) * 100.0))
 
     def calculate_p_lcom4(self) -> float | None:
         gamma = NORMALIZATION_PARAMS["lcom4_gamma"]

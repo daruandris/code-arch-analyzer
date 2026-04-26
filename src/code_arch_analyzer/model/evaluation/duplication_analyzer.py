@@ -37,7 +37,7 @@ class DuplicationAnalyzer:
 
     def _parse_lizard_output(self, stdout: str) -> dict:
         dup_percent = 0.0
-        file_intervals = {} # Fájlonként gyűjtjük az intervallumokat: { "path": [(start, end), ...] }
+        file_intervals = {}  # Fájlonként gyűjtjük az intervallumokat: { "path": [(start, end), ...] }
 
         lines = stdout.split("\n")
         in_block = False
@@ -87,7 +87,7 @@ class DuplicationAnalyzer:
             intervals.sort(key=lambda x: x[0])
 
             current_start, current_end = intervals[0]
-            
+
             for start, end in intervals[1:]:
                 if start <= current_end:
                     # Van átfedés, kitoljuk a véget, ha szükséges
@@ -96,22 +96,26 @@ class DuplicationAnalyzer:
                     # Nincs átfedés, elmentjük az eddigi egyesített blokkot
                     line_cnt = current_end - current_start + 1
                     dup_lines += line_cnt
-                    blocks.append({
-                        "file": self._file_system.basename(file_path),
-                        "path": file_path,
-                        "lines": line_cnt,
-                    })
+                    blocks.append(
+                        {
+                            "file": self._file_system.basename(file_path),
+                            "path": file_path,
+                            "lines": line_cnt,
+                        }
+                    )
                     # Új blokk kezdése
                     current_start, current_end = start, end
 
             # Az utolsó blokk hozzáadása
             line_cnt = current_end - current_start + 1
             dup_lines += line_cnt
-            blocks.append({
-                "file": self._file_system.basename(file_path),
-                "path": file_path,
-                "lines": line_cnt,
-            })
+            blocks.append(
+                {
+                    "file": self._file_system.basename(file_path),
+                    "path": file_path,
+                    "lines": line_cnt,
+                }
+            )
 
         # Rendezzük csökkenő sorrendbe a blokkokat méret (sorok száma) szerint
         blocks.sort(key=lambda x: x["lines"], reverse=True)
