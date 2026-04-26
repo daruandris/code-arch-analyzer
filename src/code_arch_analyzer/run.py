@@ -1,4 +1,5 @@
 import webview
+import os
 from code_arch_analyzer import create_app
 from code_arch_analyzer.controllers.bridge_controller import BridgeController
 
@@ -14,6 +15,8 @@ def main():
     bridge._window = window
 
     webview.start()
+
+    os._exit(0)
 
 
 if __name__ == "__main__":

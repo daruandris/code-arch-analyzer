@@ -66,7 +66,7 @@ export class AppController {
 	_bindGraphEvents() {
 		const d = this.ui.dom;
 		d.rootModuleSelect.addEventListener("change", () =>
-			this._handleRenderRequest(),
+			this._markRenderDirty(),
 		);
 		d.viewModeSelect.addEventListener("change", (event) =>
 			this._handlePresetChange(event),

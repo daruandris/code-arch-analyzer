@@ -123,27 +123,33 @@ export class GraphFilter {
 		const displayLevel =
 			ctx.preset.edgeDisplayLevel[group] ||
 			inferDisplayLevel(group, ctx.toggles);
+        
 		const sourceRep = this._resolveRepresentative(
 			String(source),
 			visibleNodeIds,
 			displayLevel,
-			ctx.focusNodes,
-			ctx.toggles,
+			ctx
 		);
 		const targetRep = this._resolveRepresentative(
 			String(target),
 			visibleNodeIds,
 			displayLevel,
-			ctx.focusNodes,
-			ctx.toggles,
+			ctx
 		);
 
 		if (!sourceRep || !targetRep || sourceRep === targetRep) return;
 
+        const sourceAllowed = visibleNodeIds.has(sourceRep) || this._allowBoundaryNode(sourceRep, ctx.rootModuleId, ctx.focusNodes, ctx.toggles);
+        const targetAllowed = visibleNodeIds.has(targetRep) || this._allowBoundaryNode(targetRep, ctx.rootModuleId, ctx.focusNodes, ctx.toggles);
+
+        if (!sourceAllowed || !targetAllowed) return;
+
+        if (ctx.rootModuleId !== "ALL" && !visibleNodeIds.has(sourceRep) && !visibleNodeIds.has(targetRep)) {
+            return;
+        }
+
 		this._addBoundaryNode(sourceRep, ctx, visibleNodeIds);
 		this._addBoundaryNode(targetRep, ctx, visibleNodeIds);
-		if (!visibleNodeIds.has(sourceRep) || !visibleNodeIds.has(targetRep))
-			return;
 
 		rollEdge(rolledEdges, edge, sourceRep, targetRep, label);
 	}
@@ -175,8 +181,7 @@ export class GraphFilter {
 		nodeId,
 		visibleNodeIds,
 		displayLevel,
-		focusNodes,
-		toggles,
+		ctx
 	) {
 		const visibleAncestor = this._getVisibleAncestor(
 			nodeId,
@@ -194,17 +199,17 @@ export class GraphFilter {
 		let current = String(nodeId);
 		while (current) {
 			const node = this.nodeById.get(current);
-			if (node && this._isBoundaryCandidate(node, displayLevel, toggles)) {
-				if (this._allowBoundaryNode(current, "ALL", focusNodes, toggles)) {
+			if (node && this._isBoundaryCandidate(node, displayLevel, ctx.toggles)) {
+				if (this._allowBoundaryNode(current, ctx.rootModuleId, ctx.focusNodes, ctx.toggles)) {
 					return current;
 				}
 			}
 			current = this.parentMap.get(current) || null;
 		}
 
-		if (this._allowBoundaryNode(nodeId, "ALL", focusNodes, toggles)) {
+		if (this._allowBoundaryNode(nodeId, ctx.rootModuleId, ctx.focusNodes, ctx.toggles)) {
 			const node = this.nodeById.get(String(nodeId));
-			if (node && isNodeVisibleByToggles(node.data.type, toggles)) {
+			if (node && isNodeVisibleByToggles(node.data.type, ctx.toggles)) {
 				return String(nodeId);
 			}
 		}
