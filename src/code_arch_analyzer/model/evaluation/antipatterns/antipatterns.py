@@ -692,7 +692,7 @@ class SpaghettiCodeAntiPattern(BaseAntiPattern):
                     {
                         "node_ids": [module_id],
                         "edge_specs": [],
-                        "include_edges_between_nodes": True,
+                        "include_edges_between_nodes": False,
                         "risk": risk,
                         "metrics_details": res[
                             "details"

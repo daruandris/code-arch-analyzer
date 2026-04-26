@@ -1,20 +1,20 @@
 {
     "schema_version": 2,
     "metrics": {
-        "P_ClustCoef": 89.10118273618019,
+        "P_ClustCoef": 89.07623754811155,
         "P_LCOM4": 91.81090017637041,
         "P_TCC": 97.99409019554906,
-        "P_D": 51.63597663597663,
+        "P_D": 51.185526185526186,
         "P_PC": 98.20932442641576,
         "P_ClustCost": 67.06586131750743,
-        "P_MQ": 92.62491780049774,
-        "P_Degeneracy": 54.04329964865341,
-        "P_Q": 64.2779412792029
+        "P_MQ": 92.61093979395875,
+        "P_Degeneracy": 56.47181220077593,
+        "P_Q": 64.2782318389971
     },
     "penalties": {
         "Metric_CBO": {
-            "with_criticality": 1.557334724740497,
-            "without_criticality": 1.0763545630701836
+            "with_criticality": 1.5842850651650875,
+            "without_criticality": 1.103304903494774
         },
         "Metric_RFC": {
             "with_criticality": 1.1416442895584045,
@@ -41,7 +41,7 @@
             "without_criticality": 0.0
         },
         "Rule_DIP": {
-            "with_criticality": 3.7548708062298237,
+            "with_criticality": 3.7571890183882397,
             "without_criticality": 3.2835820895522394
         },
         "Rule_ISP": {
@@ -57,16 +57,16 @@
         "Node_SwissArmyKnife_Count": 0
     },
     "groups": {
-        "P1_Modularity": 76.17431589538175,
-        "P2_StructuralComplexity": 77.87684498775829,
-        "P3_OODesignQuality": 77.81026930440404,
-        "P4_Resilience": 80.54291451531081
+        "P1_Modularity": 76.16884091668383,
+        "P2_StructuralComplexity": 77.84525529685531,
+        "P3_OODesignQuality": 77.69727783130921,
+        "P4_Resilience": 81.51431953615983
     },
     "groups_without_criticality": {
-        "P1_Modularity": 76.17431589538175,
-        "P2_StructuralComplexity": 78.32839896839408,
-        "P3_OODesignQuality": 78.2049565626279,
-        "P4_Resilience": 80.54291451531081
+        "P1_Modularity": 76.16884091668383,
+        "P2_StructuralComplexity": 78.2967544033968,
+        "P3_OODesignQuality": 78.09334042970103,
+        "P4_Resilience": 81.51431953615983
     },
     "rule_details": {
         "Rule_ADP": {
@@ -112,655 +112,655 @@
             "label": "Dependency Inversion Principle",
             "passed": false,
             "penalty": {
-                "with_criticality": 3.7548708062298237,
+                "with_criticality": 3.7571890183882397,
                 "without_criticality": 3.2835820895522394
             },
             "affected_node_count": 35,
             "affected_frontend_node_ids": [
-                "model/graph_builder.py",
-                "model/parsers/cpp_parser.py",
-                "static/js/AppController.js",
-                "static/js/graph/GraphManager.js",
-                "model/evaluation/metrics/class_metrics.py",
-                "model/evaluation/evaluator.py",
-                "model/evaluation/graph_index.py",
-                "model/evaluation/rules/rules.py",
-                "model/evaluation/metrics/function_metrics.py",
-                "static/js/ui/UIManager.js",
                 "model/analyzer_service.py",
-                "model/resolvers/edge_resolver.py",
-                "model/evaluation/metrics/global_metrics.py",
-                "model/evaluation/score_calculator.py",
                 "persistence/file_system.py",
-                "model/resolvers/path_resolver.py",
-                "model/evaluation/metrics/module_metrics.py",
-                "model/ai_manager.py",
+                "model/evaluation/graph_index.py",
+                "model/evaluation/metrics/global_metrics.py",
+                "model/graph_builder.py",
+                "persistence/github_downloader.py",
+                "model/evaluation/rules/rules.py",
+                "model/evaluation/evaluator.py",
+                "static/js/AppController.js",
+                "static/js/ui/UIManager.js",
                 "model/evaluation/antipatterns/antipatterns.py",
-                "model/parsers/base_parser.py@1407065141208",
-                "persistence/file_system.py@2966973684344",
+                "model/resolvers/edge_resolver.py",
+                "model/parsers/base_parser.py@2088404741912",
+                "persistence/file_system.py@1934322914232",
                 "model/parsers/base_parser.py",
                 "persistence/ai_client.py",
-                "model/parsers/java_parser.py",
-                "model/evaluation/duplication_analyzer.py",
-                "model/parsers/cs_parser.py",
-                "static/js/appState.js",
-                "model/parser_factory.py",
+                "model/evaluation/score_calculator.py",
                 "model/resolvers/lookup_context.py",
-                "model/parsers/js_parser.py",
+                "model/ai_manager.py",
+                "static/js/appState.js",
+                "model/parsers/java_parser.py",
+                "model/evaluation/metrics/module_metrics.py",
+                "model/evaluation/metrics/class_metrics.py",
+                "model/resolvers/path_resolver.py",
+                "static/js/metrics/MetricsPanel.js",
+                "model/parsers/cs_parser.py",
+                "model/parser_factory.py",
+                "model/parsers/cpp_parser.py",
+                "static/js/graph/GraphManager.js",
+                "model/evaluation/duplication_analyzer.py",
                 "model/parsers/ts_parser.py",
-                "persistence/github_downloader.py",
+                "model/parsers/js_parser.py",
+                "model/evaluation/metrics/function_metrics.py",
                 "static/js/graph/GraphFilter.js",
-                "model/parsers/py_parser.py",
-                "static/js/metrics/MetricsPanel.js"
+                "model/parsers/py_parser.py"
             ],
             "affected_nodes": [
                 {
-                    "vertex_index": 121,
-                    "frontend_id": "model/graph_builder.py",
-                    "name": "model/graph_builder.py",
-                    "label": "graph_builder.py",
+                    "vertex_index": 99,
+                    "frontend_id": "model/analyzer_service.py",
+                    "name": "model/analyzer_service.py",
+                    "label": "analyzer_service.py",
                     "type": "module",
-                    "criticality": 0.2895639669460315,
+                    "criticality": 0.6763458734152266,
                     "module": {
-                        "vertex_index": 121,
-                        "frontend_id": "model/graph_builder.py",
-                        "name": "model/graph_builder.py"
+                        "vertex_index": 99,
+                        "frontend_id": "model/analyzer_service.py",
+                        "name": "model/analyzer_service.py"
                     }
                 },
                 {
-                    "vertex_index": 623,
-                    "frontend_id": "model/parsers/cpp_parser.py",
-                    "name": "model/parsers/cpp_parser.py",
-                    "label": "cpp_parser.py",
+                    "vertex_index": 813,
+                    "frontend_id": "persistence/file_system.py",
+                    "name": "persistence/file_system.py",
+                    "label": "file_system.py",
                     "type": "module",
-                    "criticality": 0.216748212779637,
+                    "criticality": 0.3622980299312632,
                     "module": {
-                        "vertex_index": 623,
-                        "frontend_id": "model/parsers/cpp_parser.py",
-                        "name": "model/parsers/cpp_parser.py"
+                        "vertex_index": 813,
+                        "frontend_id": "persistence/file_system.py",
+                        "name": "persistence/file_system.py"
                     }
                 },
                 {
-                    "vertex_index": 913,
-                    "frontend_id": "static/js/AppController.js",
-                    "name": "static/js/AppController.js",
-                    "label": "AppController.js",
-                    "type": "module",
-                    "criticality": 0.14769514335241857,
-                    "module": {
-                        "vertex_index": 913,
-                        "frontend_id": "static/js/AppController.js",
-                        "name": "static/js/AppController.js"
-                    }
-                },
-                {
-                    "vertex_index": 1115,
-                    "frontend_id": "static/js/graph/GraphManager.js",
-                    "name": "static/js/graph/GraphManager.js",
-                    "label": "GraphManager.js",
-                    "type": "module",
-                    "criticality": 0.1763260112513165,
-                    "module": {
-                        "vertex_index": 1115,
-                        "frontend_id": "static/js/graph/GraphManager.js",
-                        "name": "static/js/graph/GraphManager.js"
-                    }
-                },
-                {
-                    "vertex_index": 313,
-                    "frontend_id": "model/evaluation/metrics/class_metrics.py",
-                    "name": "model/evaluation/metrics/class_metrics.py",
-                    "label": "class_metrics.py",
-                    "type": "module",
-                    "criticality": 0.27642025941795406,
-                    "module": {
-                        "vertex_index": 313,
-                        "frontend_id": "model/evaluation/metrics/class_metrics.py",
-                        "name": "model/evaluation/metrics/class_metrics.py"
-                    }
-                },
-                {
-                    "vertex_index": 381,
-                    "frontend_id": "model/evaluation/evaluator.py",
-                    "name": "model/evaluation/evaluator.py",
-                    "label": "evaluator.py",
-                    "type": "module",
-                    "criticality": 0.49792998167376845,
-                    "module": {
-                        "vertex_index": 381,
-                        "frontend_id": "model/evaluation/evaluator.py",
-                        "name": "model/evaluation/evaluator.py"
-                    }
-                },
-                {
-                    "vertex_index": 186,
+                    "vertex_index": 248,
                     "frontend_id": "model/evaluation/graph_index.py",
                     "name": "model/evaluation/graph_index.py",
                     "label": "graph_index.py",
                     "type": "module",
                     "criticality": 0.5174297787152802,
                     "module": {
-                        "vertex_index": 186,
+                        "vertex_index": 248,
                         "frontend_id": "model/evaluation/graph_index.py",
                         "name": "model/evaluation/graph_index.py"
                     }
                 },
                 {
-                    "vertex_index": 540,
-                    "frontend_id": "model/evaluation/rules/rules.py",
-                    "name": "model/evaluation/rules/rules.py",
-                    "label": "rules.py",
-                    "type": "module",
-                    "criticality": 0.22642025941795407,
-                    "module": {
-                        "vertex_index": 540,
-                        "frontend_id": "model/evaluation/rules/rules.py",
-                        "name": "model/evaluation/rules/rules.py"
-                    }
-                },
-                {
-                    "vertex_index": 431,
-                    "frontend_id": "model/evaluation/metrics/function_metrics.py",
-                    "name": "model/evaluation/metrics/function_metrics.py",
-                    "label": "function_metrics.py",
-                    "type": "module",
-                    "criticality": 0.2511494286083227,
-                    "module": {
-                        "vertex_index": 431,
-                        "frontend_id": "model/evaluation/metrics/function_metrics.py",
-                        "name": "model/evaluation/metrics/function_metrics.py"
-                    }
-                },
-                {
-                    "vertex_index": 1283,
-                    "frontend_id": "static/js/ui/UIManager.js",
-                    "name": "static/js/ui/UIManager.js",
-                    "label": "UIManager.js",
-                    "type": "module",
-                    "criticality": 0.10737632500184932,
-                    "module": {
-                        "vertex_index": 1283,
-                        "frontend_id": "static/js/ui/UIManager.js",
-                        "name": "static/js/ui/UIManager.js"
-                    }
-                },
-                {
-                    "vertex_index": 56,
-                    "frontend_id": "model/analyzer_service.py",
-                    "name": "model/analyzer_service.py",
-                    "label": "analyzer_service.py",
-                    "type": "module",
-                    "criticality": 0.6763458734152267,
-                    "module": {
-                        "vertex_index": 56,
-                        "frontend_id": "model/analyzer_service.py",
-                        "name": "model/analyzer_service.py"
-                    }
-                },
-                {
-                    "vertex_index": 843,
-                    "frontend_id": "model/resolvers/edge_resolver.py",
-                    "name": "model/resolvers/edge_resolver.py",
-                    "label": "edge_resolver.py",
-                    "type": "module",
-                    "criticality": 0.24098144564654134,
-                    "module": {
-                        "vertex_index": 843,
-                        "frontend_id": "model/resolvers/edge_resolver.py",
-                        "name": "model/resolvers/edge_resolver.py"
-                    }
-                },
-                {
-                    "vertex_index": 447,
+                    "vertex_index": 420,
                     "frontend_id": "model/evaluation/metrics/global_metrics.py",
                     "name": "model/evaluation/metrics/global_metrics.py",
                     "label": "global_metrics.py",
                     "type": "module",
                     "criticality": 0.26826815797420833,
                     "module": {
-                        "vertex_index": 447,
+                        "vertex_index": 420,
                         "frontend_id": "model/evaluation/metrics/global_metrics.py",
                         "name": "model/evaluation/metrics/global_metrics.py"
                     }
                 },
                 {
-                    "vertex_index": 246,
-                    "frontend_id": "model/evaluation/score_calculator.py",
-                    "name": "model/evaluation/score_calculator.py",
-                    "label": "score_calculator.py",
+                    "vertex_index": 75,
+                    "frontend_id": "model/graph_builder.py",
+                    "name": "model/graph_builder.py",
+                    "label": "graph_builder.py",
                     "type": "module",
-                    "criticality": 0.3016544923425026,
+                    "criticality": 0.2895639669460314,
                     "module": {
-                        "vertex_index": 246,
-                        "frontend_id": "model/evaluation/score_calculator.py",
-                        "name": "model/evaluation/score_calculator.py"
+                        "vertex_index": 75,
+                        "frontend_id": "model/graph_builder.py",
+                        "name": "model/graph_builder.py"
                     }
                 },
                 {
-                    "vertex_index": 874,
-                    "frontend_id": "persistence/file_system.py",
-                    "name": "persistence/file_system.py",
-                    "label": "file_system.py",
-                    "type": "module",
-                    "criticality": 0.3622980299312633,
-                    "module": {
-                        "vertex_index": 874,
-                        "frontend_id": "persistence/file_system.py",
-                        "name": "persistence/file_system.py"
-                    }
-                },
-                {
-                    "vertex_index": 888,
-                    "frontend_id": "model/resolvers/path_resolver.py",
-                    "name": "model/resolvers/path_resolver.py",
-                    "label": "path_resolver.py",
-                    "type": "module",
-                    "criticality": 0.16896647265054315,
-                    "module": {
-                        "vertex_index": 888,
-                        "frontend_id": "model/resolvers/path_resolver.py",
-                        "name": "model/resolvers/path_resolver.py"
-                    }
-                },
-                {
-                    "vertex_index": 495,
-                    "frontend_id": "model/evaluation/metrics/module_metrics.py",
-                    "name": "model/evaluation/metrics/module_metrics.py",
-                    "label": "module_metrics.py",
-                    "type": "module",
-                    "criticality": 0.27642025941795406,
-                    "module": {
-                        "vertex_index": 495,
-                        "frontend_id": "model/evaluation/metrics/module_metrics.py",
-                        "name": "model/evaluation/metrics/module_metrics.py"
-                    }
-                },
-                {
-                    "vertex_index": 26,
-                    "frontend_id": "model/ai_manager.py",
-                    "name": "model/ai_manager.py",
-                    "label": "ai_manager.py",
-                    "type": "module",
-                    "criticality": 0.2720454885693117,
-                    "module": {
-                        "vertex_index": 26,
-                        "frontend_id": "model/ai_manager.py",
-                        "name": "model/ai_manager.py"
-                    }
-                },
-                {
-                    "vertex_index": 342,
-                    "frontend_id": "model/evaluation/antipatterns/antipatterns.py",
-                    "name": "model/evaluation/antipatterns/antipatterns.py",
-                    "label": "antipatterns.py",
-                    "type": "module",
-                    "criticality": 0.27642025941795406,
-                    "module": {
-                        "vertex_index": 342,
-                        "frontend_id": "model/evaluation/antipatterns/antipatterns.py",
-                        "name": "model/evaluation/antipatterns/antipatterns.py"
-                    }
-                },
-                {
-                    "vertex_index": 583,
-                    "frontend_id": "model/parsers/base_parser.py@1407065141208",
-                    "name": "BaseParser",
-                    "label": "BaseParser",
-                    "type": "abstractclass",
-                    "criticality": 0.16728675264873352,
-                    "module": {
-                        "vertex_index": 579,
-                        "frontend_id": "model/parsers/base_parser.py",
-                        "name": "model/parsers/base_parser.py"
-                    }
-                },
-                {
-                    "vertex_index": 877,
-                    "frontend_id": "persistence/file_system.py@2966973684344",
-                    "name": "FileSystem",
-                    "label": "FileSystem",
-                    "type": "class",
-                    "criticality": 0.0,
-                    "module": {
-                        "vertex_index": 874,
-                        "frontend_id": "persistence/file_system.py",
-                        "name": "persistence/file_system.py"
-                    }
-                },
-                {
-                    "vertex_index": 579,
-                    "frontend_id": "model/parsers/base_parser.py",
-                    "name": "model/parsers/base_parser.py",
-                    "label": "base_parser.py",
-                    "type": "module",
-                    "criticality": 0.6153264111025293,
-                    "module": {
-                        "vertex_index": 579,
-                        "frontend_id": "model/parsers/base_parser.py",
-                        "name": "model/parsers/base_parser.py"
-                    }
-                },
-                {
-                    "vertex_index": 812,
-                    "frontend_id": "persistence/ai_client.py",
-                    "name": "persistence/ai_client.py",
-                    "label": "ai_client.py",
-                    "type": "module",
-                    "criticality": 0.21429313613640008,
-                    "module": {
-                        "vertex_index": 812,
-                        "frontend_id": "persistence/ai_client.py",
-                        "name": "persistence/ai_client.py"
-                    }
-                },
-                {
-                    "vertex_index": 784,
-                    "frontend_id": "model/parsers/java_parser.py",
-                    "name": "model/parsers/java_parser.py",
-                    "label": "java_parser.py",
-                    "type": "module",
-                    "criticality": 0.2541082160055275,
-                    "module": {
-                        "vertex_index": 784,
-                        "frontend_id": "model/parsers/java_parser.py",
-                        "name": "model/parsers/java_parser.py"
-                    }
-                },
-                {
-                    "vertex_index": 484,
-                    "frontend_id": "model/evaluation/duplication_analyzer.py",
-                    "name": "model/evaluation/duplication_analyzer.py",
-                    "label": "duplication_analyzer.py",
-                    "type": "module",
-                    "criticality": 0.15308893026545217,
-                    "module": {
-                        "vertex_index": 484,
-                        "frontend_id": "model/evaluation/duplication_analyzer.py",
-                        "name": "model/evaluation/duplication_analyzer.py"
-                    }
-                },
-                {
-                    "vertex_index": 661,
-                    "frontend_id": "model/parsers/cs_parser.py",
-                    "name": "model/parsers/cs_parser.py",
-                    "label": "cs_parser.py",
-                    "type": "module",
-                    "criticality": 0.25726907493283413,
-                    "module": {
-                        "vertex_index": 661,
-                        "frontend_id": "model/parsers/cs_parser.py",
-                        "name": "model/parsers/cs_parser.py"
-                    }
-                },
-                {
-                    "vertex_index": 899,
-                    "frontend_id": "static/js/appState.js",
-                    "name": "static/js/appState.js",
-                    "label": "appState.js",
-                    "type": "module",
-                    "criticality": 0.10105518044168511,
-                    "module": {
-                        "vertex_index": 899,
-                        "frontend_id": "static/js/appState.js",
-                        "name": "static/js/appState.js"
-                    }
-                },
-                {
-                    "vertex_index": 300,
-                    "frontend_id": "model/parser_factory.py",
-                    "name": "model/parser_factory.py",
-                    "label": "parser_factory.py",
-                    "type": "module",
-                    "criticality": 0.36652015408161864,
-                    "module": {
-                        "vertex_index": 300,
-                        "frontend_id": "model/parser_factory.py",
-                        "name": "model/parser_factory.py"
-                    }
-                },
-                {
-                    "vertex_index": 766,
-                    "frontend_id": "model/resolvers/lookup_context.py",
-                    "name": "model/resolvers/lookup_context.py",
-                    "label": "lookup_context.py",
-                    "type": "module",
-                    "criticality": 0.11264532809037896,
-                    "module": {
-                        "vertex_index": 766,
-                        "frontend_id": "model/resolvers/lookup_context.py",
-                        "name": "model/resolvers/lookup_context.py"
-                    }
-                },
-                {
-                    "vertex_index": 691,
-                    "frontend_id": "model/parsers/js_parser.py",
-                    "name": "model/parsers/js_parser.py",
-                    "label": "js_parser.py",
-                    "type": "module",
-                    "criticality": 0.22488408384549421,
-                    "module": {
-                        "vertex_index": 691,
-                        "frontend_id": "model/parsers/js_parser.py",
-                        "name": "model/parsers/js_parser.py"
-                    }
-                },
-                {
-                    "vertex_index": 723,
-                    "frontend_id": "model/parsers/ts_parser.py",
-                    "name": "model/parsers/ts_parser.py",
-                    "label": "ts_parser.py",
-                    "type": "module",
-                    "criticality": 0.15410821600552752,
-                    "module": {
-                        "vertex_index": 723,
-                        "frontend_id": "model/parsers/ts_parser.py",
-                        "name": "model/parsers/ts_parser.py"
-                    }
-                },
-                {
-                    "vertex_index": 833,
+                    "vertex_index": 827,
                     "frontend_id": "persistence/github_downloader.py",
                     "name": "persistence/github_downloader.py",
                     "label": "github_downloader.py",
                     "type": "module",
                     "criticality": 0.20308893026545216,
                     "module": {
-                        "vertex_index": 833,
+                        "vertex_index": 827,
                         "frontend_id": "persistence/github_downloader.py",
                         "name": "persistence/github_downloader.py"
                     }
                 },
                 {
-                    "vertex_index": 1051,
-                    "frontend_id": "static/js/graph/GraphFilter.js",
-                    "name": "static/js/graph/GraphFilter.js",
-                    "label": "GraphFilter.js",
+                    "vertex_index": 524,
+                    "frontend_id": "model/evaluation/rules/rules.py",
+                    "name": "model/evaluation/rules/rules.py",
+                    "label": "rules.py",
                     "type": "module",
-                    "criticality": 0.15105518044168512,
+                    "criticality": 0.22642025941795405,
                     "module": {
-                        "vertex_index": 1051,
-                        "frontend_id": "static/js/graph/GraphFilter.js",
-                        "name": "static/js/graph/GraphFilter.js"
+                        "vertex_index": 524,
+                        "frontend_id": "model/evaluation/rules/rules.py",
+                        "name": "model/evaluation/rules/rules.py"
                     }
                 },
                 {
-                    "vertex_index": 733,
-                    "frontend_id": "model/parsers/py_parser.py",
-                    "name": "model/parsers/py_parser.py",
-                    "label": "py_parser.py",
+                    "vertex_index": 1139,
+                    "frontend_id": "model/evaluation/evaluator.py",
+                    "name": "model/evaluation/evaluator.py",
+                    "label": "evaluator.py",
                     "type": "module",
-                    "criticality": 0.16358907311202286,
+                    "criticality": 0.4979299816737684,
                     "module": {
-                        "vertex_index": 733,
-                        "frontend_id": "model/parsers/py_parser.py",
-                        "name": "model/parsers/py_parser.py"
+                        "vertex_index": 1139,
+                        "frontend_id": "model/evaluation/evaluator.py",
+                        "name": "model/evaluation/evaluator.py"
                     }
                 },
                 {
-                    "vertex_index": 1264,
+                    "vertex_index": 895,
+                    "frontend_id": "static/js/AppController.js",
+                    "name": "static/js/AppController.js",
+                    "label": "AppController.js",
+                    "type": "module",
+                    "criticality": 0.14769514335241857,
+                    "module": {
+                        "vertex_index": 895,
+                        "frontend_id": "static/js/AppController.js",
+                        "name": "static/js/AppController.js"
+                    }
+                },
+                {
+                    "vertex_index": 1324,
+                    "frontend_id": "static/js/ui/UIManager.js",
+                    "name": "static/js/ui/UIManager.js",
+                    "label": "UIManager.js",
+                    "type": "module",
+                    "criticality": 0.10737632500184932,
+                    "module": {
+                        "vertex_index": 1324,
+                        "frontend_id": "static/js/ui/UIManager.js",
+                        "name": "static/js/ui/UIManager.js"
+                    }
+                },
+                {
+                    "vertex_index": 308,
+                    "frontend_id": "model/evaluation/antipatterns/antipatterns.py",
+                    "name": "model/evaluation/antipatterns/antipatterns.py",
+                    "label": "antipatterns.py",
+                    "type": "module",
+                    "criticality": 0.276420259417954,
+                    "module": {
+                        "vertex_index": 308,
+                        "frontend_id": "model/evaluation/antipatterns/antipatterns.py",
+                        "name": "model/evaluation/antipatterns/antipatterns.py"
+                    }
+                },
+                {
+                    "vertex_index": 680,
+                    "frontend_id": "model/resolvers/edge_resolver.py",
+                    "name": "model/resolvers/edge_resolver.py",
+                    "label": "edge_resolver.py",
+                    "type": "module",
+                    "criticality": 0.22204548856931172,
+                    "module": {
+                        "vertex_index": 680,
+                        "frontend_id": "model/resolvers/edge_resolver.py",
+                        "name": "model/resolvers/edge_resolver.py"
+                    }
+                },
+                {
+                    "vertex_index": 484,
+                    "frontend_id": "model/parsers/base_parser.py@2088404741912",
+                    "name": "BaseParser",
+                    "label": "BaseParser",
+                    "type": "abstractclass",
+                    "criticality": 0.1672867526487335,
+                    "module": {
+                        "vertex_index": 480,
+                        "frontend_id": "model/parsers/base_parser.py",
+                        "name": "model/parsers/base_parser.py"
+                    }
+                },
+                {
+                    "vertex_index": 816,
+                    "frontend_id": "persistence/file_system.py@1934322914232",
+                    "name": "FileSystem",
+                    "label": "FileSystem",
+                    "type": "class",
+                    "criticality": 0.0,
+                    "module": {
+                        "vertex_index": 813,
+                        "frontend_id": "persistence/file_system.py",
+                        "name": "persistence/file_system.py"
+                    }
+                },
+                {
+                    "vertex_index": 480,
+                    "frontend_id": "model/parsers/base_parser.py",
+                    "name": "model/parsers/base_parser.py",
+                    "label": "base_parser.py",
+                    "type": "module",
+                    "criticality": 0.6153264111025293,
+                    "module": {
+                        "vertex_index": 480,
+                        "frontend_id": "model/parsers/base_parser.py",
+                        "name": "model/parsers/base_parser.py"
+                    }
+                },
+                {
+                    "vertex_index": 792,
+                    "frontend_id": "persistence/ai_client.py",
+                    "name": "persistence/ai_client.py",
+                    "label": "ai_client.py",
+                    "type": "module",
+                    "criticality": 0.21429313613640005,
+                    "module": {
+                        "vertex_index": 792,
+                        "frontend_id": "persistence/ai_client.py",
+                        "name": "persistence/ai_client.py"
+                    }
+                },
+                {
+                    "vertex_index": 194,
+                    "frontend_id": "model/evaluation/score_calculator.py",
+                    "name": "model/evaluation/score_calculator.py",
+                    "label": "score_calculator.py",
+                    "type": "module",
+                    "criticality": 0.3016544923425026,
+                    "module": {
+                        "vertex_index": 194,
+                        "frontend_id": "model/evaluation/score_calculator.py",
+                        "name": "model/evaluation/score_calculator.py"
+                    }
+                },
+                {
+                    "vertex_index": 773,
+                    "frontend_id": "model/resolvers/lookup_context.py",
+                    "name": "model/resolvers/lookup_context.py",
+                    "label": "lookup_context.py",
+                    "type": "module",
+                    "criticality": 0.11264532809037894,
+                    "module": {
+                        "vertex_index": 773,
+                        "frontend_id": "model/resolvers/lookup_context.py",
+                        "name": "model/resolvers/lookup_context.py"
+                    }
+                },
+                {
+                    "vertex_index": 7,
+                    "frontend_id": "model/ai_manager.py",
+                    "name": "model/ai_manager.py",
+                    "label": "ai_manager.py",
+                    "type": "module",
+                    "criticality": 0.2720454885693117,
+                    "module": {
+                        "vertex_index": 7,
+                        "frontend_id": "model/ai_manager.py",
+                        "name": "model/ai_manager.py"
+                    }
+                },
+                {
+                    "vertex_index": 838,
+                    "frontend_id": "static/js/appState.js",
+                    "name": "static/js/appState.js",
+                    "label": "appState.js",
+                    "type": "module",
+                    "criticality": 0.10105518044168511,
+                    "module": {
+                        "vertex_index": 838,
+                        "frontend_id": "static/js/appState.js",
+                        "name": "static/js/appState.js"
+                    }
+                },
+                {
+                    "vertex_index": 572,
+                    "frontend_id": "model/parsers/java_parser.py",
+                    "name": "model/parsers/java_parser.py",
+                    "label": "java_parser.py",
+                    "type": "module",
+                    "criticality": 0.2541082160055275,
+                    "module": {
+                        "vertex_index": 572,
+                        "frontend_id": "model/parsers/java_parser.py",
+                        "name": "model/parsers/java_parser.py"
+                    }
+                },
+                {
+                    "vertex_index": 444,
+                    "frontend_id": "model/evaluation/metrics/module_metrics.py",
+                    "name": "model/evaluation/metrics/module_metrics.py",
+                    "label": "module_metrics.py",
+                    "type": "module",
+                    "criticality": 0.276420259417954,
+                    "module": {
+                        "vertex_index": 444,
+                        "frontend_id": "model/evaluation/metrics/module_metrics.py",
+                        "name": "model/evaluation/metrics/module_metrics.py"
+                    }
+                },
+                {
+                    "vertex_index": 391,
+                    "frontend_id": "model/evaluation/metrics/class_metrics.py",
+                    "name": "model/evaluation/metrics/class_metrics.py",
+                    "label": "class_metrics.py",
+                    "type": "module",
+                    "criticality": 0.276420259417954,
+                    "module": {
+                        "vertex_index": 391,
+                        "frontend_id": "model/evaluation/metrics/class_metrics.py",
+                        "name": "model/evaluation/metrics/class_metrics.py"
+                    }
+                },
+                {
+                    "vertex_index": 670,
+                    "frontend_id": "model/resolvers/path_resolver.py",
+                    "name": "model/resolvers/path_resolver.py",
+                    "label": "path_resolver.py",
+                    "type": "module",
+                    "criticality": 0.21896647265054317,
+                    "module": {
+                        "vertex_index": 670,
+                        "frontend_id": "model/resolvers/path_resolver.py",
+                        "name": "model/resolvers/path_resolver.py"
+                    }
+                },
+                {
+                    "vertex_index": 1305,
                     "frontend_id": "static/js/metrics/MetricsPanel.js",
                     "name": "static/js/metrics/MetricsPanel.js",
                     "label": "MetricsPanel.js",
                     "type": "module",
                     "criticality": 0.15737632500184934,
                     "module": {
-                        "vertex_index": 1264,
+                        "vertex_index": 1305,
                         "frontend_id": "static/js/metrics/MetricsPanel.js",
                         "name": "static/js/metrics/MetricsPanel.js"
+                    }
+                },
+                {
+                    "vertex_index": 743,
+                    "frontend_id": "model/parsers/cs_parser.py",
+                    "name": "model/parsers/cs_parser.py",
+                    "label": "cs_parser.py",
+                    "type": "module",
+                    "criticality": 0.25726907493283413,
+                    "module": {
+                        "vertex_index": 743,
+                        "frontend_id": "model/parsers/cs_parser.py",
+                        "name": "model/parsers/cs_parser.py"
+                    }
+                },
+                {
+                    "vertex_index": 155,
+                    "frontend_id": "model/parser_factory.py",
+                    "name": "model/parser_factory.py",
+                    "label": "parser_factory.py",
+                    "type": "module",
+                    "criticality": 0.36652015408161864,
+                    "module": {
+                        "vertex_index": 155,
+                        "frontend_id": "model/parser_factory.py",
+                        "name": "model/parser_factory.py"
+                    }
+                },
+                {
+                    "vertex_index": 631,
+                    "frontend_id": "model/parsers/cpp_parser.py",
+                    "name": "model/parsers/cpp_parser.py",
+                    "label": "cpp_parser.py",
+                    "type": "module",
+                    "criticality": 0.216748212779637,
+                    "module": {
+                        "vertex_index": 631,
+                        "frontend_id": "model/parsers/cpp_parser.py",
+                        "name": "model/parsers/cpp_parser.py"
+                    }
+                },
+                {
+                    "vertex_index": 1077,
+                    "frontend_id": "static/js/graph/GraphManager.js",
+                    "name": "static/js/graph/GraphManager.js",
+                    "label": "GraphManager.js",
+                    "type": "module",
+                    "criticality": 0.1763260112513165,
+                    "module": {
+                        "vertex_index": 1077,
+                        "frontend_id": "static/js/graph/GraphManager.js",
+                        "name": "static/js/graph/GraphManager.js"
+                    }
+                },
+                {
+                    "vertex_index": 866,
+                    "frontend_id": "model/evaluation/duplication_analyzer.py",
+                    "name": "model/evaluation/duplication_analyzer.py",
+                    "label": "duplication_analyzer.py",
+                    "type": "module",
+                    "criticality": 0.15308893026545214,
+                    "module": {
+                        "vertex_index": 866,
+                        "frontend_id": "model/evaluation/duplication_analyzer.py",
+                        "name": "model/evaluation/duplication_analyzer.py"
+                    }
+                },
+                {
+                    "vertex_index": 562,
+                    "frontend_id": "model/parsers/ts_parser.py",
+                    "name": "model/parsers/ts_parser.py",
+                    "label": "ts_parser.py",
+                    "type": "module",
+                    "criticality": 0.1541082160055275,
+                    "module": {
+                        "vertex_index": 562,
+                        "frontend_id": "model/parsers/ts_parser.py",
+                        "name": "model/parsers/ts_parser.py"
+                    }
+                },
+                {
+                    "vertex_index": 711,
+                    "frontend_id": "model/parsers/js_parser.py",
+                    "name": "model/parsers/js_parser.py",
+                    "label": "js_parser.py",
+                    "type": "module",
+                    "criticality": 0.2248840838454942,
+                    "module": {
+                        "vertex_index": 711,
+                        "frontend_id": "model/parsers/js_parser.py",
+                        "name": "model/parsers/js_parser.py"
+                    }
+                },
+                {
+                    "vertex_index": 375,
+                    "frontend_id": "model/evaluation/metrics/function_metrics.py",
+                    "name": "model/evaluation/metrics/function_metrics.py",
+                    "label": "function_metrics.py",
+                    "type": "module",
+                    "criticality": 0.2511494286083227,
+                    "module": {
+                        "vertex_index": 375,
+                        "frontend_id": "model/evaluation/metrics/function_metrics.py",
+                        "name": "model/evaluation/metrics/function_metrics.py"
+                    }
+                },
+                {
+                    "vertex_index": 1013,
+                    "frontend_id": "static/js/graph/GraphFilter.js",
+                    "name": "static/js/graph/GraphFilter.js",
+                    "label": "GraphFilter.js",
+                    "type": "module",
+                    "criticality": 0.15105518044168512,
+                    "module": {
+                        "vertex_index": 1013,
+                        "frontend_id": "static/js/graph/GraphFilter.js",
+                        "name": "static/js/graph/GraphFilter.js"
+                    }
+                },
+                {
+                    "vertex_index": 599,
+                    "frontend_id": "model/parsers/py_parser.py",
+                    "name": "model/parsers/py_parser.py",
+                    "label": "py_parser.py",
+                    "type": "module",
+                    "criticality": 0.16358907311202284,
+                    "module": {
+                        "vertex_index": 599,
+                        "frontend_id": "model/parsers/py_parser.py",
+                        "name": "model/parsers/py_parser.py"
                     }
                 }
             ],
             "affected_edge_count": 7,
             "affected_edges": [
                 {
-                    "source_vertex_index": 381,
-                    "target_vertex_index": 313,
-                    "source_frontend_id": "model/evaluation/evaluator.py",
-                    "target_frontend_id": "model/evaluation/metrics/class_metrics.py",
-                    "label": "imports",
-                    "directed": true
-                },
-                {
-                    "source_vertex_index": 381,
-                    "target_vertex_index": 431,
-                    "source_frontend_id": "model/evaluation/evaluator.py",
-                    "target_frontend_id": "model/evaluation/metrics/function_metrics.py",
-                    "label": "imports",
-                    "directed": true
-                },
-                {
-                    "source_vertex_index": 381,
-                    "target_vertex_index": 447,
-                    "source_frontend_id": "model/evaluation/evaluator.py",
-                    "target_frontend_id": "model/evaluation/metrics/global_metrics.py",
-                    "label": "imports",
-                    "directed": true
-                },
-                {
-                    "source_vertex_index": 381,
-                    "target_vertex_index": 495,
-                    "source_frontend_id": "model/evaluation/evaluator.py",
-                    "target_frontend_id": "model/evaluation/metrics/module_metrics.py",
-                    "label": "imports",
-                    "directed": true
-                },
-                {
-                    "source_vertex_index": 583,
-                    "target_vertex_index": 877,
-                    "source_frontend_id": "model/parsers/base_parser.py@1407065141208",
-                    "target_frontend_id": "persistence/file_system.py@2966973684344",
-                    "label": "calls",
-                    "directed": true
-                },
-                {
-                    "source_vertex_index": 381,
-                    "target_vertex_index": 540,
+                    "source_vertex_index": 1139,
+                    "target_vertex_index": 524,
                     "source_frontend_id": "model/evaluation/evaluator.py",
                     "target_frontend_id": "model/evaluation/rules/rules.py",
                     "label": "imports",
                     "directed": true
                 },
                 {
-                    "source_vertex_index": 381,
-                    "target_vertex_index": 342,
+                    "source_vertex_index": 484,
+                    "target_vertex_index": 816,
+                    "source_frontend_id": "model/parsers/base_parser.py@2088404741912",
+                    "target_frontend_id": "persistence/file_system.py@1934322914232",
+                    "label": "calls",
+                    "directed": true
+                },
+                {
+                    "source_vertex_index": 1139,
+                    "target_vertex_index": 444,
+                    "source_frontend_id": "model/evaluation/evaluator.py",
+                    "target_frontend_id": "model/evaluation/metrics/module_metrics.py",
+                    "label": "imports",
+                    "directed": true
+                },
+                {
+                    "source_vertex_index": 1139,
+                    "target_vertex_index": 308,
                     "source_frontend_id": "model/evaluation/evaluator.py",
                     "target_frontend_id": "model/evaluation/antipatterns/antipatterns.py",
+                    "label": "imports",
+                    "directed": true
+                },
+                {
+                    "source_vertex_index": 1139,
+                    "target_vertex_index": 420,
+                    "source_frontend_id": "model/evaluation/evaluator.py",
+                    "target_frontend_id": "model/evaluation/metrics/global_metrics.py",
+                    "label": "imports",
+                    "directed": true
+                },
+                {
+                    "source_vertex_index": 1139,
+                    "target_vertex_index": 375,
+                    "source_frontend_id": "model/evaluation/evaluator.py",
+                    "target_frontend_id": "model/evaluation/metrics/function_metrics.py",
+                    "label": "imports",
+                    "directed": true
+                },
+                {
+                    "source_vertex_index": 1139,
+                    "target_vertex_index": 391,
+                    "source_frontend_id": "model/evaluation/evaluator.py",
+                    "target_frontend_id": "model/evaluation/metrics/class_metrics.py",
                     "label": "imports",
                     "directed": true
                 }
             ],
             "highlight": {
                 "node_ids": [
-                    "model/graph_builder.py",
-                    "model/parsers/cpp_parser.py",
-                    "static/js/AppController.js",
-                    "static/js/graph/GraphManager.js",
-                    "model/evaluation/metrics/class_metrics.py",
-                    "model/evaluation/evaluator.py",
-                    "model/evaluation/graph_index.py",
-                    "model/evaluation/rules/rules.py",
-                    "model/evaluation/metrics/function_metrics.py",
-                    "static/js/ui/UIManager.js",
                     "model/analyzer_service.py",
-                    "model/resolvers/edge_resolver.py",
-                    "model/evaluation/metrics/global_metrics.py",
-                    "model/evaluation/score_calculator.py",
                     "persistence/file_system.py",
-                    "model/resolvers/path_resolver.py",
-                    "model/evaluation/metrics/module_metrics.py",
-                    "model/ai_manager.py",
+                    "model/evaluation/graph_index.py",
+                    "model/evaluation/metrics/global_metrics.py",
+                    "model/graph_builder.py",
+                    "persistence/github_downloader.py",
+                    "model/evaluation/rules/rules.py",
+                    "model/evaluation/evaluator.py",
+                    "static/js/AppController.js",
+                    "static/js/ui/UIManager.js",
                     "model/evaluation/antipatterns/antipatterns.py",
-                    "model/parsers/base_parser.py@1407065141208",
-                    "persistence/file_system.py@2966973684344",
+                    "model/resolvers/edge_resolver.py",
+                    "model/parsers/base_parser.py@2088404741912",
+                    "persistence/file_system.py@1934322914232",
                     "model/parsers/base_parser.py",
                     "persistence/ai_client.py",
-                    "model/parsers/java_parser.py",
-                    "model/evaluation/duplication_analyzer.py",
-                    "model/parsers/cs_parser.py",
-                    "static/js/appState.js",
-                    "model/parser_factory.py",
+                    "model/evaluation/score_calculator.py",
                     "model/resolvers/lookup_context.py",
-                    "model/parsers/js_parser.py",
+                    "model/ai_manager.py",
+                    "static/js/appState.js",
+                    "model/parsers/java_parser.py",
+                    "model/evaluation/metrics/module_metrics.py",
+                    "model/evaluation/metrics/class_metrics.py",
+                    "model/resolvers/path_resolver.py",
+                    "static/js/metrics/MetricsPanel.js",
+                    "model/parsers/cs_parser.py",
+                    "model/parser_factory.py",
+                    "model/parsers/cpp_parser.py",
+                    "static/js/graph/GraphManager.js",
+                    "model/evaluation/duplication_analyzer.py",
                     "model/parsers/ts_parser.py",
-                    "persistence/github_downloader.py",
+                    "model/parsers/js_parser.py",
+                    "model/evaluation/metrics/function_metrics.py",
                     "static/js/graph/GraphFilter.js",
-                    "model/parsers/py_parser.py",
-                    "static/js/metrics/MetricsPanel.js"
+                    "model/parsers/py_parser.py"
                 ],
                 "edge_specs": [
                     {
-                        "source_vertex_index": 381,
-                        "target_vertex_index": 313,
-                        "source_frontend_id": "model/evaluation/evaluator.py",
-                        "target_frontend_id": "model/evaluation/metrics/class_metrics.py",
-                        "label": "imports",
-                        "directed": true
-                    },
-                    {
-                        "source_vertex_index": 381,
-                        "target_vertex_index": 431,
-                        "source_frontend_id": "model/evaluation/evaluator.py",
-                        "target_frontend_id": "model/evaluation/metrics/function_metrics.py",
-                        "label": "imports",
-                        "directed": true
-                    },
-                    {
-                        "source_vertex_index": 381,
-                        "target_vertex_index": 447,
-                        "source_frontend_id": "model/evaluation/evaluator.py",
-                        "target_frontend_id": "model/evaluation/metrics/global_metrics.py",
-                        "label": "imports",
-                        "directed": true
-                    },
-                    {
-                        "source_vertex_index": 381,
-                        "target_vertex_index": 495,
-                        "source_frontend_id": "model/evaluation/evaluator.py",
-                        "target_frontend_id": "model/evaluation/metrics/module_metrics.py",
-                        "label": "imports",
-                        "directed": true
-                    },
-                    {
-                        "source_vertex_index": 583,
-                        "target_vertex_index": 877,
-                        "source_frontend_id": "model/parsers/base_parser.py@1407065141208",
-                        "target_frontend_id": "persistence/file_system.py@2966973684344",
-                        "label": "calls",
-                        "directed": true
-                    },
-                    {
-                        "source_vertex_index": 381,
-                        "target_vertex_index": 540,
+                        "source_vertex_index": 1139,
+                        "target_vertex_index": 524,
                         "source_frontend_id": "model/evaluation/evaluator.py",
                         "target_frontend_id": "model/evaluation/rules/rules.py",
                         "label": "imports",
                         "directed": true
                     },
                     {
-                        "source_vertex_index": 381,
-                        "target_vertex_index": 342,
+                        "source_vertex_index": 484,
+                        "target_vertex_index": 816,
+                        "source_frontend_id": "model/parsers/base_parser.py@2088404741912",
+                        "target_frontend_id": "persistence/file_system.py@1934322914232",
+                        "label": "calls",
+                        "directed": true
+                    },
+                    {
+                        "source_vertex_index": 1139,
+                        "target_vertex_index": 444,
+                        "source_frontend_id": "model/evaluation/evaluator.py",
+                        "target_frontend_id": "model/evaluation/metrics/module_metrics.py",
+                        "label": "imports",
+                        "directed": true
+                    },
+                    {
+                        "source_vertex_index": 1139,
+                        "target_vertex_index": 308,
                         "source_frontend_id": "model/evaluation/evaluator.py",
                         "target_frontend_id": "model/evaluation/antipatterns/antipatterns.py",
+                        "label": "imports",
+                        "directed": true
+                    },
+                    {
+                        "source_vertex_index": 1139,
+                        "target_vertex_index": 420,
+                        "source_frontend_id": "model/evaluation/evaluator.py",
+                        "target_frontend_id": "model/evaluation/metrics/global_metrics.py",
+                        "label": "imports",
+                        "directed": true
+                    },
+                    {
+                        "source_vertex_index": 1139,
+                        "target_vertex_index": 375,
+                        "source_frontend_id": "model/evaluation/evaluator.py",
+                        "target_frontend_id": "model/evaluation/metrics/function_metrics.py",
+                        "label": "imports",
+                        "directed": true
+                    },
+                    {
+                        "source_vertex_index": 1139,
+                        "target_vertex_index": 391,
+                        "source_frontend_id": "model/evaluation/evaluator.py",
+                        "target_frontend_id": "model/evaluation/metrics/class_metrics.py",
                         "label": "imports",
                         "directed": true
                     }
@@ -778,183 +778,183 @@
             },
             "affected_node_count": 6,
             "affected_frontend_node_ids": [
-                "model/parsers/base_parser.py@1407065141208",
-                "model/parsers/cpp_parser.py@2682178026648",
-                "model/parsers/cs_parser.py@1970870133624",
-                "model/parsers/js_parser.py@2411058205336",
-                "model/parsers/py_parser.py@2816343669816",
-                "model/parsers/java_parser.py@2461014414360"
+                "model/parsers/base_parser.py@2088404741912",
+                "model/parsers/java_parser.py@1775304282968",
+                "model/parsers/py_parser.py@1797163023416",
+                "model/parsers/cpp_parser.py@1544171863384",
+                "model/parsers/js_parser.py@1560719446680",
+                "model/parsers/cs_parser.py@2567848791768"
             ],
             "affected_nodes": [
                 {
-                    "vertex_index": 583,
-                    "frontend_id": "model/parsers/base_parser.py@1407065141208",
+                    "vertex_index": 484,
+                    "frontend_id": "model/parsers/base_parser.py@2088404741912",
                     "name": "BaseParser",
                     "label": "BaseParser",
                     "type": "abstractclass",
-                    "criticality": 0.16728675264873352,
+                    "criticality": 0.1672867526487335,
                     "module": {
-                        "vertex_index": 579,
+                        "vertex_index": 480,
                         "frontend_id": "model/parsers/base_parser.py",
                         "name": "model/parsers/base_parser.py"
                     }
                 },
                 {
-                    "vertex_index": 628,
-                    "frontend_id": "model/parsers/cpp_parser.py@2682178026648",
-                    "name": "CPPParser",
-                    "label": "CPPParser",
-                    "type": "class",
-                    "criticality": 0.035868161751315714,
-                    "module": {
-                        "vertex_index": 623,
-                        "frontend_id": "model/parsers/cpp_parser.py",
-                        "name": "model/parsers/cpp_parser.py"
-                    }
-                },
-                {
-                    "vertex_index": 665,
-                    "frontend_id": "model/parsers/cs_parser.py@1970870133624",
-                    "name": "CSParser",
-                    "label": "CSParser",
-                    "type": "class",
-                    "criticality": 0.01195732784802139,
-                    "module": {
-                        "vertex_index": 661,
-                        "frontend_id": "model/parsers/cs_parser.py",
-                        "name": "model/parsers/cs_parser.py"
-                    }
-                },
-                {
-                    "vertex_index": 695,
-                    "frontend_id": "model/parsers/js_parser.py@2411058205336",
-                    "name": "JSParser",
-                    "label": "JSParser",
-                    "type": "class",
-                    "criticality": 0.04782166834941839,
-                    "module": {
-                        "vertex_index": 691,
-                        "frontend_id": "model/parsers/js_parser.py",
-                        "name": "model/parsers/js_parser.py"
-                    }
-                },
-                {
-                    "vertex_index": 737,
-                    "frontend_id": "model/parsers/py_parser.py@2816343669816",
-                    "name": "PYParser",
-                    "label": "PYParser",
-                    "type": "class",
-                    "criticality": 0.023913381674640542,
-                    "module": {
-                        "vertex_index": 733,
-                        "frontend_id": "model/parsers/py_parser.py",
-                        "name": "model/parsers/py_parser.py"
-                    }
-                },
-                {
-                    "vertex_index": 788,
-                    "frontend_id": "model/parsers/java_parser.py@2461014414360",
+                    "vertex_index": 576,
+                    "frontend_id": "model/parsers/java_parser.py@1775304282968",
                     "name": "JAVAParser",
                     "label": "JAVAParser",
                     "type": "class",
                     "criticality": 0.0,
                     "module": {
-                        "vertex_index": 784,
+                        "vertex_index": 572,
                         "frontend_id": "model/parsers/java_parser.py",
                         "name": "model/parsers/java_parser.py"
+                    }
+                },
+                {
+                    "vertex_index": 603,
+                    "frontend_id": "model/parsers/py_parser.py@1797163023416",
+                    "name": "PYParser",
+                    "label": "PYParser",
+                    "type": "class",
+                    "criticality": 0.02391338167464054,
+                    "module": {
+                        "vertex_index": 599,
+                        "frontend_id": "model/parsers/py_parser.py",
+                        "name": "model/parsers/py_parser.py"
+                    }
+                },
+                {
+                    "vertex_index": 636,
+                    "frontend_id": "model/parsers/cpp_parser.py@1544171863384",
+                    "name": "CPPParser",
+                    "label": "CPPParser",
+                    "type": "class",
+                    "criticality": 0.03586816175131571,
+                    "module": {
+                        "vertex_index": 631,
+                        "frontend_id": "model/parsers/cpp_parser.py",
+                        "name": "model/parsers/cpp_parser.py"
+                    }
+                },
+                {
+                    "vertex_index": 715,
+                    "frontend_id": "model/parsers/js_parser.py@1560719446680",
+                    "name": "JSParser",
+                    "label": "JSParser",
+                    "type": "class",
+                    "criticality": 0.04782166834941838,
+                    "module": {
+                        "vertex_index": 711,
+                        "frontend_id": "model/parsers/js_parser.py",
+                        "name": "model/parsers/js_parser.py"
+                    }
+                },
+                {
+                    "vertex_index": 747,
+                    "frontend_id": "model/parsers/cs_parser.py@2567848791768",
+                    "name": "CSParser",
+                    "label": "CSParser",
+                    "type": "class",
+                    "criticality": 0.011957327848021386,
+                    "module": {
+                        "vertex_index": 743,
+                        "frontend_id": "model/parsers/cs_parser.py",
+                        "name": "model/parsers/cs_parser.py"
                     }
                 }
             ],
             "affected_edge_count": 5,
             "affected_edges": [
                 {
-                    "source_vertex_index": 628,
-                    "target_vertex_index": 583,
-                    "source_frontend_id": "model/parsers/cpp_parser.py@2682178026648",
-                    "target_frontend_id": "model/parsers/base_parser.py@1407065141208",
+                    "source_vertex_index": 576,
+                    "target_vertex_index": 484,
+                    "source_frontend_id": "model/parsers/java_parser.py@1775304282968",
+                    "target_frontend_id": "model/parsers/base_parser.py@2088404741912",
                     "label": "inherits",
                     "directed": true
                 },
                 {
-                    "source_vertex_index": 665,
-                    "target_vertex_index": 583,
-                    "source_frontend_id": "model/parsers/cs_parser.py@1970870133624",
-                    "target_frontend_id": "model/parsers/base_parser.py@1407065141208",
+                    "source_vertex_index": 603,
+                    "target_vertex_index": 484,
+                    "source_frontend_id": "model/parsers/py_parser.py@1797163023416",
+                    "target_frontend_id": "model/parsers/base_parser.py@2088404741912",
                     "label": "inherits",
                     "directed": true
                 },
                 {
-                    "source_vertex_index": 695,
-                    "target_vertex_index": 583,
-                    "source_frontend_id": "model/parsers/js_parser.py@2411058205336",
-                    "target_frontend_id": "model/parsers/base_parser.py@1407065141208",
+                    "source_vertex_index": 636,
+                    "target_vertex_index": 484,
+                    "source_frontend_id": "model/parsers/cpp_parser.py@1544171863384",
+                    "target_frontend_id": "model/parsers/base_parser.py@2088404741912",
                     "label": "inherits",
                     "directed": true
                 },
                 {
-                    "source_vertex_index": 737,
-                    "target_vertex_index": 583,
-                    "source_frontend_id": "model/parsers/py_parser.py@2816343669816",
-                    "target_frontend_id": "model/parsers/base_parser.py@1407065141208",
+                    "source_vertex_index": 715,
+                    "target_vertex_index": 484,
+                    "source_frontend_id": "model/parsers/js_parser.py@1560719446680",
+                    "target_frontend_id": "model/parsers/base_parser.py@2088404741912",
                     "label": "inherits",
                     "directed": true
                 },
                 {
-                    "source_vertex_index": 788,
-                    "target_vertex_index": 583,
-                    "source_frontend_id": "model/parsers/java_parser.py@2461014414360",
-                    "target_frontend_id": "model/parsers/base_parser.py@1407065141208",
+                    "source_vertex_index": 747,
+                    "target_vertex_index": 484,
+                    "source_frontend_id": "model/parsers/cs_parser.py@2567848791768",
+                    "target_frontend_id": "model/parsers/base_parser.py@2088404741912",
                     "label": "inherits",
                     "directed": true
                 }
             ],
             "highlight": {
                 "node_ids": [
-                    "model/parsers/base_parser.py@1407065141208",
-                    "model/parsers/cpp_parser.py@2682178026648",
-                    "model/parsers/cs_parser.py@1970870133624",
-                    "model/parsers/js_parser.py@2411058205336",
-                    "model/parsers/py_parser.py@2816343669816",
-                    "model/parsers/java_parser.py@2461014414360"
+                    "model/parsers/base_parser.py@2088404741912",
+                    "model/parsers/java_parser.py@1775304282968",
+                    "model/parsers/py_parser.py@1797163023416",
+                    "model/parsers/cpp_parser.py@1544171863384",
+                    "model/parsers/js_parser.py@1560719446680",
+                    "model/parsers/cs_parser.py@2567848791768"
                 ],
                 "edge_specs": [
                     {
-                        "source_vertex_index": 628,
-                        "target_vertex_index": 583,
-                        "source_frontend_id": "model/parsers/cpp_parser.py@2682178026648",
-                        "target_frontend_id": "model/parsers/base_parser.py@1407065141208",
+                        "source_vertex_index": 576,
+                        "target_vertex_index": 484,
+                        "source_frontend_id": "model/parsers/java_parser.py@1775304282968",
+                        "target_frontend_id": "model/parsers/base_parser.py@2088404741912",
                         "label": "inherits",
                         "directed": true
                     },
                     {
-                        "source_vertex_index": 665,
-                        "target_vertex_index": 583,
-                        "source_frontend_id": "model/parsers/cs_parser.py@1970870133624",
-                        "target_frontend_id": "model/parsers/base_parser.py@1407065141208",
+                        "source_vertex_index": 603,
+                        "target_vertex_index": 484,
+                        "source_frontend_id": "model/parsers/py_parser.py@1797163023416",
+                        "target_frontend_id": "model/parsers/base_parser.py@2088404741912",
                         "label": "inherits",
                         "directed": true
                     },
                     {
-                        "source_vertex_index": 695,
-                        "target_vertex_index": 583,
-                        "source_frontend_id": "model/parsers/js_parser.py@2411058205336",
-                        "target_frontend_id": "model/parsers/base_parser.py@1407065141208",
+                        "source_vertex_index": 636,
+                        "target_vertex_index": 484,
+                        "source_frontend_id": "model/parsers/cpp_parser.py@1544171863384",
+                        "target_frontend_id": "model/parsers/base_parser.py@2088404741912",
                         "label": "inherits",
                         "directed": true
                     },
                     {
-                        "source_vertex_index": 737,
-                        "target_vertex_index": 583,
-                        "source_frontend_id": "model/parsers/py_parser.py@2816343669816",
-                        "target_frontend_id": "model/parsers/base_parser.py@1407065141208",
+                        "source_vertex_index": 715,
+                        "target_vertex_index": 484,
+                        "source_frontend_id": "model/parsers/js_parser.py@1560719446680",
+                        "target_frontend_id": "model/parsers/base_parser.py@2088404741912",
                         "label": "inherits",
                         "directed": true
                     },
                     {
-                        "source_vertex_index": 788,
-                        "target_vertex_index": 583,
-                        "source_frontend_id": "model/parsers/java_parser.py@2461014414360",
-                        "target_frontend_id": "model/parsers/base_parser.py@1407065141208",
+                        "source_vertex_index": 747,
+                        "target_vertex_index": 484,
+                        "source_frontend_id": "model/parsers/cs_parser.py@2567848791768",
+                        "target_frontend_id": "model/parsers/base_parser.py@2088404741912",
                         "label": "inherits",
                         "directed": true
                     }
@@ -994,18 +994,18 @@
             "count": 1,
             "affected_node_count": 1,
             "affected_frontend_node_ids": [
-                "model/evaluation/evaluator.py@1553233784120"
+                "model/evaluation/evaluator.py@2368898903352"
             ],
             "affected_nodes": [
                 {
-                    "vertex_index": 392,
-                    "frontend_id": "model/evaluation/evaluator.py@1553233784120",
+                    "vertex_index": 1150,
+                    "frontend_id": "model/evaluation/evaluator.py@2368898903352",
                     "name": "Evaluator",
                     "label": "Evaluator",
                     "type": "class",
                     "criticality": 1.0,
                     "module": {
-                        "vertex_index": 381,
+                        "vertex_index": 1139,
                         "frontend_id": "model/evaluation/evaluator.py",
                         "name": "model/evaluation/evaluator.py"
                     }
@@ -1015,7 +1015,7 @@
             "affected_edges": [],
             "highlight": {
                 "node_ids": [
-                    "model/evaluation/evaluator.py@1553233784120"
+                    "model/evaluation/evaluator.py@2368898903352"
                 ],
                 "edge_specs": [],
                 "include_edges_between_nodes": false
@@ -1025,7 +1025,7 @@
                 "occurrences": [
                     {
                         "node_ids": [
-                            392
+                            1150
                         ],
                         "edge_specs": [],
                         "include_edges_between_nodes": false,
@@ -1051,7 +1051,7 @@
                     }
                 ],
                 "violating_vertex_indices": [
-                    392
+                    1150
                 ]
             }
         },
@@ -1111,14 +1111,14 @@
             ],
             "affected_nodes": [
                 {
-                    "vertex_index": 530,
+                    "vertex_index": 365,
                     "frontend_id": "model/evaluation/rules",
                     "name": "model/evaluation/rules",
                     "label": "rules",
                     "type": "module",
                     "criticality": 0.0,
                     "module": {
-                        "vertex_index": 530,
+                        "vertex_index": 365,
                         "frontend_id": "model/evaluation/rules",
                         "name": "model/evaluation/rules"
                     }
@@ -1131,17 +1131,17 @@
                     "model/evaluation/rules"
                 ],
                 "edge_specs": [],
-                "include_edges_between_nodes": true
+                "include_edges_between_nodes": false
             },
             "raw": {
                 "count": 1,
                 "occurrences": [
                     {
                         "node_ids": [
-                            530
+                            365
                         ],
                         "edge_specs": [],
-                        "include_edges_between_nodes": true,
+                        "include_edges_between_nodes": false,
                         "risk": 0.7134601664684899,
                         "metrics_details": {
                             "macro": 0.7336504161712247,
@@ -1168,7 +1168,7 @@
                     }
                 ],
                 "violating_vertex_indices": [
-                    530
+                    365
                 ]
             }
         }
@@ -1178,15 +1178,15 @@
             "id": "P1_Modularity",
             "title": "Modularity",
             "description": "A rendszer tagoltsága, függőségi szerkezete és moduláris leválaszthatósága.",
-            "score": 76.17431589538175,
+            "score": 76.16884091668383,
             "metrics": [
                 {
                     "id": "P_Q",
-                    "value": 64.2779412792029
+                    "value": 64.2782318389971
                 },
                 {
                     "id": "P_MQ",
-                    "value": 92.62491780049774
+                    "value": 92.61093979395875
                 },
                 {
                     "id": "P_ClustCost",
@@ -1201,7 +1201,7 @@
             "id": "P2_StructuralComplexity",
             "title": "Structural complexity",
             "description": "A szerkezet bonyolultsága és a kapcsolatok összetettsége.",
-            "score": 77.87684498775829,
+            "score": 77.84525529685531,
             "metrics": [
                 {
                     "id": "P_PC",
@@ -1209,7 +1209,7 @@
                 },
                 {
                     "id": "P_ClustCoef",
-                    "value": 89.10118273618019
+                    "value": 89.07623754811155
                 },
                 {
                     "id": "P_ClustCost",
@@ -1220,8 +1220,8 @@
                 {
                     "id": "Metric_CBO",
                     "value": {
-                        "with_criticality": 1.557334724740497,
-                        "without_criticality": 1.0763545630701836
+                        "with_criticality": 1.5842850651650875,
+                        "without_criticality": 1.103304903494774
                     }
                 },
                 {
@@ -1246,7 +1246,7 @@
             "id": "P3_OODesignQuality",
             "title": "OO design quality",
             "description": "Kohézió, felelősségszétválasztás és objektumorientált tervezési minőség.",
-            "score": 77.81026930440404,
+            "score": 77.69727783130921,
             "metrics": [
                 {
                     "id": "P_TCC",
@@ -1258,7 +1258,7 @@
                 },
                 {
                     "id": "P_D",
-                    "value": 51.63597663597663
+                    "value": 51.185526185526186
                 }
             ],
             "penalties": [
@@ -1279,7 +1279,7 @@
                 {
                     "id": "Rule_DIP",
                     "value": {
-                        "with_criticality": 3.7548708062298237,
+                        "with_criticality": 3.7571890183882397,
                         "without_criticality": 3.2835820895522394
                     }
                 },
@@ -1297,655 +1297,655 @@
                     "label": "Dependency Inversion Principle",
                     "passed": false,
                     "penalty": {
-                        "with_criticality": 3.7548708062298237,
+                        "with_criticality": 3.7571890183882397,
                         "without_criticality": 3.2835820895522394
                     },
                     "affected_node_count": 35,
                     "affected_frontend_node_ids": [
-                        "model/graph_builder.py",
-                        "model/parsers/cpp_parser.py",
-                        "static/js/AppController.js",
-                        "static/js/graph/GraphManager.js",
-                        "model/evaluation/metrics/class_metrics.py",
-                        "model/evaluation/evaluator.py",
-                        "model/evaluation/graph_index.py",
-                        "model/evaluation/rules/rules.py",
-                        "model/evaluation/metrics/function_metrics.py",
-                        "static/js/ui/UIManager.js",
                         "model/analyzer_service.py",
-                        "model/resolvers/edge_resolver.py",
-                        "model/evaluation/metrics/global_metrics.py",
-                        "model/evaluation/score_calculator.py",
                         "persistence/file_system.py",
-                        "model/resolvers/path_resolver.py",
-                        "model/evaluation/metrics/module_metrics.py",
-                        "model/ai_manager.py",
+                        "model/evaluation/graph_index.py",
+                        "model/evaluation/metrics/global_metrics.py",
+                        "model/graph_builder.py",
+                        "persistence/github_downloader.py",
+                        "model/evaluation/rules/rules.py",
+                        "model/evaluation/evaluator.py",
+                        "static/js/AppController.js",
+                        "static/js/ui/UIManager.js",
                         "model/evaluation/antipatterns/antipatterns.py",
-                        "model/parsers/base_parser.py@1407065141208",
-                        "persistence/file_system.py@2966973684344",
+                        "model/resolvers/edge_resolver.py",
+                        "model/parsers/base_parser.py@2088404741912",
+                        "persistence/file_system.py@1934322914232",
                         "model/parsers/base_parser.py",
                         "persistence/ai_client.py",
-                        "model/parsers/java_parser.py",
-                        "model/evaluation/duplication_analyzer.py",
-                        "model/parsers/cs_parser.py",
-                        "static/js/appState.js",
-                        "model/parser_factory.py",
+                        "model/evaluation/score_calculator.py",
                         "model/resolvers/lookup_context.py",
-                        "model/parsers/js_parser.py",
+                        "model/ai_manager.py",
+                        "static/js/appState.js",
+                        "model/parsers/java_parser.py",
+                        "model/evaluation/metrics/module_metrics.py",
+                        "model/evaluation/metrics/class_metrics.py",
+                        "model/resolvers/path_resolver.py",
+                        "static/js/metrics/MetricsPanel.js",
+                        "model/parsers/cs_parser.py",
+                        "model/parser_factory.py",
+                        "model/parsers/cpp_parser.py",
+                        "static/js/graph/GraphManager.js",
+                        "model/evaluation/duplication_analyzer.py",
                         "model/parsers/ts_parser.py",
-                        "persistence/github_downloader.py",
+                        "model/parsers/js_parser.py",
+                        "model/evaluation/metrics/function_metrics.py",
                         "static/js/graph/GraphFilter.js",
-                        "model/parsers/py_parser.py",
-                        "static/js/metrics/MetricsPanel.js"
+                        "model/parsers/py_parser.py"
                     ],
                     "affected_nodes": [
                         {
-                            "vertex_index": 121,
-                            "frontend_id": "model/graph_builder.py",
-                            "name": "model/graph_builder.py",
-                            "label": "graph_builder.py",
+                            "vertex_index": 99,
+                            "frontend_id": "model/analyzer_service.py",
+                            "name": "model/analyzer_service.py",
+                            "label": "analyzer_service.py",
                             "type": "module",
-                            "criticality": 0.2895639669460315,
+                            "criticality": 0.6763458734152266,
                             "module": {
-                                "vertex_index": 121,
-                                "frontend_id": "model/graph_builder.py",
-                                "name": "model/graph_builder.py"
+                                "vertex_index": 99,
+                                "frontend_id": "model/analyzer_service.py",
+                                "name": "model/analyzer_service.py"
                             }
                         },
                         {
-                            "vertex_index": 623,
-                            "frontend_id": "model/parsers/cpp_parser.py",
-                            "name": "model/parsers/cpp_parser.py",
-                            "label": "cpp_parser.py",
+                            "vertex_index": 813,
+                            "frontend_id": "persistence/file_system.py",
+                            "name": "persistence/file_system.py",
+                            "label": "file_system.py",
                             "type": "module",
-                            "criticality": 0.216748212779637,
+                            "criticality": 0.3622980299312632,
                             "module": {
-                                "vertex_index": 623,
-                                "frontend_id": "model/parsers/cpp_parser.py",
-                                "name": "model/parsers/cpp_parser.py"
+                                "vertex_index": 813,
+                                "frontend_id": "persistence/file_system.py",
+                                "name": "persistence/file_system.py"
                             }
                         },
                         {
-                            "vertex_index": 913,
-                            "frontend_id": "static/js/AppController.js",
-                            "name": "static/js/AppController.js",
-                            "label": "AppController.js",
-                            "type": "module",
-                            "criticality": 0.14769514335241857,
-                            "module": {
-                                "vertex_index": 913,
-                                "frontend_id": "static/js/AppController.js",
-                                "name": "static/js/AppController.js"
-                            }
-                        },
-                        {
-                            "vertex_index": 1115,
-                            "frontend_id": "static/js/graph/GraphManager.js",
-                            "name": "static/js/graph/GraphManager.js",
-                            "label": "GraphManager.js",
-                            "type": "module",
-                            "criticality": 0.1763260112513165,
-                            "module": {
-                                "vertex_index": 1115,
-                                "frontend_id": "static/js/graph/GraphManager.js",
-                                "name": "static/js/graph/GraphManager.js"
-                            }
-                        },
-                        {
-                            "vertex_index": 313,
-                            "frontend_id": "model/evaluation/metrics/class_metrics.py",
-                            "name": "model/evaluation/metrics/class_metrics.py",
-                            "label": "class_metrics.py",
-                            "type": "module",
-                            "criticality": 0.27642025941795406,
-                            "module": {
-                                "vertex_index": 313,
-                                "frontend_id": "model/evaluation/metrics/class_metrics.py",
-                                "name": "model/evaluation/metrics/class_metrics.py"
-                            }
-                        },
-                        {
-                            "vertex_index": 381,
-                            "frontend_id": "model/evaluation/evaluator.py",
-                            "name": "model/evaluation/evaluator.py",
-                            "label": "evaluator.py",
-                            "type": "module",
-                            "criticality": 0.49792998167376845,
-                            "module": {
-                                "vertex_index": 381,
-                                "frontend_id": "model/evaluation/evaluator.py",
-                                "name": "model/evaluation/evaluator.py"
-                            }
-                        },
-                        {
-                            "vertex_index": 186,
+                            "vertex_index": 248,
                             "frontend_id": "model/evaluation/graph_index.py",
                             "name": "model/evaluation/graph_index.py",
                             "label": "graph_index.py",
                             "type": "module",
                             "criticality": 0.5174297787152802,
                             "module": {
-                                "vertex_index": 186,
+                                "vertex_index": 248,
                                 "frontend_id": "model/evaluation/graph_index.py",
                                 "name": "model/evaluation/graph_index.py"
                             }
                         },
                         {
-                            "vertex_index": 540,
-                            "frontend_id": "model/evaluation/rules/rules.py",
-                            "name": "model/evaluation/rules/rules.py",
-                            "label": "rules.py",
-                            "type": "module",
-                            "criticality": 0.22642025941795407,
-                            "module": {
-                                "vertex_index": 540,
-                                "frontend_id": "model/evaluation/rules/rules.py",
-                                "name": "model/evaluation/rules/rules.py"
-                            }
-                        },
-                        {
-                            "vertex_index": 431,
-                            "frontend_id": "model/evaluation/metrics/function_metrics.py",
-                            "name": "model/evaluation/metrics/function_metrics.py",
-                            "label": "function_metrics.py",
-                            "type": "module",
-                            "criticality": 0.2511494286083227,
-                            "module": {
-                                "vertex_index": 431,
-                                "frontend_id": "model/evaluation/metrics/function_metrics.py",
-                                "name": "model/evaluation/metrics/function_metrics.py"
-                            }
-                        },
-                        {
-                            "vertex_index": 1283,
-                            "frontend_id": "static/js/ui/UIManager.js",
-                            "name": "static/js/ui/UIManager.js",
-                            "label": "UIManager.js",
-                            "type": "module",
-                            "criticality": 0.10737632500184932,
-                            "module": {
-                                "vertex_index": 1283,
-                                "frontend_id": "static/js/ui/UIManager.js",
-                                "name": "static/js/ui/UIManager.js"
-                            }
-                        },
-                        {
-                            "vertex_index": 56,
-                            "frontend_id": "model/analyzer_service.py",
-                            "name": "model/analyzer_service.py",
-                            "label": "analyzer_service.py",
-                            "type": "module",
-                            "criticality": 0.6763458734152267,
-                            "module": {
-                                "vertex_index": 56,
-                                "frontend_id": "model/analyzer_service.py",
-                                "name": "model/analyzer_service.py"
-                            }
-                        },
-                        {
-                            "vertex_index": 843,
-                            "frontend_id": "model/resolvers/edge_resolver.py",
-                            "name": "model/resolvers/edge_resolver.py",
-                            "label": "edge_resolver.py",
-                            "type": "module",
-                            "criticality": 0.24098144564654134,
-                            "module": {
-                                "vertex_index": 843,
-                                "frontend_id": "model/resolvers/edge_resolver.py",
-                                "name": "model/resolvers/edge_resolver.py"
-                            }
-                        },
-                        {
-                            "vertex_index": 447,
+                            "vertex_index": 420,
                             "frontend_id": "model/evaluation/metrics/global_metrics.py",
                             "name": "model/evaluation/metrics/global_metrics.py",
                             "label": "global_metrics.py",
                             "type": "module",
                             "criticality": 0.26826815797420833,
                             "module": {
-                                "vertex_index": 447,
+                                "vertex_index": 420,
                                 "frontend_id": "model/evaluation/metrics/global_metrics.py",
                                 "name": "model/evaluation/metrics/global_metrics.py"
                             }
                         },
                         {
-                            "vertex_index": 246,
-                            "frontend_id": "model/evaluation/score_calculator.py",
-                            "name": "model/evaluation/score_calculator.py",
-                            "label": "score_calculator.py",
+                            "vertex_index": 75,
+                            "frontend_id": "model/graph_builder.py",
+                            "name": "model/graph_builder.py",
+                            "label": "graph_builder.py",
                             "type": "module",
-                            "criticality": 0.3016544923425026,
+                            "criticality": 0.2895639669460314,
                             "module": {
-                                "vertex_index": 246,
-                                "frontend_id": "model/evaluation/score_calculator.py",
-                                "name": "model/evaluation/score_calculator.py"
+                                "vertex_index": 75,
+                                "frontend_id": "model/graph_builder.py",
+                                "name": "model/graph_builder.py"
                             }
                         },
                         {
-                            "vertex_index": 874,
-                            "frontend_id": "persistence/file_system.py",
-                            "name": "persistence/file_system.py",
-                            "label": "file_system.py",
-                            "type": "module",
-                            "criticality": 0.3622980299312633,
-                            "module": {
-                                "vertex_index": 874,
-                                "frontend_id": "persistence/file_system.py",
-                                "name": "persistence/file_system.py"
-                            }
-                        },
-                        {
-                            "vertex_index": 888,
-                            "frontend_id": "model/resolvers/path_resolver.py",
-                            "name": "model/resolvers/path_resolver.py",
-                            "label": "path_resolver.py",
-                            "type": "module",
-                            "criticality": 0.16896647265054315,
-                            "module": {
-                                "vertex_index": 888,
-                                "frontend_id": "model/resolvers/path_resolver.py",
-                                "name": "model/resolvers/path_resolver.py"
-                            }
-                        },
-                        {
-                            "vertex_index": 495,
-                            "frontend_id": "model/evaluation/metrics/module_metrics.py",
-                            "name": "model/evaluation/metrics/module_metrics.py",
-                            "label": "module_metrics.py",
-                            "type": "module",
-                            "criticality": 0.27642025941795406,
-                            "module": {
-                                "vertex_index": 495,
-                                "frontend_id": "model/evaluation/metrics/module_metrics.py",
-                                "name": "model/evaluation/metrics/module_metrics.py"
-                            }
-                        },
-                        {
-                            "vertex_index": 26,
-                            "frontend_id": "model/ai_manager.py",
-                            "name": "model/ai_manager.py",
-                            "label": "ai_manager.py",
-                            "type": "module",
-                            "criticality": 0.2720454885693117,
-                            "module": {
-                                "vertex_index": 26,
-                                "frontend_id": "model/ai_manager.py",
-                                "name": "model/ai_manager.py"
-                            }
-                        },
-                        {
-                            "vertex_index": 342,
-                            "frontend_id": "model/evaluation/antipatterns/antipatterns.py",
-                            "name": "model/evaluation/antipatterns/antipatterns.py",
-                            "label": "antipatterns.py",
-                            "type": "module",
-                            "criticality": 0.27642025941795406,
-                            "module": {
-                                "vertex_index": 342,
-                                "frontend_id": "model/evaluation/antipatterns/antipatterns.py",
-                                "name": "model/evaluation/antipatterns/antipatterns.py"
-                            }
-                        },
-                        {
-                            "vertex_index": 583,
-                            "frontend_id": "model/parsers/base_parser.py@1407065141208",
-                            "name": "BaseParser",
-                            "label": "BaseParser",
-                            "type": "abstractclass",
-                            "criticality": 0.16728675264873352,
-                            "module": {
-                                "vertex_index": 579,
-                                "frontend_id": "model/parsers/base_parser.py",
-                                "name": "model/parsers/base_parser.py"
-                            }
-                        },
-                        {
-                            "vertex_index": 877,
-                            "frontend_id": "persistence/file_system.py@2966973684344",
-                            "name": "FileSystem",
-                            "label": "FileSystem",
-                            "type": "class",
-                            "criticality": 0.0,
-                            "module": {
-                                "vertex_index": 874,
-                                "frontend_id": "persistence/file_system.py",
-                                "name": "persistence/file_system.py"
-                            }
-                        },
-                        {
-                            "vertex_index": 579,
-                            "frontend_id": "model/parsers/base_parser.py",
-                            "name": "model/parsers/base_parser.py",
-                            "label": "base_parser.py",
-                            "type": "module",
-                            "criticality": 0.6153264111025293,
-                            "module": {
-                                "vertex_index": 579,
-                                "frontend_id": "model/parsers/base_parser.py",
-                                "name": "model/parsers/base_parser.py"
-                            }
-                        },
-                        {
-                            "vertex_index": 812,
-                            "frontend_id": "persistence/ai_client.py",
-                            "name": "persistence/ai_client.py",
-                            "label": "ai_client.py",
-                            "type": "module",
-                            "criticality": 0.21429313613640008,
-                            "module": {
-                                "vertex_index": 812,
-                                "frontend_id": "persistence/ai_client.py",
-                                "name": "persistence/ai_client.py"
-                            }
-                        },
-                        {
-                            "vertex_index": 784,
-                            "frontend_id": "model/parsers/java_parser.py",
-                            "name": "model/parsers/java_parser.py",
-                            "label": "java_parser.py",
-                            "type": "module",
-                            "criticality": 0.2541082160055275,
-                            "module": {
-                                "vertex_index": 784,
-                                "frontend_id": "model/parsers/java_parser.py",
-                                "name": "model/parsers/java_parser.py"
-                            }
-                        },
-                        {
-                            "vertex_index": 484,
-                            "frontend_id": "model/evaluation/duplication_analyzer.py",
-                            "name": "model/evaluation/duplication_analyzer.py",
-                            "label": "duplication_analyzer.py",
-                            "type": "module",
-                            "criticality": 0.15308893026545217,
-                            "module": {
-                                "vertex_index": 484,
-                                "frontend_id": "model/evaluation/duplication_analyzer.py",
-                                "name": "model/evaluation/duplication_analyzer.py"
-                            }
-                        },
-                        {
-                            "vertex_index": 661,
-                            "frontend_id": "model/parsers/cs_parser.py",
-                            "name": "model/parsers/cs_parser.py",
-                            "label": "cs_parser.py",
-                            "type": "module",
-                            "criticality": 0.25726907493283413,
-                            "module": {
-                                "vertex_index": 661,
-                                "frontend_id": "model/parsers/cs_parser.py",
-                                "name": "model/parsers/cs_parser.py"
-                            }
-                        },
-                        {
-                            "vertex_index": 899,
-                            "frontend_id": "static/js/appState.js",
-                            "name": "static/js/appState.js",
-                            "label": "appState.js",
-                            "type": "module",
-                            "criticality": 0.10105518044168511,
-                            "module": {
-                                "vertex_index": 899,
-                                "frontend_id": "static/js/appState.js",
-                                "name": "static/js/appState.js"
-                            }
-                        },
-                        {
-                            "vertex_index": 300,
-                            "frontend_id": "model/parser_factory.py",
-                            "name": "model/parser_factory.py",
-                            "label": "parser_factory.py",
-                            "type": "module",
-                            "criticality": 0.36652015408161864,
-                            "module": {
-                                "vertex_index": 300,
-                                "frontend_id": "model/parser_factory.py",
-                                "name": "model/parser_factory.py"
-                            }
-                        },
-                        {
-                            "vertex_index": 766,
-                            "frontend_id": "model/resolvers/lookup_context.py",
-                            "name": "model/resolvers/lookup_context.py",
-                            "label": "lookup_context.py",
-                            "type": "module",
-                            "criticality": 0.11264532809037896,
-                            "module": {
-                                "vertex_index": 766,
-                                "frontend_id": "model/resolvers/lookup_context.py",
-                                "name": "model/resolvers/lookup_context.py"
-                            }
-                        },
-                        {
-                            "vertex_index": 691,
-                            "frontend_id": "model/parsers/js_parser.py",
-                            "name": "model/parsers/js_parser.py",
-                            "label": "js_parser.py",
-                            "type": "module",
-                            "criticality": 0.22488408384549421,
-                            "module": {
-                                "vertex_index": 691,
-                                "frontend_id": "model/parsers/js_parser.py",
-                                "name": "model/parsers/js_parser.py"
-                            }
-                        },
-                        {
-                            "vertex_index": 723,
-                            "frontend_id": "model/parsers/ts_parser.py",
-                            "name": "model/parsers/ts_parser.py",
-                            "label": "ts_parser.py",
-                            "type": "module",
-                            "criticality": 0.15410821600552752,
-                            "module": {
-                                "vertex_index": 723,
-                                "frontend_id": "model/parsers/ts_parser.py",
-                                "name": "model/parsers/ts_parser.py"
-                            }
-                        },
-                        {
-                            "vertex_index": 833,
+                            "vertex_index": 827,
                             "frontend_id": "persistence/github_downloader.py",
                             "name": "persistence/github_downloader.py",
                             "label": "github_downloader.py",
                             "type": "module",
                             "criticality": 0.20308893026545216,
                             "module": {
-                                "vertex_index": 833,
+                                "vertex_index": 827,
                                 "frontend_id": "persistence/github_downloader.py",
                                 "name": "persistence/github_downloader.py"
                             }
                         },
                         {
-                            "vertex_index": 1051,
-                            "frontend_id": "static/js/graph/GraphFilter.js",
-                            "name": "static/js/graph/GraphFilter.js",
-                            "label": "GraphFilter.js",
+                            "vertex_index": 524,
+                            "frontend_id": "model/evaluation/rules/rules.py",
+                            "name": "model/evaluation/rules/rules.py",
+                            "label": "rules.py",
                             "type": "module",
-                            "criticality": 0.15105518044168512,
+                            "criticality": 0.22642025941795405,
                             "module": {
-                                "vertex_index": 1051,
-                                "frontend_id": "static/js/graph/GraphFilter.js",
-                                "name": "static/js/graph/GraphFilter.js"
+                                "vertex_index": 524,
+                                "frontend_id": "model/evaluation/rules/rules.py",
+                                "name": "model/evaluation/rules/rules.py"
                             }
                         },
                         {
-                            "vertex_index": 733,
-                            "frontend_id": "model/parsers/py_parser.py",
-                            "name": "model/parsers/py_parser.py",
-                            "label": "py_parser.py",
+                            "vertex_index": 1139,
+                            "frontend_id": "model/evaluation/evaluator.py",
+                            "name": "model/evaluation/evaluator.py",
+                            "label": "evaluator.py",
                             "type": "module",
-                            "criticality": 0.16358907311202286,
+                            "criticality": 0.4979299816737684,
                             "module": {
-                                "vertex_index": 733,
-                                "frontend_id": "model/parsers/py_parser.py",
-                                "name": "model/parsers/py_parser.py"
+                                "vertex_index": 1139,
+                                "frontend_id": "model/evaluation/evaluator.py",
+                                "name": "model/evaluation/evaluator.py"
                             }
                         },
                         {
-                            "vertex_index": 1264,
+                            "vertex_index": 895,
+                            "frontend_id": "static/js/AppController.js",
+                            "name": "static/js/AppController.js",
+                            "label": "AppController.js",
+                            "type": "module",
+                            "criticality": 0.14769514335241857,
+                            "module": {
+                                "vertex_index": 895,
+                                "frontend_id": "static/js/AppController.js",
+                                "name": "static/js/AppController.js"
+                            }
+                        },
+                        {
+                            "vertex_index": 1324,
+                            "frontend_id": "static/js/ui/UIManager.js",
+                            "name": "static/js/ui/UIManager.js",
+                            "label": "UIManager.js",
+                            "type": "module",
+                            "criticality": 0.10737632500184932,
+                            "module": {
+                                "vertex_index": 1324,
+                                "frontend_id": "static/js/ui/UIManager.js",
+                                "name": "static/js/ui/UIManager.js"
+                            }
+                        },
+                        {
+                            "vertex_index": 308,
+                            "frontend_id": "model/evaluation/antipatterns/antipatterns.py",
+                            "name": "model/evaluation/antipatterns/antipatterns.py",
+                            "label": "antipatterns.py",
+                            "type": "module",
+                            "criticality": 0.276420259417954,
+                            "module": {
+                                "vertex_index": 308,
+                                "frontend_id": "model/evaluation/antipatterns/antipatterns.py",
+                                "name": "model/evaluation/antipatterns/antipatterns.py"
+                            }
+                        },
+                        {
+                            "vertex_index": 680,
+                            "frontend_id": "model/resolvers/edge_resolver.py",
+                            "name": "model/resolvers/edge_resolver.py",
+                            "label": "edge_resolver.py",
+                            "type": "module",
+                            "criticality": 0.22204548856931172,
+                            "module": {
+                                "vertex_index": 680,
+                                "frontend_id": "model/resolvers/edge_resolver.py",
+                                "name": "model/resolvers/edge_resolver.py"
+                            }
+                        },
+                        {
+                            "vertex_index": 484,
+                            "frontend_id": "model/parsers/base_parser.py@2088404741912",
+                            "name": "BaseParser",
+                            "label": "BaseParser",
+                            "type": "abstractclass",
+                            "criticality": 0.1672867526487335,
+                            "module": {
+                                "vertex_index": 480,
+                                "frontend_id": "model/parsers/base_parser.py",
+                                "name": "model/parsers/base_parser.py"
+                            }
+                        },
+                        {
+                            "vertex_index": 816,
+                            "frontend_id": "persistence/file_system.py@1934322914232",
+                            "name": "FileSystem",
+                            "label": "FileSystem",
+                            "type": "class",
+                            "criticality": 0.0,
+                            "module": {
+                                "vertex_index": 813,
+                                "frontend_id": "persistence/file_system.py",
+                                "name": "persistence/file_system.py"
+                            }
+                        },
+                        {
+                            "vertex_index": 480,
+                            "frontend_id": "model/parsers/base_parser.py",
+                            "name": "model/parsers/base_parser.py",
+                            "label": "base_parser.py",
+                            "type": "module",
+                            "criticality": 0.6153264111025293,
+                            "module": {
+                                "vertex_index": 480,
+                                "frontend_id": "model/parsers/base_parser.py",
+                                "name": "model/parsers/base_parser.py"
+                            }
+                        },
+                        {
+                            "vertex_index": 792,
+                            "frontend_id": "persistence/ai_client.py",
+                            "name": "persistence/ai_client.py",
+                            "label": "ai_client.py",
+                            "type": "module",
+                            "criticality": 0.21429313613640005,
+                            "module": {
+                                "vertex_index": 792,
+                                "frontend_id": "persistence/ai_client.py",
+                                "name": "persistence/ai_client.py"
+                            }
+                        },
+                        {
+                            "vertex_index": 194,
+                            "frontend_id": "model/evaluation/score_calculator.py",
+                            "name": "model/evaluation/score_calculator.py",
+                            "label": "score_calculator.py",
+                            "type": "module",
+                            "criticality": 0.3016544923425026,
+                            "module": {
+                                "vertex_index": 194,
+                                "frontend_id": "model/evaluation/score_calculator.py",
+                                "name": "model/evaluation/score_calculator.py"
+                            }
+                        },
+                        {
+                            "vertex_index": 773,
+                            "frontend_id": "model/resolvers/lookup_context.py",
+                            "name": "model/resolvers/lookup_context.py",
+                            "label": "lookup_context.py",
+                            "type": "module",
+                            "criticality": 0.11264532809037894,
+                            "module": {
+                                "vertex_index": 773,
+                                "frontend_id": "model/resolvers/lookup_context.py",
+                                "name": "model/resolvers/lookup_context.py"
+                            }
+                        },
+                        {
+                            "vertex_index": 7,
+                            "frontend_id": "model/ai_manager.py",
+                            "name": "model/ai_manager.py",
+                            "label": "ai_manager.py",
+                            "type": "module",
+                            "criticality": 0.2720454885693117,
+                            "module": {
+                                "vertex_index": 7,
+                                "frontend_id": "model/ai_manager.py",
+                                "name": "model/ai_manager.py"
+                            }
+                        },
+                        {
+                            "vertex_index": 838,
+                            "frontend_id": "static/js/appState.js",
+                            "name": "static/js/appState.js",
+                            "label": "appState.js",
+                            "type": "module",
+                            "criticality": 0.10105518044168511,
+                            "module": {
+                                "vertex_index": 838,
+                                "frontend_id": "static/js/appState.js",
+                                "name": "static/js/appState.js"
+                            }
+                        },
+                        {
+                            "vertex_index": 572,
+                            "frontend_id": "model/parsers/java_parser.py",
+                            "name": "model/parsers/java_parser.py",
+                            "label": "java_parser.py",
+                            "type": "module",
+                            "criticality": 0.2541082160055275,
+                            "module": {
+                                "vertex_index": 572,
+                                "frontend_id": "model/parsers/java_parser.py",
+                                "name": "model/parsers/java_parser.py"
+                            }
+                        },
+                        {
+                            "vertex_index": 444,
+                            "frontend_id": "model/evaluation/metrics/module_metrics.py",
+                            "name": "model/evaluation/metrics/module_metrics.py",
+                            "label": "module_metrics.py",
+                            "type": "module",
+                            "criticality": 0.276420259417954,
+                            "module": {
+                                "vertex_index": 444,
+                                "frontend_id": "model/evaluation/metrics/module_metrics.py",
+                                "name": "model/evaluation/metrics/module_metrics.py"
+                            }
+                        },
+                        {
+                            "vertex_index": 391,
+                            "frontend_id": "model/evaluation/metrics/class_metrics.py",
+                            "name": "model/evaluation/metrics/class_metrics.py",
+                            "label": "class_metrics.py",
+                            "type": "module",
+                            "criticality": 0.276420259417954,
+                            "module": {
+                                "vertex_index": 391,
+                                "frontend_id": "model/evaluation/metrics/class_metrics.py",
+                                "name": "model/evaluation/metrics/class_metrics.py"
+                            }
+                        },
+                        {
+                            "vertex_index": 670,
+                            "frontend_id": "model/resolvers/path_resolver.py",
+                            "name": "model/resolvers/path_resolver.py",
+                            "label": "path_resolver.py",
+                            "type": "module",
+                            "criticality": 0.21896647265054317,
+                            "module": {
+                                "vertex_index": 670,
+                                "frontend_id": "model/resolvers/path_resolver.py",
+                                "name": "model/resolvers/path_resolver.py"
+                            }
+                        },
+                        {
+                            "vertex_index": 1305,
                             "frontend_id": "static/js/metrics/MetricsPanel.js",
                             "name": "static/js/metrics/MetricsPanel.js",
                             "label": "MetricsPanel.js",
                             "type": "module",
                             "criticality": 0.15737632500184934,
                             "module": {
-                                "vertex_index": 1264,
+                                "vertex_index": 1305,
                                 "frontend_id": "static/js/metrics/MetricsPanel.js",
                                 "name": "static/js/metrics/MetricsPanel.js"
+                            }
+                        },
+                        {
+                            "vertex_index": 743,
+                            "frontend_id": "model/parsers/cs_parser.py",
+                            "name": "model/parsers/cs_parser.py",
+                            "label": "cs_parser.py",
+                            "type": "module",
+                            "criticality": 0.25726907493283413,
+                            "module": {
+                                "vertex_index": 743,
+                                "frontend_id": "model/parsers/cs_parser.py",
+                                "name": "model/parsers/cs_parser.py"
+                            }
+                        },
+                        {
+                            "vertex_index": 155,
+                            "frontend_id": "model/parser_factory.py",
+                            "name": "model/parser_factory.py",
+                            "label": "parser_factory.py",
+                            "type": "module",
+                            "criticality": 0.36652015408161864,
+                            "module": {
+                                "vertex_index": 155,
+                                "frontend_id": "model/parser_factory.py",
+                                "name": "model/parser_factory.py"
+                            }
+                        },
+                        {
+                            "vertex_index": 631,
+                            "frontend_id": "model/parsers/cpp_parser.py",
+                            "name": "model/parsers/cpp_parser.py",
+                            "label": "cpp_parser.py",
+                            "type": "module",
+                            "criticality": 0.216748212779637,
+                            "module": {
+                                "vertex_index": 631,
+                                "frontend_id": "model/parsers/cpp_parser.py",
+                                "name": "model/parsers/cpp_parser.py"
+                            }
+                        },
+                        {
+                            "vertex_index": 1077,
+                            "frontend_id": "static/js/graph/GraphManager.js",
+                            "name": "static/js/graph/GraphManager.js",
+                            "label": "GraphManager.js",
+                            "type": "module",
+                            "criticality": 0.1763260112513165,
+                            "module": {
+                                "vertex_index": 1077,
+                                "frontend_id": "static/js/graph/GraphManager.js",
+                                "name": "static/js/graph/GraphManager.js"
+                            }
+                        },
+                        {
+                            "vertex_index": 866,
+                            "frontend_id": "model/evaluation/duplication_analyzer.py",
+                            "name": "model/evaluation/duplication_analyzer.py",
+                            "label": "duplication_analyzer.py",
+                            "type": "module",
+                            "criticality": 0.15308893026545214,
+                            "module": {
+                                "vertex_index": 866,
+                                "frontend_id": "model/evaluation/duplication_analyzer.py",
+                                "name": "model/evaluation/duplication_analyzer.py"
+                            }
+                        },
+                        {
+                            "vertex_index": 562,
+                            "frontend_id": "model/parsers/ts_parser.py",
+                            "name": "model/parsers/ts_parser.py",
+                            "label": "ts_parser.py",
+                            "type": "module",
+                            "criticality": 0.1541082160055275,
+                            "module": {
+                                "vertex_index": 562,
+                                "frontend_id": "model/parsers/ts_parser.py",
+                                "name": "model/parsers/ts_parser.py"
+                            }
+                        },
+                        {
+                            "vertex_index": 711,
+                            "frontend_id": "model/parsers/js_parser.py",
+                            "name": "model/parsers/js_parser.py",
+                            "label": "js_parser.py",
+                            "type": "module",
+                            "criticality": 0.2248840838454942,
+                            "module": {
+                                "vertex_index": 711,
+                                "frontend_id": "model/parsers/js_parser.py",
+                                "name": "model/parsers/js_parser.py"
+                            }
+                        },
+                        {
+                            "vertex_index": 375,
+                            "frontend_id": "model/evaluation/metrics/function_metrics.py",
+                            "name": "model/evaluation/metrics/function_metrics.py",
+                            "label": "function_metrics.py",
+                            "type": "module",
+                            "criticality": 0.2511494286083227,
+                            "module": {
+                                "vertex_index": 375,
+                                "frontend_id": "model/evaluation/metrics/function_metrics.py",
+                                "name": "model/evaluation/metrics/function_metrics.py"
+                            }
+                        },
+                        {
+                            "vertex_index": 1013,
+                            "frontend_id": "static/js/graph/GraphFilter.js",
+                            "name": "static/js/graph/GraphFilter.js",
+                            "label": "GraphFilter.js",
+                            "type": "module",
+                            "criticality": 0.15105518044168512,
+                            "module": {
+                                "vertex_index": 1013,
+                                "frontend_id": "static/js/graph/GraphFilter.js",
+                                "name": "static/js/graph/GraphFilter.js"
+                            }
+                        },
+                        {
+                            "vertex_index": 599,
+                            "frontend_id": "model/parsers/py_parser.py",
+                            "name": "model/parsers/py_parser.py",
+                            "label": "py_parser.py",
+                            "type": "module",
+                            "criticality": 0.16358907311202284,
+                            "module": {
+                                "vertex_index": 599,
+                                "frontend_id": "model/parsers/py_parser.py",
+                                "name": "model/parsers/py_parser.py"
                             }
                         }
                     ],
                     "affected_edge_count": 7,
                     "affected_edges": [
                         {
-                            "source_vertex_index": 381,
-                            "target_vertex_index": 313,
-                            "source_frontend_id": "model/evaluation/evaluator.py",
-                            "target_frontend_id": "model/evaluation/metrics/class_metrics.py",
-                            "label": "imports",
-                            "directed": true
-                        },
-                        {
-                            "source_vertex_index": 381,
-                            "target_vertex_index": 431,
-                            "source_frontend_id": "model/evaluation/evaluator.py",
-                            "target_frontend_id": "model/evaluation/metrics/function_metrics.py",
-                            "label": "imports",
-                            "directed": true
-                        },
-                        {
-                            "source_vertex_index": 381,
-                            "target_vertex_index": 447,
-                            "source_frontend_id": "model/evaluation/evaluator.py",
-                            "target_frontend_id": "model/evaluation/metrics/global_metrics.py",
-                            "label": "imports",
-                            "directed": true
-                        },
-                        {
-                            "source_vertex_index": 381,
-                            "target_vertex_index": 495,
-                            "source_frontend_id": "model/evaluation/evaluator.py",
-                            "target_frontend_id": "model/evaluation/metrics/module_metrics.py",
-                            "label": "imports",
-                            "directed": true
-                        },
-                        {
-                            "source_vertex_index": 583,
-                            "target_vertex_index": 877,
-                            "source_frontend_id": "model/parsers/base_parser.py@1407065141208",
-                            "target_frontend_id": "persistence/file_system.py@2966973684344",
-                            "label": "calls",
-                            "directed": true
-                        },
-                        {
-                            "source_vertex_index": 381,
-                            "target_vertex_index": 540,
+                            "source_vertex_index": 1139,
+                            "target_vertex_index": 524,
                             "source_frontend_id": "model/evaluation/evaluator.py",
                             "target_frontend_id": "model/evaluation/rules/rules.py",
                             "label": "imports",
                             "directed": true
                         },
                         {
-                            "source_vertex_index": 381,
-                            "target_vertex_index": 342,
+                            "source_vertex_index": 484,
+                            "target_vertex_index": 816,
+                            "source_frontend_id": "model/parsers/base_parser.py@2088404741912",
+                            "target_frontend_id": "persistence/file_system.py@1934322914232",
+                            "label": "calls",
+                            "directed": true
+                        },
+                        {
+                            "source_vertex_index": 1139,
+                            "target_vertex_index": 444,
+                            "source_frontend_id": "model/evaluation/evaluator.py",
+                            "target_frontend_id": "model/evaluation/metrics/module_metrics.py",
+                            "label": "imports",
+                            "directed": true
+                        },
+                        {
+                            "source_vertex_index": 1139,
+                            "target_vertex_index": 308,
                             "source_frontend_id": "model/evaluation/evaluator.py",
                             "target_frontend_id": "model/evaluation/antipatterns/antipatterns.py",
+                            "label": "imports",
+                            "directed": true
+                        },
+                        {
+                            "source_vertex_index": 1139,
+                            "target_vertex_index": 420,
+                            "source_frontend_id": "model/evaluation/evaluator.py",
+                            "target_frontend_id": "model/evaluation/metrics/global_metrics.py",
+                            "label": "imports",
+                            "directed": true
+                        },
+                        {
+                            "source_vertex_index": 1139,
+                            "target_vertex_index": 375,
+                            "source_frontend_id": "model/evaluation/evaluator.py",
+                            "target_frontend_id": "model/evaluation/metrics/function_metrics.py",
+                            "label": "imports",
+                            "directed": true
+                        },
+                        {
+                            "source_vertex_index": 1139,
+                            "target_vertex_index": 391,
+                            "source_frontend_id": "model/evaluation/evaluator.py",
+                            "target_frontend_id": "model/evaluation/metrics/class_metrics.py",
                             "label": "imports",
                             "directed": true
                         }
                     ],
                     "highlight": {
                         "node_ids": [
-                            "model/graph_builder.py",
-                            "model/parsers/cpp_parser.py",
-                            "static/js/AppController.js",
-                            "static/js/graph/GraphManager.js",
-                            "model/evaluation/metrics/class_metrics.py",
-                            "model/evaluation/evaluator.py",
-                            "model/evaluation/graph_index.py",
-                            "model/evaluation/rules/rules.py",
-                            "model/evaluation/metrics/function_metrics.py",
-                            "static/js/ui/UIManager.js",
                             "model/analyzer_service.py",
-                            "model/resolvers/edge_resolver.py",
-                            "model/evaluation/metrics/global_metrics.py",
-                            "model/evaluation/score_calculator.py",
                             "persistence/file_system.py",
-                            "model/resolvers/path_resolver.py",
-                            "model/evaluation/metrics/module_metrics.py",
-                            "model/ai_manager.py",
+                            "model/evaluation/graph_index.py",
+                            "model/evaluation/metrics/global_metrics.py",
+                            "model/graph_builder.py",
+                            "persistence/github_downloader.py",
+                            "model/evaluation/rules/rules.py",
+                            "model/evaluation/evaluator.py",
+                            "static/js/AppController.js",
+                            "static/js/ui/UIManager.js",
                             "model/evaluation/antipatterns/antipatterns.py",
-                            "model/parsers/base_parser.py@1407065141208",
-                            "persistence/file_system.py@2966973684344",
+                            "model/resolvers/edge_resolver.py",
+                            "model/parsers/base_parser.py@2088404741912",
+                            "persistence/file_system.py@1934322914232",
                             "model/parsers/base_parser.py",
                             "persistence/ai_client.py",
-                            "model/parsers/java_parser.py",
-                            "model/evaluation/duplication_analyzer.py",
-                            "model/parsers/cs_parser.py",
-                            "static/js/appState.js",
-                            "model/parser_factory.py",
+                            "model/evaluation/score_calculator.py",
                             "model/resolvers/lookup_context.py",
-                            "model/parsers/js_parser.py",
+                            "model/ai_manager.py",
+                            "static/js/appState.js",
+                            "model/parsers/java_parser.py",
+                            "model/evaluation/metrics/module_metrics.py",
+                            "model/evaluation/metrics/class_metrics.py",
+                            "model/resolvers/path_resolver.py",
+                            "static/js/metrics/MetricsPanel.js",
+                            "model/parsers/cs_parser.py",
+                            "model/parser_factory.py",
+                            "model/parsers/cpp_parser.py",
+                            "static/js/graph/GraphManager.js",
+                            "model/evaluation/duplication_analyzer.py",
                             "model/parsers/ts_parser.py",
-                            "persistence/github_downloader.py",
+                            "model/parsers/js_parser.py",
+                            "model/evaluation/metrics/function_metrics.py",
                             "static/js/graph/GraphFilter.js",
-                            "model/parsers/py_parser.py",
-                            "static/js/metrics/MetricsPanel.js"
+                            "model/parsers/py_parser.py"
                         ],
                         "edge_specs": [
                             {
-                                "source_vertex_index": 381,
-                                "target_vertex_index": 313,
-                                "source_frontend_id": "model/evaluation/evaluator.py",
-                                "target_frontend_id": "model/evaluation/metrics/class_metrics.py",
-                                "label": "imports",
-                                "directed": true
-                            },
-                            {
-                                "source_vertex_index": 381,
-                                "target_vertex_index": 431,
-                                "source_frontend_id": "model/evaluation/evaluator.py",
-                                "target_frontend_id": "model/evaluation/metrics/function_metrics.py",
-                                "label": "imports",
-                                "directed": true
-                            },
-                            {
-                                "source_vertex_index": 381,
-                                "target_vertex_index": 447,
-                                "source_frontend_id": "model/evaluation/evaluator.py",
-                                "target_frontend_id": "model/evaluation/metrics/global_metrics.py",
-                                "label": "imports",
-                                "directed": true
-                            },
-                            {
-                                "source_vertex_index": 381,
-                                "target_vertex_index": 495,
-                                "source_frontend_id": "model/evaluation/evaluator.py",
-                                "target_frontend_id": "model/evaluation/metrics/module_metrics.py",
-                                "label": "imports",
-                                "directed": true
-                            },
-                            {
-                                "source_vertex_index": 583,
-                                "target_vertex_index": 877,
-                                "source_frontend_id": "model/parsers/base_parser.py@1407065141208",
-                                "target_frontend_id": "persistence/file_system.py@2966973684344",
-                                "label": "calls",
-                                "directed": true
-                            },
-                            {
-                                "source_vertex_index": 381,
-                                "target_vertex_index": 540,
+                                "source_vertex_index": 1139,
+                                "target_vertex_index": 524,
                                 "source_frontend_id": "model/evaluation/evaluator.py",
                                 "target_frontend_id": "model/evaluation/rules/rules.py",
                                 "label": "imports",
                                 "directed": true
                             },
                             {
-                                "source_vertex_index": 381,
-                                "target_vertex_index": 342,
+                                "source_vertex_index": 484,
+                                "target_vertex_index": 816,
+                                "source_frontend_id": "model/parsers/base_parser.py@2088404741912",
+                                "target_frontend_id": "persistence/file_system.py@1934322914232",
+                                "label": "calls",
+                                "directed": true
+                            },
+                            {
+                                "source_vertex_index": 1139,
+                                "target_vertex_index": 444,
+                                "source_frontend_id": "model/evaluation/evaluator.py",
+                                "target_frontend_id": "model/evaluation/metrics/module_metrics.py",
+                                "label": "imports",
+                                "directed": true
+                            },
+                            {
+                                "source_vertex_index": 1139,
+                                "target_vertex_index": 308,
                                 "source_frontend_id": "model/evaluation/evaluator.py",
                                 "target_frontend_id": "model/evaluation/antipatterns/antipatterns.py",
+                                "label": "imports",
+                                "directed": true
+                            },
+                            {
+                                "source_vertex_index": 1139,
+                                "target_vertex_index": 420,
+                                "source_frontend_id": "model/evaluation/evaluator.py",
+                                "target_frontend_id": "model/evaluation/metrics/global_metrics.py",
+                                "label": "imports",
+                                "directed": true
+                            },
+                            {
+                                "source_vertex_index": 1139,
+                                "target_vertex_index": 375,
+                                "source_frontend_id": "model/evaluation/evaluator.py",
+                                "target_frontend_id": "model/evaluation/metrics/function_metrics.py",
+                                "label": "imports",
+                                "directed": true
+                            },
+                            {
+                                "source_vertex_index": 1139,
+                                "target_vertex_index": 391,
+                                "source_frontend_id": "model/evaluation/evaluator.py",
+                                "target_frontend_id": "model/evaluation/metrics/class_metrics.py",
                                 "label": "imports",
                                 "directed": true
                             }
@@ -1963,183 +1963,183 @@
                     },
                     "affected_node_count": 6,
                     "affected_frontend_node_ids": [
-                        "model/parsers/base_parser.py@1407065141208",
-                        "model/parsers/cpp_parser.py@2682178026648",
-                        "model/parsers/cs_parser.py@1970870133624",
-                        "model/parsers/js_parser.py@2411058205336",
-                        "model/parsers/py_parser.py@2816343669816",
-                        "model/parsers/java_parser.py@2461014414360"
+                        "model/parsers/base_parser.py@2088404741912",
+                        "model/parsers/java_parser.py@1775304282968",
+                        "model/parsers/py_parser.py@1797163023416",
+                        "model/parsers/cpp_parser.py@1544171863384",
+                        "model/parsers/js_parser.py@1560719446680",
+                        "model/parsers/cs_parser.py@2567848791768"
                     ],
                     "affected_nodes": [
                         {
-                            "vertex_index": 583,
-                            "frontend_id": "model/parsers/base_parser.py@1407065141208",
+                            "vertex_index": 484,
+                            "frontend_id": "model/parsers/base_parser.py@2088404741912",
                             "name": "BaseParser",
                             "label": "BaseParser",
                             "type": "abstractclass",
-                            "criticality": 0.16728675264873352,
+                            "criticality": 0.1672867526487335,
                             "module": {
-                                "vertex_index": 579,
+                                "vertex_index": 480,
                                 "frontend_id": "model/parsers/base_parser.py",
                                 "name": "model/parsers/base_parser.py"
                             }
                         },
                         {
-                            "vertex_index": 628,
-                            "frontend_id": "model/parsers/cpp_parser.py@2682178026648",
-                            "name": "CPPParser",
-                            "label": "CPPParser",
-                            "type": "class",
-                            "criticality": 0.035868161751315714,
-                            "module": {
-                                "vertex_index": 623,
-                                "frontend_id": "model/parsers/cpp_parser.py",
-                                "name": "model/parsers/cpp_parser.py"
-                            }
-                        },
-                        {
-                            "vertex_index": 665,
-                            "frontend_id": "model/parsers/cs_parser.py@1970870133624",
-                            "name": "CSParser",
-                            "label": "CSParser",
-                            "type": "class",
-                            "criticality": 0.01195732784802139,
-                            "module": {
-                                "vertex_index": 661,
-                                "frontend_id": "model/parsers/cs_parser.py",
-                                "name": "model/parsers/cs_parser.py"
-                            }
-                        },
-                        {
-                            "vertex_index": 695,
-                            "frontend_id": "model/parsers/js_parser.py@2411058205336",
-                            "name": "JSParser",
-                            "label": "JSParser",
-                            "type": "class",
-                            "criticality": 0.04782166834941839,
-                            "module": {
-                                "vertex_index": 691,
-                                "frontend_id": "model/parsers/js_parser.py",
-                                "name": "model/parsers/js_parser.py"
-                            }
-                        },
-                        {
-                            "vertex_index": 737,
-                            "frontend_id": "model/parsers/py_parser.py@2816343669816",
-                            "name": "PYParser",
-                            "label": "PYParser",
-                            "type": "class",
-                            "criticality": 0.023913381674640542,
-                            "module": {
-                                "vertex_index": 733,
-                                "frontend_id": "model/parsers/py_parser.py",
-                                "name": "model/parsers/py_parser.py"
-                            }
-                        },
-                        {
-                            "vertex_index": 788,
-                            "frontend_id": "model/parsers/java_parser.py@2461014414360",
+                            "vertex_index": 576,
+                            "frontend_id": "model/parsers/java_parser.py@1775304282968",
                             "name": "JAVAParser",
                             "label": "JAVAParser",
                             "type": "class",
                             "criticality": 0.0,
                             "module": {
-                                "vertex_index": 784,
+                                "vertex_index": 572,
                                 "frontend_id": "model/parsers/java_parser.py",
                                 "name": "model/parsers/java_parser.py"
+                            }
+                        },
+                        {
+                            "vertex_index": 603,
+                            "frontend_id": "model/parsers/py_parser.py@1797163023416",
+                            "name": "PYParser",
+                            "label": "PYParser",
+                            "type": "class",
+                            "criticality": 0.02391338167464054,
+                            "module": {
+                                "vertex_index": 599,
+                                "frontend_id": "model/parsers/py_parser.py",
+                                "name": "model/parsers/py_parser.py"
+                            }
+                        },
+                        {
+                            "vertex_index": 636,
+                            "frontend_id": "model/parsers/cpp_parser.py@1544171863384",
+                            "name": "CPPParser",
+                            "label": "CPPParser",
+                            "type": "class",
+                            "criticality": 0.03586816175131571,
+                            "module": {
+                                "vertex_index": 631,
+                                "frontend_id": "model/parsers/cpp_parser.py",
+                                "name": "model/parsers/cpp_parser.py"
+                            }
+                        },
+                        {
+                            "vertex_index": 715,
+                            "frontend_id": "model/parsers/js_parser.py@1560719446680",
+                            "name": "JSParser",
+                            "label": "JSParser",
+                            "type": "class",
+                            "criticality": 0.04782166834941838,
+                            "module": {
+                                "vertex_index": 711,
+                                "frontend_id": "model/parsers/js_parser.py",
+                                "name": "model/parsers/js_parser.py"
+                            }
+                        },
+                        {
+                            "vertex_index": 747,
+                            "frontend_id": "model/parsers/cs_parser.py@2567848791768",
+                            "name": "CSParser",
+                            "label": "CSParser",
+                            "type": "class",
+                            "criticality": 0.011957327848021386,
+                            "module": {
+                                "vertex_index": 743,
+                                "frontend_id": "model/parsers/cs_parser.py",
+                                "name": "model/parsers/cs_parser.py"
                             }
                         }
                     ],
                     "affected_edge_count": 5,
                     "affected_edges": [
                         {
-                            "source_vertex_index": 628,
-                            "target_vertex_index": 583,
-                            "source_frontend_id": "model/parsers/cpp_parser.py@2682178026648",
-                            "target_frontend_id": "model/parsers/base_parser.py@1407065141208",
+                            "source_vertex_index": 576,
+                            "target_vertex_index": 484,
+                            "source_frontend_id": "model/parsers/java_parser.py@1775304282968",
+                            "target_frontend_id": "model/parsers/base_parser.py@2088404741912",
                             "label": "inherits",
                             "directed": true
                         },
                         {
-                            "source_vertex_index": 665,
-                            "target_vertex_index": 583,
-                            "source_frontend_id": "model/parsers/cs_parser.py@1970870133624",
-                            "target_frontend_id": "model/parsers/base_parser.py@1407065141208",
+                            "source_vertex_index": 603,
+                            "target_vertex_index": 484,
+                            "source_frontend_id": "model/parsers/py_parser.py@1797163023416",
+                            "target_frontend_id": "model/parsers/base_parser.py@2088404741912",
                             "label": "inherits",
                             "directed": true
                         },
                         {
-                            "source_vertex_index": 695,
-                            "target_vertex_index": 583,
-                            "source_frontend_id": "model/parsers/js_parser.py@2411058205336",
-                            "target_frontend_id": "model/parsers/base_parser.py@1407065141208",
+                            "source_vertex_index": 636,
+                            "target_vertex_index": 484,
+                            "source_frontend_id": "model/parsers/cpp_parser.py@1544171863384",
+                            "target_frontend_id": "model/parsers/base_parser.py@2088404741912",
                             "label": "inherits",
                             "directed": true
                         },
                         {
-                            "source_vertex_index": 737,
-                            "target_vertex_index": 583,
-                            "source_frontend_id": "model/parsers/py_parser.py@2816343669816",
-                            "target_frontend_id": "model/parsers/base_parser.py@1407065141208",
+                            "source_vertex_index": 715,
+                            "target_vertex_index": 484,
+                            "source_frontend_id": "model/parsers/js_parser.py@1560719446680",
+                            "target_frontend_id": "model/parsers/base_parser.py@2088404741912",
                             "label": "inherits",
                             "directed": true
                         },
                         {
-                            "source_vertex_index": 788,
-                            "target_vertex_index": 583,
-                            "source_frontend_id": "model/parsers/java_parser.py@2461014414360",
-                            "target_frontend_id": "model/parsers/base_parser.py@1407065141208",
+                            "source_vertex_index": 747,
+                            "target_vertex_index": 484,
+                            "source_frontend_id": "model/parsers/cs_parser.py@2567848791768",
+                            "target_frontend_id": "model/parsers/base_parser.py@2088404741912",
                             "label": "inherits",
                             "directed": true
                         }
                     ],
                     "highlight": {
                         "node_ids": [
-                            "model/parsers/base_parser.py@1407065141208",
-                            "model/parsers/cpp_parser.py@2682178026648",
-                            "model/parsers/cs_parser.py@1970870133624",
-                            "model/parsers/js_parser.py@2411058205336",
-                            "model/parsers/py_parser.py@2816343669816",
-                            "model/parsers/java_parser.py@2461014414360"
+                            "model/parsers/base_parser.py@2088404741912",
+                            "model/parsers/java_parser.py@1775304282968",
+                            "model/parsers/py_parser.py@1797163023416",
+                            "model/parsers/cpp_parser.py@1544171863384",
+                            "model/parsers/js_parser.py@1560719446680",
+                            "model/parsers/cs_parser.py@2567848791768"
                         ],
                         "edge_specs": [
                             {
-                                "source_vertex_index": 628,
-                                "target_vertex_index": 583,
-                                "source_frontend_id": "model/parsers/cpp_parser.py@2682178026648",
-                                "target_frontend_id": "model/parsers/base_parser.py@1407065141208",
+                                "source_vertex_index": 576,
+                                "target_vertex_index": 484,
+                                "source_frontend_id": "model/parsers/java_parser.py@1775304282968",
+                                "target_frontend_id": "model/parsers/base_parser.py@2088404741912",
                                 "label": "inherits",
                                 "directed": true
                             },
                             {
-                                "source_vertex_index": 665,
-                                "target_vertex_index": 583,
-                                "source_frontend_id": "model/parsers/cs_parser.py@1970870133624",
-                                "target_frontend_id": "model/parsers/base_parser.py@1407065141208",
+                                "source_vertex_index": 603,
+                                "target_vertex_index": 484,
+                                "source_frontend_id": "model/parsers/py_parser.py@1797163023416",
+                                "target_frontend_id": "model/parsers/base_parser.py@2088404741912",
                                 "label": "inherits",
                                 "directed": true
                             },
                             {
-                                "source_vertex_index": 695,
-                                "target_vertex_index": 583,
-                                "source_frontend_id": "model/parsers/js_parser.py@2411058205336",
-                                "target_frontend_id": "model/parsers/base_parser.py@1407065141208",
+                                "source_vertex_index": 636,
+                                "target_vertex_index": 484,
+                                "source_frontend_id": "model/parsers/cpp_parser.py@1544171863384",
+                                "target_frontend_id": "model/parsers/base_parser.py@2088404741912",
                                 "label": "inherits",
                                 "directed": true
                             },
                             {
-                                "source_vertex_index": 737,
-                                "target_vertex_index": 583,
-                                "source_frontend_id": "model/parsers/py_parser.py@2816343669816",
-                                "target_frontend_id": "model/parsers/base_parser.py@1407065141208",
+                                "source_vertex_index": 715,
+                                "target_vertex_index": 484,
+                                "source_frontend_id": "model/parsers/js_parser.py@1560719446680",
+                                "target_frontend_id": "model/parsers/base_parser.py@2088404741912",
                                 "label": "inherits",
                                 "directed": true
                             },
                             {
-                                "source_vertex_index": 788,
-                                "target_vertex_index": 583,
-                                "source_frontend_id": "model/parsers/java_parser.py@2461014414360",
-                                "target_frontend_id": "model/parsers/base_parser.py@1407065141208",
+                                "source_vertex_index": 747,
+                                "target_vertex_index": 484,
+                                "source_frontend_id": "model/parsers/cs_parser.py@2567848791768",
+                                "target_frontend_id": "model/parsers/base_parser.py@2088404741912",
                                 "label": "inherits",
                                 "directed": true
                             }
@@ -2154,11 +2154,11 @@
             "id": "P4_Resilience",
             "title": "Resilience",
             "description": "A rendszer ellenállóképessége hibaterjedéssel, ciklikus függőségekkel és strukturális törékenységgel szemben.",
-            "score": 80.54291451531081,
+            "score": 81.51431953615983,
             "metrics": [
                 {
                     "id": "P_Degeneracy",
-                    "value": 54.04329964865341
+                    "value": 56.47181220077593
                 },
                 {
                     "id": "P_PC",
@@ -2228,7 +2228,7 @@
         {
             "id": "model/analyzer_service.py",
             "label": "analyzer_service.py",
-            "criticality_score": 0.6763458734152267
+            "criticality_score": 0.6763458734152266
         },
         {
             "id": "model/parsers/base_parser.py",
@@ -2248,7 +2248,7 @@
         {
             "id": "model/evaluation/evaluator.py",
             "label": "evaluator.py",
-            "criticality_score": 0.49792998167376845
+            "criticality_score": 0.4979299816737684
         }
     ],
     "metadata": {
