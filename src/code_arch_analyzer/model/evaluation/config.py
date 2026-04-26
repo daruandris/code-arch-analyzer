@@ -20,7 +20,6 @@ PARAMS = {
         "Rule_SDP": 0.8,
         "Rule_DIP": 0.6,
         "Rule_ISP": 0.4,
-        "Rule_LoD": 0.35,
     },
     "mod_weights": (0.4, 0.4, 0.2),
     "lcom4_gamma": 0.5,
@@ -70,7 +69,6 @@ PENALTY_CONFIG = {
         "Rule_SDP": 0.4,
         "Rule_DIP": 0.2,
         "Rule_ISP": 0.2,
-        "Rule_LoD": 0.1,
     },
     "criticality_enabled": {
         "metrics": {
@@ -85,7 +83,6 @@ PENALTY_CONFIG = {
             "Rule_SDP": True,
             "Rule_DIP": True,
             "Rule_ISP": False,
-            "Rule_LoD": False,
         },
     },
 }
@@ -188,7 +185,6 @@ RULE_LABELS = {
     "Rule_SDP": "Stable Dependencies Principle",
     "Rule_DIP": "Dependency Inversion Principle",
     "Rule_ISP": "Interface Segregation Principle",
-    "Rule_LoD": "Law of Demeter",
 }
 
 ANTIPATTERN_LABELS = {
@@ -223,9 +219,8 @@ GROUP_DEFINITIONS = {
             "Metric_NOC",
             "Rule_DIP",
             "Rule_ISP",
-            "Rule_LoD",
         ],
-        "rules": ["Rule_DIP", "Rule_ISP", "Rule_LoD"],
+        "rules": ["Rule_DIP", "Rule_ISP"],
     },
     "P4_Resilience": {
         "title": "Resilience",

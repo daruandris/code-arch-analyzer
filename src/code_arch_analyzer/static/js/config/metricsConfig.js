@@ -20,7 +20,6 @@ export const PENALTY_LABELS = {
 	Rule_SDP: "SDP rule penalty",
 	Rule_DIP: "DIP rule penalty",
 	Rule_ISP: "ISP rule penalty",
-	Rule_LoD: "LoD rule penalty",
 };
 
 export const RULE_LABELS = {
@@ -28,7 +27,6 @@ export const RULE_LABELS = {
 	Rule_SDP: "Stable Dependencies Principle",
 	Rule_DIP: "Dependency Inversion Principle",
 	Rule_ISP: "Interface Segregation Principle",
-	Rule_LoD: "Law of Demeter",
 };
 
 export const ANTIPATTERN_LABELS = {
@@ -63,8 +61,8 @@ export const SUMMARY_GROUPS = [
 		description:
 			"Kohézió, felelősségszétválasztás és objektumorientált tervezési minőség.",
 		metrics: ["P_TCC", "P_LCOM4", "P_D"],
-		penalties: ["Metric_DIT", "Metric_NOC", "Rule_DIP", "Rule_ISP", "Rule_LoD"],
-		rules: ["Rule_DIP", "Rule_ISP", "Rule_LoD"],
+		penalties: ["Metric_DIT", "Metric_NOC", "Rule_DIP", "Rule_ISP"],
+		rules: ["Rule_DIP", "Rule_ISP"],
 	},
 	{
 		id: "P4_Resilience",

@@ -72,7 +72,6 @@ class Evaluator:
             "Rule_SDP": SDPRule(self.graph),
             "Rule_DIP": DIPRule(self.graph),
             "Rule_ISP": ISPRule(self.graph),
-            "Rule_LoD": LoDRule(self.graph),
         }
 
         self.antipatterns_node = {
@@ -501,7 +500,6 @@ class Evaluator:
             "Rule_ISP": self._build_penalty_bundle(
                 "Rule_ISP", node_types=["interface", "abstractclass"]
             ),
-            "Rule_LoD": self._build_penalty_bundle("Rule_LoD", node_types=["class"]),
         }
 
     def _build_group_scores(

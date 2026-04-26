@@ -616,12 +616,6 @@ class ScoreCalculator:
                     apply_criticality=apply_criticality,
                     as_percentage=False,
                 ),
-                self.get_global_rule_penalty(
-                    "Rule_LoD",
-                    ["class"],
-                    apply_criticality=apply_criticality,
-                    as_percentage=False,
-                ),
             ]
         )
         attenuation = 1.0 - min(1.0, penalty_sum)
