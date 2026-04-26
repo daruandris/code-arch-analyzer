@@ -9,8 +9,16 @@
 </head>
 <body>
     <nav class="navbar navbar-dark bg-dark mb-4 shadow-sm">
-        <div class="container">
+        <div class="container d-flex justify-content-between align-items-center gap-2">
             <span class="navbar-brand mb-0 h1 fw-bold">CodeArch Analyzer</span>
+            <button
+                type="button"
+                class="btn btn-outline-light btn-sm"
+                data-info-target="info-overview"
+                aria-controls="infoPanel"
+            >
+                Help / Info
+            </button>
         </div>
     </nav>
 
@@ -197,6 +205,365 @@
                     </div>
                 </div>
             </div>
+        </div>
+    </div>
+
+    <div class="offcanvas offcanvas-end info-offcanvas" tabindex="-1" id="infoPanel" aria-labelledby="infoPanelLabel">
+        <div class="offcanvas-header border-bottom">
+            <div>
+                <h5 class="offcanvas-title fw-bold" id="infoPanelLabel">How to use CodeArch Analyzer</h5>
+                <div class="text-muted small">Help for running analyses, reading results, metrics, rules, penalties and antipatterns.</div>
+            </div>
+            <button type="button" class="btn-close" data-bs-dismiss="offcanvas" aria-label="Close"></button>
+        </div>
+
+        <div class="offcanvas-body">
+            <nav class="info-toc">
+                <a href="#info-overview" data-info-target="info-overview">Overview</a>
+                <a href="#info-usage" data-info-target="info-usage">How to use</a>
+                <a href="#info-results" data-info-target="info-results">Reading results</a>
+                <a href="#info-penalties" data-info-target="info-penalties">Penalties</a>
+                <a href="#info-rules" data-info-target="info-rules">Rules</a>
+                <a href="#info-antipatterns" data-info-target="info-antipatterns">Antipatterns</a>
+                <a href="#info-antipattern-highlights" data-info-target="info-antipattern-highlights">Highlights</a>
+                <a href="#info-metrics" data-info-target="info-metrics">Metrics</a>
+            </nav>
+
+            <section id="info-overview" class="info-section">
+                <h6>1. Overview</h6>
+                <p>
+                    CodeArch Analyzer analyzes source-code projects from an architectural point of view.
+                    It builds a graph from modules, classes, functions and their relationships, then computes
+                    metrics, rule violations, penalties and antipattern indicators.
+                </p>
+                <p class="mb-0">
+                    The goal is not to judge the whole project from a single number. The dashboard is meant to
+                    show where the system has modularity, structural complexity, object-oriented design or system-risk issues.
+                </p>
+            </section>
+
+            <section id="info-usage" class="info-section">
+                <h6>2. How to use the program</h6>
+                <ol class="mb-0">
+                    <li>Select whether you want to analyze a local folder or a GitHub repository URL.</li>
+                    <li>Enter the source-code path or repository URL.</li>
+                    <li>Optionally configure include/exclude filters.</li>
+                    <li>Enable AI-based semantic analysis only if you want semantic edges or AI-assisted detection.</li>
+                    <li>Press <strong>Start</strong>.</li>
+                    <li>After the analysis, interpret the graph and the Architecture Dashboard together.</li>
+                </ol>
+            </section>
+
+            <section id="info-results" class="info-section">
+                <h6>3. How to read the results</h6>
+                <p>
+                    Most dashboard values are normalized percentages. In general, a higher score means a better
+                    architectural state, while a lower score means higher risk or poorer quality for that category.
+                </p>
+                <ul class="mb-0">
+                    <li><strong>Quality Categories:</strong> aggregated views such as Modularity, Structural Complexity, OO Design Quality and System Risk.</li>
+                    <li><strong>Relevant Metrics:</strong> metrics that contribute to the current category score.</li>
+                    <li><strong>Penalties:</strong> deductions caused by metric threshold violations or architectural rule violations.</li>
+                    <li><strong>Rules:</strong> architectural principles evaluated on the dependency graph.</li>
+                    <li><strong>Antipatterns:</strong> detected structural patterns that may indicate maintainability or evolution risk.</li>
+                    <li><strong>Graph highlights:</strong> highlight the affected nodes and edges in the graph. If nothing appears, the current graph filters may hide the relevant elements.</li>
+                    <li><strong>Top Critical Modules:</strong> modules that are structurally central or risky because many other elements depend on them.</li>
+                </ul>
+            </section>
+
+            <section id="info-penalties" class="info-section">
+                <h6>Penalties</h6>
+                <p>
+                    Penalties are score deductions. They make the final category scores more sensitive to concrete
+                    architectural problems instead of relying only on raw metric values.
+                </p>
+                <ul class="mb-0">
+                    <li><strong>Metric penalties:</strong> applied when a metric exceeds or falls below an expected range.</li>
+                    <li><strong>Rule penalties:</strong> applied when an architectural principle is violated.</li>
+                    <li><strong>Criticality-aware penalties:</strong> may be stronger when the affected node is architecturally important.</li>
+                    <li><strong>Zero or near-zero penalty:</strong> means that the item is either not violated or has very low impact in the current analysis.</li>
+                </ul>
+            </section>
+
+            <section id="info-rules" class="info-section">
+                <h6>Architectural rules</h6>
+                <p class="mb-0">
+                    Rules represent architectural principles checked on the project graph. A violated rule does not
+                    automatically mean the code is wrong, but it indicates a design risk that should be inspected.
+                </p>
+            </section>
+
+            <section id="rule-adp" class="info-section">
+                <h6>ADP — Acyclic Dependencies Principle</h6>
+                <p class="mb-0">
+                    Module dependencies should not form cycles. Cycles make independent release, testing and refactoring harder,
+                    because several modules may need to change together.
+                </p>
+            </section>
+
+            <section id="rule-sdp" class="info-section">
+                <h6>SDP — Stable Dependencies Principle</h6>
+                <p class="mb-0">
+                    Less stable modules should depend on more stable modules, not the other way around.
+                    A violation can indicate that stable parts of the system depend on volatile implementation details.
+                </p>
+            </section>
+
+            <section id="rule-dip" class="info-section">
+                <h6>DIP — Dependency Inversion Principle</h6>
+                <p class="mb-0">
+                    High-level code should not directly depend on low-level implementation details.
+                    Dependencies should point toward abstractions where possible.
+                </p>
+            </section>
+
+            <section id="rule-isp" class="info-section">
+                <h6>ISP — Interface Segregation Principle</h6>
+                <p class="mb-0">
+                    Clients should not be forced to depend on methods or interfaces they do not use.
+                    A violation may indicate overly broad interfaces or classes with too many responsibilities.
+                </p>
+            </section>
+
+            <section id="rule-lod" class="info-section">
+                <h6>LoD — Law of Demeter</h6>
+                <p class="mb-0">
+                    A unit should communicate only with closely related units. Long dependency chains or excessive indirect access
+                    can increase coupling and make local changes propagate further.
+                </p>
+            </section>
+
+            <section id="info-antipatterns" class="info-section">
+                <h6>Antipatterns</h6>
+                <p class="mb-0">
+                    Antipatterns are recurring structural patterns that often correlate with maintainability problems.
+                    They should be treated as inspection targets, not as automatic proof of incorrect code.
+                </p>
+            </section>
+
+            <section id="antipattern-functional-decomposition" class="info-section">
+                <h6>Functional Decomposition</h6>
+                <p class="mb-0">
+                    Object-oriented code behaves like procedural code: data and behavior are not well encapsulated,
+                    and classes may mainly act as passive data holders.
+                </p>
+            </section>
+
+            <section id="antipattern-spaghetti" class="info-section">
+                <h6>Spaghetti Code</h6>
+                <p class="mb-0">
+                    The system has tangled control or dependency structure. This usually makes impact analysis,
+                    debugging and safe refactoring harder.
+                </p>
+            </section>
+
+            <section id="antipattern-stovepipe" class="info-section">
+                <h6>Stovepipe System</h6>
+                <p class="mb-0">
+                    Parts of the system are isolated or poorly integrated. This can lead to duplicated functionality,
+                    inconsistent abstractions and weak reuse across modules.
+                </p>
+            </section>
+
+            <section id="antipattern-blob" class="info-section">
+                <h6>The Blob</h6>
+                <p class="mb-0">
+                    One large class or component accumulates too many responsibilities and controls too much behavior.
+                    This is usually a sign that the component should be split.
+                </p>
+            </section>
+
+            <section id="antipattern-lava-flow" class="info-section">
+                <h6>Lava Flow</h6>
+                <p class="mb-0">
+                    Obsolete or unclear code remains in the system because its purpose is no longer obvious.
+                    It increases complexity and makes safe cleanup harder.
+                </p>
+            </section>
+
+            <section id="antipattern-swiss-army-knife" class="info-section">
+                <h6>Swiss Army Knife</h6>
+                <p class="mb-0">
+                    A class or module provides too many unrelated services. It is flexible, but at the cost of high complexity,
+                    weak cohesion and unclear responsibility.
+                </p>
+            </section>
+
+            <section id="antipattern-cut-paste" class="info-section">
+                <h6>Cut-and-Paste Programming</h6>
+                <p class="mb-0">
+                    Similar or duplicated code appears in several places. This increases maintenance cost because fixes
+                    may need to be repeated consistently across copies.
+                </p>
+            </section>
+
+            <section id="info-antipattern-highlights" class="info-section">
+                <h6>How to interpret antipattern and rule highlights</h6>
+                <p>
+                    A highlight marks graph elements that are involved in a detected rule violation or antipattern.
+                    It is an inspection aid, not a separate metric.
+                </p>
+                <ul class="mb-0">
+                    <li><strong>Violated:</strong> the detector found the pattern or rule violation.</li>
+                    <li><strong>Monitored:</strong> the detector checked the pattern, but no violation was found.</li>
+                    <li><strong>Affected nodes:</strong> graph nodes involved in the issue.</li>
+                    <li><strong>Affected edges:</strong> graph relationships involved in the issue.</li>
+                    <li><strong>If the highlight is not visible:</strong> enable the relevant node/edge types or switch the preset to “Show everything”.</li>
+                </ul>
+            </section>
+
+            <section id="info-metrics" class="info-section">
+                <h6>4. Metrics</h6>
+                <p class="mb-0">
+                    Metrics are computed from structural properties of the code graph. In the dashboard they are often shown
+                    as normalized percentage scores so different indicators can be compared in the same view.
+                </p>
+            </section>
+
+            <section id="metric-q" class="info-section">
+                <h6>Q-modularity</h6>
+                <p class="mb-0">
+                    Measures the strength of the graph community structure. Higher values usually indicate clearer module
+                    boundaries and fewer mixed dependencies.
+                </p>
+            </section>
+
+            <section id="metric-mq" class="info-section">
+                <h6>MQ — Modularity Quality</h6>
+                <p class="mb-0">
+                    Evaluates modularity using intra-module cohesion and inter-module coupling. It is better when modules
+                    are internally cohesive and externally loosely coupled.
+                </p>
+            </section>
+
+            <section id="metric-pc" class="info-section">
+                <h6>PC — Propagation Cost</h6>
+                <p class="mb-0">
+                    Estimates how much of the system can be affected by a change. High propagation cost means changes may
+                    spread widely through dependencies.
+                </p>
+            </section>
+
+            <section id="metric-clustcost" class="info-section">
+                <h6>Clustering Cost</h6>
+                <p class="mb-0">
+                    Indicates how costly or unnatural the current clustering/module partition is. A high value can mean
+                    that module boundaries do not match the actual dependency structure well.
+                </p>
+            </section>
+
+            <section id="metric-clustcoef" class="info-section">
+                <h6>Clustering Coefficient</h6>
+                <p class="mb-0">
+                    Measures local connection density. High values can indicate cohesion, but excessive local interconnection
+                    can also increase structural complexity.
+                </p>
+            </section>
+
+            <section id="metric-tcc" class="info-section">
+                <h6>TCC — Tight Class Cohesion</h6>
+                <p class="mb-0">
+                    Measures cohesion among public methods of a class. Higher TCC usually means the class has a clearer,
+                    more focused responsibility.
+                </p>
+            </section>
+
+            <section id="metric-lcom4" class="info-section">
+                <h6>LCOM4 — Lack of Cohesion of Methods</h6>
+                <p class="mb-0">
+                    Measures how many disconnected method groups exist inside a class. Higher LCOM4 indicates weaker cohesion
+                    and may suggest that the class should be split.
+                </p>
+            </section>
+
+            <section id="metric-d" class="info-section">
+                <h6>D — Distance from the Main Sequence</h6>
+                <p class="mb-0">
+                    Measures the balance between abstractness and instability. A high distance can indicate a module that is
+                    too concrete and stable, or too abstract and unstable.
+                </p>
+            </section>
+
+            <section id="metric-degeneracy" class="info-section">
+                <h6>Degeneracy</h6>
+                <p class="mb-0">
+                    Describes the strength of the graph core structure. High degeneracy may indicate a dense central core
+                    where changes can have system-wide impact.
+                </p>
+            </section>
+
+            <section id="metric-nom" class="info-section">
+                <h6>NOM — Number of Methods</h6>
+                <p class="mb-0">
+                    Counts methods in a class. Very high values can indicate a large class with too many responsibilities.
+                </p>
+            </section>
+
+            <section id="metric-noc" class="info-section">
+                <h6>NOC — Number of Children</h6>
+                <p class="mb-0">
+                    Counts direct subclasses. High values can indicate an important but sensitive inheritance hierarchy center.
+                </p>
+            </section>
+
+            <section id="metric-dit" class="info-section">
+                <h6>DIT — Depth of Inheritance Tree</h6>
+                <p class="mb-0">
+                    Measures inheritance depth. Deep hierarchies can make behavior harder to understand and test.
+                </p>
+            </section>
+
+            <section id="metric-cbo" class="info-section">
+                <h6>CBO — Coupling Between Objects</h6>
+                <p class="mb-0">
+                    Measures how strongly a class depends on other classes. High CBO increases change impact and testing cost.
+                </p>
+            </section>
+
+            <section id="metric-rfc" class="info-section">
+                <h6>RFC — Response For Class</h6>
+                <p class="mb-0">
+                    Measures the size of the method set that can be executed in response to a class. High RFC indicates
+                    complex behavior and potentially harder testing.
+                </p>
+            </section>
+
+            <section id="metric-a" class="info-section">
+                <h6>A — Abstractness</h6>
+                <p class="mb-0">
+                    Measures the ratio of abstractions in a module. Stable modules often benefit from higher abstractness
+                    because they should not depend heavily on concrete implementation details.
+                </p>
+            </section>
+
+            <section id="metric-i" class="info-section">
+                <h6>I — Instability</h6>
+                <p class="mb-0">
+                    Measures the ratio of outgoing dependencies compared to total dependencies. Higher instability means
+                    the module depends more on other modules.
+                </p>
+            </section>
+
+            <section id="metric-ca" class="info-section">
+                <h6>Ca — Afferent Coupling</h6>
+                <p class="mb-0">
+                    Counts incoming dependencies. High Ca means many other elements depend on this module or class.
+                </p>
+            </section>
+
+            <section id="metric-ce" class="info-section">
+                <h6>Ce — Efferent Coupling</h6>
+                <p class="mb-0">
+                    Counts outgoing dependencies. High Ce means the element relies on many other elements.
+                </p>
+            </section>
+
+            <section id="metric-coreness" class="info-section">
+                <h6>Coreness</h6>
+                <p class="mb-0">
+                    Indicates how central an element is in the graph core. High coreness usually means higher architectural criticality.
+                </p>
+            </section>
         </div>
     </div>
 

@@ -128,5 +128,5 @@ export class UIManager {
 
 function progressTitle(percent) {
 	const item = PROGRESS_TITLES.find(({ max }) => percent < max);
-	return item?.title || "Gráf elrendezése és kirajzolása...";
+	return item?.title;
 }

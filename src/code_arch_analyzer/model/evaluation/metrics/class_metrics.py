@@ -239,7 +239,7 @@ class TCCMetric(NodeMetricWithInheritance):
         n_m = len(methods)
         np = (n_m * (n_m - 1)) / 2.0
         if np <= 0:
-            return 1.0
+            return None
 
         method_refs = {
             method_id: {

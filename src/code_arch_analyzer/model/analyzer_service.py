@@ -258,12 +258,12 @@ class AnalyzerService:
             self._report(80, "Generating final metrics payload...")
             metrics_payload = evaluator.get_frontend_metrics()
 
-            file_name = "debug_metrics.json"
-            debug_metrics = evaluator.get_debug_metrics()
-            with open(file_name, "w", encoding="utf-8") as f:
-                json.dump(debug_metrics, f, indent=4, ensure_ascii=False)
+            #file_name = "debug_metrics.json"
+            #debug_metrics = evaluator.get_debug_metrics()
+            #with open(file_name, "w", encoding="utf-8") as f:
+                #json.dump(debug_metrics, f, indent=4, ensure_ascii=False)
 
-            print(f"A metrikák sikeresen elmentve a '{file_name}' fájlba.")
+            #print(f"A metrikák sikeresen elmentve a '{file_name}' fájlba.")
 
             if duplication_data:
                 metrics_payload["code_duplication"] = duplication_data

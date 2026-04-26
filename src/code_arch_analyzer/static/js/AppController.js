@@ -12,6 +12,7 @@ import { normalizeHighlightSelection } from "./graph/highlightSelection.js";
 import { createMetricsViewModel } from "./metrics/metricsMapper.js";
 import { MetricsPanel } from "./metrics/metricsPanel.js";
 import { UIManager } from "./ui/UIManager.js";
+import { InfoPanel } from "./ui/infoPanel.js";
 
 const SOURCE_TYPES = {
 	LOCAL: "local",
@@ -22,6 +23,7 @@ export class AppController {
 	constructor() {
 		this.state = new AppState();
 		this.ui = new UIManager();
+		this.infoPanel = new InfoPanel(this.ui.dom.infoPanel);
 		this.isSyncing = false;
 		this.isAnalyzing = false;
 		this.graphManager = new GraphManager(this.ui.dom.cyContainer);

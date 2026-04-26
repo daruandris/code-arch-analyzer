@@ -1,6 +1,58 @@
 import { getScoreState } from "../config/metricsConfig.js";
 import { escapeHtml, escapeHtmlAttr } from "../utils/html.js";
 
+const METRIC_INFO_TARGETS = [
+	{ target: "metric-mq", regex: /\bmodularity quality\b|\bmq\b|p_mq/ },
+	{ target: "metric-q", regex: /q[-\s]?modularity|\bp_q\b|^q$/ },
+	{ target: "metric-pc", regex: /propagation cost|\bpc\b|p_pc/ },
+	{ target: "metric-clustcost", regex: /clust(?:ering)?\s*cost|p_clustcost/ },
+	{ target: "metric-clustcoef", regex: /clust(?:ering)?\s*coef|clustering coefficient|p_clustcoef/ },
+	{ target: "metric-tcc", regex: /tight class cohesion|\btcc\b|p_tcc/ },
+	{ target: "metric-lcom4", regex: /lack of cohesion|\blcom4\b|p_lcom4/ },
+	{ target: "metric-d", regex: /distance from (?:the )?main sequence|\bp_d\b|^d$/ },
+	{ target: "metric-degeneracy", regex: /degeneracy|p_degeneracy/ },
+	{ target: "metric-nom", regex: /number of methods|\bnom\b|metric_nom/ },
+	{ target: "metric-noc", regex: /number of children|\bnoc\b|metric_noc/ },
+	{ target: "metric-dit", regex: /depth of inheritance|\bdit\b|metric_dit/ },
+	{ target: "metric-cbo", regex: /coupling between objects|\bcbo\b|metric_cbo/ },
+	{ target: "metric-rfc", regex: /response for class|\brfc\b|metric_rfc/ },
+	{ target: "metric-a", regex: /abstractness|\bp_a\b|^a$/ },
+	{ target: "metric-i", regex: /instability|\bp_i\b|^i$/ },
+	{ target: "metric-ca", regex: /afferent coupling|\bca\b/ },
+	{ target: "metric-ce", regex: /efferent coupling|\bce\b/ },
+	{ target: "metric-coreness", regex: /coreness/ },
+];
+
+const RULE_INFO_TARGETS = [
+	{ target: "rule-adp", regex: /\badp\b|acyclic dependencies/ },
+	{ target: "rule-sdp", regex: /\bsdp\b|stable dependencies/ },
+	{ target: "rule-dip", regex: /\bdip\b|dependency inversion/ },
+	{ target: "rule-isp", regex: /\bisp\b|interface segregation/ },
+	{ target: "rule-lod", regex: /\blod\b|law of demeter/ },
+];
+
+const ANTIPATTERN_INFO_TARGETS = [
+	{ target: "antipattern-functional-decomposition", regex: /functional decomposition/ },
+	{ target: "antipattern-spaghetti", regex: /spaghetti/ },
+	{ target: "antipattern-stovepipe", regex: /stove\s*pipe|stovepipe/ },
+	{ target: "antipattern-blob", regex: /\bblob\b|the blob/ },
+	{ target: "antipattern-lava-flow", regex: /lava\s*flow|lavaflow/ },
+	{ target: "antipattern-swiss-army-knife", regex: /swiss army knife/ },
+	{ target: "antipattern-cut-paste", regex: /cut.?and.?paste|duplication|duplicated code/ },
+];
+
+const PENALTY_INFO_TARGETS = [
+	...RULE_INFO_TARGETS,
+	{ target: "metric-cbo", regex: /\bcbo\b|coupling between objects|metric_cbo/ },
+	{ target: "metric-rfc", regex: /\brfc\b|response for class|metric_rfc/ },
+	{ target: "metric-nom", regex: /\bnom\b|number of methods|metric_nom/ },
+	{ target: "metric-noc", regex: /\bnoc\b|number of children|metric_noc/ },
+	{ target: "metric-dit", regex: /\bdit\b|depth of inheritance|metric_dit/ },
+	{ target: "metric-lcom4", regex: /\blcom4\b|lack of cohesion|metric_lcom4/ },
+	{ target: "metric-tcc", regex: /\btcc\b|tight class cohesion|metric_tcc/ },
+	{ target: "metric-d", regex: /\bp_d\b|distance from (?:the )?main sequence|\bd\b/ },
+];
+
 export function renderEmptyMetrics() {
 	return '<div class="empty-metrics">No metrics received.</div>';
 }
@@ -14,8 +66,11 @@ export function renderMetricsPanel(viewModel) {
         <div class="metrics-toolbar mb-3">
           <div>
             <h5 class="mb-1">Architecture Dashboard</h5>
-            <div class="text-muted small">Kódminőségi elemzés és detektált problémák.</div>
+            <div class="text-muted small">Code quality, architecture metrics and detected design issues.</div>
           </div>
+          <button type="button" class="btn btn-outline-secondary btn-sm" data-info-target="info-results">
+            How to read results
+          </button>
         </div>
 
         ${renderAntipatternSection(detectedAps, monitoredAps)}
@@ -44,11 +99,13 @@ function renderAntipatternSection(detectedAps, monitoredAps) {
         <div class="antipattern-section mb-4 p-3 border rounded bg-white shadow-sm" style="border-left: 4px solid #dc3545 !important;">
             <h5 class="text-danger mb-3 d-flex align-items-center gap-2">
                Detected Antipatterns
+               ${infoButton("info-antipatterns", "Antipattern explanation")}
+               ${infoButton("info-antipattern-highlights", "Highlight explanation")}
             </h5>
             ${
 							detectedAps.length > 0
 								? `<div class="d-flex flex-column gap-2">${detectedAps.map(renderAntipatternDetails).join("")}</div>`
-								: `<div class="alert alert-success py-2 small mb-0">Nincs detektált antipattern a rendszerben.</div>`
+								: `<div class="alert alert-success py-2 small mb-0">No antipattern was detected in the system.</div>`
 						}
             ${renderMonitoredAntipatterns(monitoredAps)}
         </div>`;
@@ -59,7 +116,7 @@ function renderMonitoredAntipatterns(monitoredAps) {
 
 	return `
                 <details class="mt-3">
-                    <summary class="text-muted small cursor-pointer">További figyelt minták (nem sérültek)</summary>
+                    <summary class="text-muted small cursor-pointer">Additional monitored patterns without violations</summary>
                     <div class="d-flex flex-column gap-2 mt-2">${monitoredAps.map(renderAntipatternDetails).join("")}</div>
                 </details>
             `;
@@ -80,14 +137,14 @@ function renderTopModulesCard(modules) {
 	if (!modules || modules.length === 0) {
 		return `
         <div class="summary-card h-100">
-            <h6 class="fw-bold mb-3 d-flex align-items-center gap-2"> Top 5 Critical Modules</h6>
-            <div class="empty-metrics text-center py-3">Még nincsenek adatok a kritikus modulokról.</div>
+            <h6 class="fw-bold mb-3 d-flex align-items-center gap-2">Top 5 Critical Modules</h6>
+            <div class="empty-metrics text-center py-3">No critical module data is available yet.</div>
         </div>`;
 	}
 
 	return `
     <div class="summary-card h-100">
-        <h6 class="fw-bold mb-3 d-flex align-items-center gap-2"> Top 5 Critical Modules</h6>
+        <h6 class="fw-bold mb-3 d-flex align-items-center gap-2">Top 5 Critical Modules</h6>
         <div class="critical-modules-list">
             ${modules
 							.map(
@@ -96,7 +153,7 @@ function renderTopModulesCard(modules) {
                     <div class="text-truncate fw-medium" title="${escapeHtml(m.label)}" style="max-width: 70%; font-size: 0.85rem;">
                         <span class="text-muted me-1">#${i + 1}</span> ${escapeHtml(m.label)}
                     </div>
-                    <span class="badge bg-danger rounded-pill">Kritikus</span>
+                    <span class="badge bg-danger rounded-pill">Critical</span>
                 </div>
             `,
 							)
@@ -205,13 +262,16 @@ function renderGroupDetails(group) {
 function renderMetricSection(metricsRows) {
 	return `
         <section class="group-section">
-          <h6>1. Releváns metrikák</h6>
+          <h6>1. Relevant metrics</h6>
           ${metricsRows
 						.map(
 							(row) => `
             <div class="metric-row">
               <div class="metric-meta">
-                <span class="metric-label">${escapeHtml(row.label)}</span>
+                <span class="metric-label d-inline-flex align-items-center gap-2">
+                  ${escapeHtml(row.label)}
+                  ${infoButton(metricInfoTarget(row.label), "Metric explanation")}
+                </span>
               </div>
               <span class="value-pill ${valueClass(getScoreState(row.value))}">${formatPercent(row.value)}</span>
             </div>
@@ -224,12 +284,18 @@ function renderMetricSection(metricsRows) {
 function renderPenaltySection(penalties) {
 	return `
         <section class="group-section">
-          <h6>2. Büntetések</h6>
+          <h6 class="d-flex align-items-center gap-2">
+            2. Penalties
+            ${infoButton("info-penalties", "Penalty explanation")}
+          </h6>
           ${penalties
 						.map(
 							(p) => `
             <div class="penalty-row">
-              <span class="metric-label">${escapeHtml(p.label)}</span>
+              <span class="metric-label d-inline-flex align-items-center gap-2">
+                ${escapeHtml(p.label)}
+                ${infoButton(penaltyInfoTarget(p.label), "Penalty source explanation")}
+              </span>
               <span class="value-pill ${p.value > 0 ? "value-danger" : "value-muted"}">-${formatPercentRaw(p.value)}</span>
             </div>
           `,
@@ -241,8 +307,11 @@ function renderPenaltySection(penalties) {
 function renderRuleSection(violatedRules) {
 	return `
         <section class="group-section mb-0">
-          <h6>3. Szabályok</h6>
-          ${violatedRules.length > 0 ? violatedRules.map(renderRuleDetails).join("") : '<div class="item-subtle">Nincs sértett szabály.</div>'}
+          <h6 class="d-flex align-items-center gap-2">
+            3. Rules
+            ${infoButton("info-rules", "Architectural rule explanation")}
+          </h6>
+          ${violatedRules.length > 0 ? violatedRules.map(renderRuleDetails).join("") : '<div class="item-subtle">No violated rule.</div>'}
         </section>`;
 }
 
@@ -256,7 +325,10 @@ function renderRuleDetails(rule) {
     <details class="nested-detail">
       <summary>
         <div class="rule-meta">
-          <span class="rule-label">${escapeHtml(rule.label)}</span>
+          <span class="rule-label d-inline-flex align-items-center gap-2">
+            ${escapeHtml(rule.label)}
+            ${infoButton(ruleInfoTarget(rule.label), "Rule explanation")}
+          </span>
           <span class="item-subtle">${escapeHtml(rule.description)}</span>
         </div>
         <div class="d-flex align-items-center gap-2">
@@ -298,7 +370,10 @@ function renderAntipatternDetails(ap) {
     <details class="nested-detail">
       <summary>
         <div class="antipattern-meta">
-          <span class="antipattern-label">${escapeHtml(ap.label)}</span>
+          <span class="antipattern-label d-inline-flex align-items-center gap-2">
+            ${escapeHtml(ap.label)}
+            ${infoButton(antipatternInfoTarget(ap.label), "Antipattern explanation")}
+          </span>
           <span class="item-subtle">${escapeHtml(ap.description)}</span>
         </div>
         <div class="d-flex align-items-center gap-2">
@@ -323,10 +398,10 @@ function renderAffectedNodes(
 	isAntipattern = false,
 ) {
 	if (item.affectedNodeLabels.length === 0) {
-		return isAntipattern
-			? '<div class="item-subtle mt-2">Nem található konkrét érintett csomópont ehhez az antimintához a jelenlegi elemzésben.</div>'
-			: '<div class="item-subtle mt-2">A backend jelenleg nem szolgáltat pontos csomópontlistát ehhez a szabályhoz, vagy nincs érintett elem.</div>';
-	}
+    return isAntipattern
+      ? '<div class="item-subtle mt-2">No concrete affected node was found for this antipattern in the current analysis.</div>'
+      : '<div class="item-subtle mt-2">The backend did not provide a precise affected node list for this rule, or there is no affected element.</div>';
+  }
 
 	return `
           <ul class="entity-list">
@@ -334,6 +409,7 @@ function renderAffectedNodes(
           </ul>
           <div class="metric-actions">
             <button type="button" class="btn btn-outline-warning" data-action="highlight" data-label="${escapeHtmlAttr(item.label)}" data-ids="${escapeHtmlAttr(idsAttr)}" data-highlight="${highlightAttr}">Highlight on graph</button>
+            ${infoButton(isAntipattern ? "info-antipattern-highlights" : "info-results", "Highlight explanation")}
             <button type="button" class="btn btn-outline-secondary" data-action="clear-highlight">Clear highlight</button>
           </div>`;
 }
@@ -352,6 +428,42 @@ function highlightPayloadAttr(selection, affectedNodeIds) {
 			},
 		),
 	);
+}
+
+function infoButton(target, title) {
+	if (!target) return "";
+
+	return `<button type="button" class="info-help-btn" data-info-target="${escapeHtmlAttr(target)}" title="${escapeHtmlAttr(title)}" aria-label="${escapeHtmlAttr(title)}">?</button>`;
+}
+
+function normalizeInfoLabel(label = "") {
+	return String(label)
+		.toLowerCase()
+		.replace(/[()]/g, " ")
+		.replace(/_/g, " ")
+		.replace(/\s+/g, " ")
+		.trim();
+}
+
+function findInfoTarget(label, mappings, fallback) {
+	const normalized = normalizeInfoLabel(label);
+	return mappings.find((item) => item.regex.test(normalized))?.target || fallback;
+}
+
+function metricInfoTarget(label = "") {
+	return findInfoTarget(label, METRIC_INFO_TARGETS, "info-metrics");
+}
+
+function penaltyInfoTarget(label = "") {
+	return findInfoTarget(label, PENALTY_INFO_TARGETS, "info-penalties");
+}
+
+function ruleInfoTarget(label = "") {
+	return findInfoTarget(label, RULE_INFO_TARGETS, "info-rules");
+}
+
+function antipatternInfoTarget(label = "") {
+	return findInfoTarget(label, ANTIPATTERN_INFO_TARGETS, "info-antipatterns");
 }
 
 function formatPercent(value) {

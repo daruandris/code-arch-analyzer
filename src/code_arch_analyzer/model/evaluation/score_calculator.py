@@ -322,7 +322,8 @@ class ScoreCalculator:
             return None
 
         avg_cc = sum(valid_cc) / len(valid_cc)
-        return max(0.0, min(100.0, (1.0 - (avg_cc**exponent)) * 100.0))
+        print(f"Average clustcoef: {avg_cc}")
+        return max(0.0, min(100.0, (1.0 - (avg_cc*1.5)) * 100.0))
 
     def calculate_p_lcom4(self) -> float | None:
         gamma = NORMALIZATION_PARAMS["lcom4_gamma"]
@@ -334,20 +335,27 @@ class ScoreCalculator:
         if not valid_classes:
             return None
 
-        total_score = 0.0
+        total_lcom4 = 0.0
         valid_count = 0
         for v in valid_classes:
             lcom4_val = v.attributes().get("LCOM4")
             if lcom4_val is None:
                 continue
 
+            # Az LCOM4 minimum 1.0 (tökéletes kohézió esetén 1 komponens van)
             lcom4 = max(1.0, lcom4_val)
-            total_score += 100.0 * math.exp(-gamma * (lcom4 - 1.0))
+            total_lcom4 += lcom4
             valid_count += 1
 
         if valid_count == 0:
             return None
-        return total_score / valid_count
+
+        # 1. Kiszámoljuk a nyers LCOM4 átlagot
+        avg_lcom4 = total_lcom4 / valid_count
+        print(f"Average lcom4: {avg_lcom4}")
+
+        # 2. A teljes gráfra vonatkozó átlagra alkalmazzuk a büntetőfüggvényt
+        return 100.0 * math.exp(-gamma * (avg_lcom4 - 1.0))
 
     def calculate_p_tcc(self) -> float | None:
         valid_classes = [
@@ -368,6 +376,7 @@ class ScoreCalculator:
 
         k = NORMALIZATION_PARAMS["tcc_k"]
         avg_tcc = sum(valid_tcc) / len(valid_tcc)
+        print(f"Average tcc: {avg_tcc}")
         return (1.0 - math.exp(-k * avg_tcc)) * 100.0
 
     def calculate_p_d(self) -> float | None:
@@ -380,7 +389,8 @@ class ScoreCalculator:
             return None
 
         avg_d = sum(valid_d_values) / len(valid_d_values)
-        return max(0.0, min(100.0, (1.0 - avg_d) * 100.0))
+        print(f"Average d: {avg_d}")
+        return max(0.0, min(100.0, (1.0 - avg_d**1.8) * 100.0))
 
     # ==================================
     # --- GLOBÁLIS METRIKÁK (P_G) ---
@@ -389,14 +399,14 @@ class ScoreCalculator:
     def calculate_p_pc(self) -> float | None:
         pc = self.graph["PC"] if "PC" in self.graph.attributes() else None
         module_count = len(self._get_code_bearing_module_ids())
-
+        print(f"PC: {pc}, module count: {module_count}")
         # Ha nincs PC érték, vagy a gráf túl kicsi, nem értékeljük
         if pc is None or module_count <= 1:
             return None
 
         # Hatványfüggvényes (power-law) normalizálás a méretfüggetlenségért
         # gamma: tolerancia-kitevő, ami a csúcsok számának 10-es alapú logaritmusa
-        gamma = max(1.0, math.log10(module_count))
+        gamma = max(1.0, 1.0 + 0.4 * math.log10(module_count))
 
         # Pontszám számítása: 100 * (1 - PC^gamma)
         score = 100.0 * (1.0 - math.pow(pc, gamma))
@@ -425,7 +435,7 @@ class ScoreCalculator:
 
         lam = PARAMS.get("lambda_cost", 2)
         max_possible_cost = e_call_unique * (v_func_total**lam)
-
+        print(f"ClustCost: {clc}, max possible cost: {max_possible_cost}")
         ratio = clc / max_possible_cost if max_possible_cost > 0 else 0.0
         score = (1.0 - ratio) * 100.0
         return max(0.0, min(100.0, score))
@@ -433,6 +443,7 @@ class ScoreCalculator:
     def calculate_p_mq(self) -> float | None:
         mq = self.graph["MQ"] if "MQ" in self.graph.attributes() else None
         v_mod = len(self._get_code_bearing_module_ids())
+        print(f"MQ: {mq}, v_mod: {v_mod}")
         if mq is None or v_mod <= 1:
             return None
 
@@ -491,7 +502,8 @@ class ScoreCalculator:
             return None
 
         delta = NORMALIZATION_PARAMS["degeneracy_delta"]
-        return 100.0 * math.exp(-delta * (deg / d_max))
+        print(f"Degeneracy: {deg}, d_max: {d_max}")
+        return 100.0 * math.exp(-delta * (deg / (d_max + 10.0)))
 
     def calculate_p_q(self) -> float | None:
         q = self.graph["Q"] if "Q" in self.graph.attributes() else None
@@ -500,6 +512,7 @@ class ScoreCalculator:
 
         alpha = NORMALIZATION_PARAMS["q_alpha"]
         midpoint = NORMALIZATION_PARAMS["q_midpoint"]
+        print(f"Q: {q}")
         return 100.0 / (1.0 + math.exp(-alpha * (q - midpoint)))
 
     # =========================================================

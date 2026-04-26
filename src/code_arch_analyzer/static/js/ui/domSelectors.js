@@ -51,6 +51,7 @@ export const DOM_SELECTORS = {
 	renderOverlay: "#renderOverlay",
 	metricsArea: "#metricsArea",
 	activeHighlightBadge: "#activeHighlightBadge",
+	infoPanel: "#infoPanel",
 };
 
 export function bindDom(selectors = DOM_SELECTORS) {

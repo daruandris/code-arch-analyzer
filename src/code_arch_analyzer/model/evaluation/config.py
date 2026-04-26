@@ -33,7 +33,7 @@ PARAMS = {
 }
 
 NORMALIZATION_PARAMS = {
-    "clustcoef_exponent": 0.8,
+    "clustcoef_exponent": 2.0,
     "lcom4_gamma": 0.5,
     "tcc_k": 4.5,
     "mq_k": 10.0,
