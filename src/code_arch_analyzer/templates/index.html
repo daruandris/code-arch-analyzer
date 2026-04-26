@@ -184,13 +184,14 @@
                                 </div>
                             </div>
                         </div>
-                        <div id="mainContentArea" class="d-none d-flex flex-column w-100 h-100 flex-grow-1 position-relative">
-                            <div id="renderOverlay" class="d-none position-absolute top-0 start-0 w-100 h-100 bg-white bg-opacity-75 flex-column align-items-center justify-content-center" style="z-index: 1000; backdrop-filter: blur(2px);">
-                                <div class="spinner-border text-primary mb-3" role="status" style="width: 3rem; height: 3rem;"></div>
-                                <h5 class="fw-bold text-secondary">Drawing graph...</h5>
+                        <div id="mainContentArea" class="d-none d-flex flex-column w-100 h-100 flex-grow-1">
+                            <div class="position-relative w-100" style="flex: 1; min-height: 550px;">
+                                <div id="renderOverlay" class="d-none position-absolute top-0 start-0 w-100 h-100 bg-white bg-opacity-75 flex-column align-items-center justify-content-center" style="z-index: 1000; backdrop-filter: blur(2px);">
+                                    <div class="spinner-border text-primary mb-3" role="status" style="width: 3rem; height: 3rem;"></div>
+                                    <h5 class="fw-bold text-secondary">Drawing graph...</h5>
+                                </div>
+                                <div id="cy" class="w-100 h-100 position-absolute top-0 start-0"></div>
                             </div>
-                            
-                            <div id="cy" class="w-100" style="flex: 1; min-height: 550px;"></div>
                             <div id="metricsArea" class="w-100 border-top bg-light p-3 d-none"></div>
                         </div>
                     </div>

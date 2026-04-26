@@ -392,12 +392,16 @@ export class AppController {
 	async _updateGraph() {
 		if (!this.state.allElements.length) return;
 
+		await waitForUiRefresh();
+
 		const filter = new GraphFilter(this.state.allElements);
 		const processed = filter.process({
 			rootModuleId: this.ui.dom.rootModuleSelect.value || "ALL",
 			toggles: this._currentToggles(),
 			presetKey: this.ui.dom.viewModeSelect.value || "ALL",
 		});
+
+		await waitForUiRefresh();
 
 		await this.graphManager.render(processed);
 		this._restoreGraphHighlight();
