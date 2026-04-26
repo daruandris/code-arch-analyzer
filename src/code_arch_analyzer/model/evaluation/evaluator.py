@@ -84,7 +84,7 @@ class Evaluator:
             "AntiPattern_Spaghetti": SpaghettiCodeAntiPattern(self.graph),
         }
 
-    def evaluate(self, use_ai: bool = False):
+    def evaluate(self, use_ai: bool = False, progress_callback=None):
         self._rule_violations = {rule_name: [] for rule_name in self.rules}
         self._rule_violation_details = {rule_name: [] for rule_name in self.rules}
         self._node_antipattern_occurrences = {
@@ -94,10 +94,18 @@ class Evaluator:
             ap_name: [] for ap_name in self.antipatterns_node
         }
 
+        if progress_callback:
+            progress_callback(65, "Evaluating node metrics...")
         self._calculate_node_metrics()
         self.score_calculator.refresh_criticality_cache()
+        if progress_callback:
+            progress_callback(68, "Evaluating global metrics...")
         self._calculate_global_metrics()
+        if progress_callback:
+            progress_callback(71, "Evaluating architecture rules...")
         self._evaluate_rules()
+        if progress_callback:
+            progress_callback(73, "Evaluating anti-patterns...")
         self._evaluate_antipatterns(use_ai)
 
     def _evaluate_rules(self):

@@ -154,8 +154,8 @@ export class AppController {
 		this._startAnalysis();
 
 		try {
-			this.ui.setUIState("loading", "Kapcsolódás a szerverhez...");
-			this.ui.updateProgress(0, "Kapcsolódás...");
+			this.ui.setUIState("loading", "Analyzing");
+			this.ui.updateProgress(0, "Connecting...");
 
 			const payload = this._buildAnalyzePayload(sourceType, sourcePath);
 			await streamAnalyze(payload, (data) => this._handleStreamEvent(data));
@@ -180,7 +180,6 @@ export class AppController {
 	_finishAnalysis() {
 		this.isAnalyzing = false;
 		this.ui.setAnalyzingState(false);
-		this.ui.updateProgress(0, "");
 		if (this.state.allElements && this.state.allElements.length > 0) {
 			this.ui.dom.downloadBtn.disabled = false;
 		}
@@ -212,7 +211,7 @@ export class AppController {
 		this.state.appendElements(data.data.elements || data.data);
 		this.ui.updateProgress(
 			85,
-			`Adatok letöltése... (${this.state.allElements.length} elem)`,
+			`Receiving files... (${this.state.allElements.length} elements)`,
 		);
 	}
 
@@ -229,7 +228,7 @@ export class AppController {
 	}
 
 	async _prepareResultView() {
-		this.ui.updateProgress(90, "Gráf előkészítése...");
+		this.ui.updateProgress(90, "Preparing graph data...");
 		this._populateModuleDropdown();
 		this._applyPreset("ALL");
 		this.ui.dom.viewModeSelect.value = "ALL";
@@ -239,10 +238,10 @@ export class AppController {
 		}
 
 		this.ui.dom.downloadBtn.disabled = false;
-		this.ui.updateProgress(95, "Renderelés...");
+		this.ui.updateProgress(95, "Rendering graph layout...");
 		await this._updateGraph();
 		this._renderMetricsIfPossible();
-		this.ui.updateProgress(100, "Kész");
+		this.ui.updateProgress(100, "Rendering complete");
 		setTimeout(() => this.ui.setUIState("graph"), 250);
 	}
 

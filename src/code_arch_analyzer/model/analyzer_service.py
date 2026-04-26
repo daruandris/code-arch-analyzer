@@ -155,41 +155,42 @@ class AnalyzerService:
                 self._duplication_analyzer.analyze, files_to_scan
             )
 
-            # Phase 1: Statikus elemzés (5-50%)
+            # Phase 1: Statikus elemzés (5-40%)
             self._report(5, "Starting static code analysis...")
             self._scan_and_parse(files_to_scan, path)
 
-            # Phase 2: Élek feloldása (50-55%)
+            # Phase 2: Élek feloldása (40-60%)
             self._resolve_edges(path)
 
-            # Phase 3: AI elemzés (Edges) (55-70%)
+            # Phase 3: AI elemzés (Edges) (60-65%)
             self._run_ai_analysis(
                 path, include, exclude, use_ai, ai_provider, ai_model, ai_api_key
             )
 
             # Duplikációs eredmények lekérése (max 60 mp várakozás)
+            self._report(65, "Waiting for duplication detection...")
             try:
                 dup_result = dup_future.result(timeout=60)
             except Exception:
                 dup_result = None
 
-            # Phase 4: Architektúra kiértékelés és AI Validáció (70-80%)
+            # Phase 4: Architektúra kiértékelés és AI Validáció (65-80%)
             self._evaluate_metrics(use_ai, dup_result)
 
-            # Phase 5: JSON stream (85%)
+            # Phase 5: JSON stream (80%)
             return self._generate_graph_stream()
 
     def _resolve_edges(self, path: str):
         self._report(50, "Resolving imports and references...")
         try:
             self._edge_resolver.resolve(
-                self.pending_imports, self.export_registry, self._graph_builder, path
+                self.pending_imports, self.export_registry, self._graph_builder, path, progress_callback=self._report
             )
             for parser in self._parser_factory.get_unique_parsers():
                 parser.post_process(self._graph_builder)
 
             self._graph_builder.collapse_passthrough_modules()
-            self._report(55, "Static graph edges successfully connected.")
+            self._report(60, "Static graph edges successfully connected.")
 
         except Exception as e:
             raise AnalysisError(
@@ -210,10 +211,10 @@ class AnalyzerService:
         ai_api_key: str,
     ):
         if not use_ai:
-            self._report(70, "AI analysis disabled. Skipping step.")
+            self._report(65, "AI analysis disabled. Skipping step.")
             return
 
-        self._report(55, "Starting AI semantic analysis...")
+        self._report(60, "Exploring edges and entry points with AI...")
         try:
             if ai_provider == "gemini":
                 self._ai_client = GeminiClient(
@@ -226,15 +227,15 @@ class AnalyzerService:
 
             self._ai_manager = AIManager(self._ai_client, self._file_system)
 
-            self._report(60, "Initializing AI session and context...")
+            self._report(61, "Initializing AI session and context...")
             full_context_prompt = self._ai_manager.initialize_session(
                 self._graph_builder, path, include=include, exclude=exclude
             )
 
-            self._report(65, "Discovering semantic edges and entry points...")
+            self._report(62, "Discovering edges and entry points...")
             self._ai_manager.discover_edges(self._graph_builder, full_context_prompt)
 
-            self._report(70, "AI Phase 1 (Edges) completed successfully.")
+            self._report(65, "AI Phase 1 completed successfully.")
 
         except Exception as e:
             raise AnalysisError(
@@ -245,20 +246,14 @@ class AnalyzerService:
             ) from e
 
     def _evaluate_metrics(self, use_ai: bool, duplication_data: dict | None = None):
-        self._report(70, "Architectural metrics and rules...")
         try:
             evaluator = Evaluator(self._graph_builder.get_igraph())
-            evaluator.evaluate(use_ai)
+            evaluator.evaluate(use_ai, progress_callback=self._report)
 
             # AI FD Validáció, ha engedélyezve van
             if use_ai and self._ai_manager:
-                self._report(75, "AI-szintű Functional Decomposition validáció...")
-                try:
-                    self._validate_fd_with_ai(evaluator)
-                except Exception as e:
-                    print(
-                        f"[WARNING] AI FD Validation failed, falling back to static results: {e}"
-                    )
+                self._report(75, "Validating Functional Decomposition with AI...")
+                self._validate_fd_with_ai(evaluator)
 
             self._report(80, "Generating final metrics payload...")
             metrics_payload = evaluator.get_frontend_metrics()
@@ -336,7 +331,7 @@ class AnalyzerService:
             )
 
     def _generate_graph_stream(self) -> dict:
-        self._report(85, "Generating Graph JSON for transfer...")
+        self._report(80, "Generating Graph JSON for transfer...")
         try:
             return self._graph_builder.build_graph_stream(batch_size=2000)
         except Exception as e:
@@ -439,7 +434,7 @@ class AnalyzerService:
         self, result: dict | None, processed: int, total_files: int
     ):
         if processed % max(1, total_files // 20) == 0 or processed == total_files:
-            current_pct = 5 + int((processed / total_files) * 45)
+            current_pct = 5 + int((processed / total_files) * 35)
             self._report(current_pct, f"Parsing files ({processed}/{total_files})")
 
         if not result:

@@ -29,8 +29,12 @@ class EdgeResolver:
         export_registry: dict,
         graph_builder,
         project_root_path: str,
+        progress_callback=None
     ):
         """Resolve all imports first, then reconnect unresolved dynamic edges."""
+        if progress_callback:
+            progress_callback(40, "Resolving imports...")
+            
         for imp in pending_imports:
             target_rel_path = self._path_resolver.resolve(
                 imp["dir_path"], imp["source"], project_root_path
@@ -45,12 +49,12 @@ class EdgeResolver:
                 )
                 self._handle_external_import(imp, graph_builder)
 
-        self._resolve_dynamic_edges(graph_builder)
+        self._resolve_dynamic_edges(graph_builder, progress_callback)
 
     # ==========================================
     # DYNAMIC EDGE RESOLUTION
     # ==========================================
-    def _resolve_dynamic_edges(self, graph_builder):
+    def _resolve_dynamic_edges(self, graph_builder, progress_callback=None):
         """Reconnect unresolved inheritance, call, and reference edges.
 
         The resolver runs only after the whole static graph is available, so this is
@@ -64,6 +68,8 @@ class EdgeResolver:
         allowed language boundary crossings are imports to external nodes such as
         extmodule/extclass.
         """
+        if progress_callback:
+            progress_callback(45, "Resolving dynamic edges...")
         ctx = GraphLookupContext(graph_builder.iter_nodes(), graph_builder.iter_edges())
         import_node_ids = {
             n["id"] for n in graph_builder.iter_nodes() if n.get("type") == "import"
@@ -126,6 +132,8 @@ class EdgeResolver:
                 continue
 
         # Phase 1: resolve inheritance / implementation targets hidden behind import nodes.
+        if progress_callback:
+            progress_callback(50, "Resolving inheritance and implementations...")
         for src, trg, label, weight in inheritances:
             new_targets = self._find_real_heritage_sources(trg, src, ctx, label)
             if not new_targets:
@@ -147,6 +155,8 @@ class EdgeResolver:
                 edges_to_add.add((src, new_trg, label, weight))
 
         # Phase 2: resolve dynamic calls.
+        if progress_callback:
+            progress_callback(55, "Resolving method calls and functions...")
         for src, trg, label, weight in unresolved_calls:
             edges_to_delete.add((src, trg, label))
             resolved_target = self._resolve_call(trg, ctx, src)
@@ -164,6 +174,8 @@ class EdgeResolver:
             edges_to_add.add((src, target, "calls", weight))
 
         # Phase 3: resolve attribute references.
+        if progress_callback:
+            progress_callback(58, "Resolving attribute references...")
         for src, trg, label, weight in unresolved_attrs:
             edges_to_delete.add((src, trg, label))
             resolved_target = self._resolve_attr(trg, ctx, caller_id=src)
