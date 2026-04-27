@@ -16,13 +16,13 @@ class GithubDownloader:
         )
         if not match:
             raise ValueError(
-                "Érvénytelen GitHub URL formátum. Példa: https://github.com/user/repo"
+                "Invalid github url. Its need to be like this: https://github.com/user/repo"
             )
 
         owner = match.group(1)
         repo = match.group(2)
-        mode = match.group(3)  # tree vagy pull
-        ref = match.group(4)  # branch vagy PR szám
+        mode = match.group(3)  # tree or pull
+        ref = match.group(4)  # branch or PR
         subfolder_path = match.group(5)
 
         if mode == "pull":
@@ -52,21 +52,21 @@ class GithubDownloader:
             except urllib.error.HTTPError as e:
                 if e.code == 404:
                     raise ValueError(
-                        f"A GitHub repository nem található. Lehet, hogy privát a repó, vagy elírtad az URL-t? (Részletek: {e.reason})"
+                        f"No github rep was found, the url is incorrects, or the repo is private (details: {e.reason})"
                     ) from e
                 elif e.code == 403:
                     raise RuntimeError(
-                        f"A GitHub API limitálta a kéréseket (403). Kérlek próbáld újra később! (Részletek: {e.reason})"
+                        f"A GitHub API limited the requests. (Details: {e.reason})"
                     ) from e
                 else:
                     raise
             except urllib.error.URLError as e:
                 raise RuntimeError(
-                    f"Hálózati hiba: Nem sikerült kapcsolódni a GitHub szervereihez. ({e.reason})"
+                    f"Network issue: cannot connect to github ({e.reason})"
                 ) from e
             except IOError as e:
                 raise RuntimeError(
-                    f"Fájlírási hiba az ideiglenes mappa használatakor: {e}"
+                    f"Error writing files, using the temp folder: {e}"
                 ) from e
 
             try:
@@ -74,11 +74,11 @@ class GithubDownloader:
                     zip_ref.extractall(extract_dir)
             except zipfile.BadZipFile as e:
                 raise RuntimeError(
-                    "A letöltött adat megsérült, vagy  nem érvényes ZIP fájl."
+                    "Zip is damaged, or incorrect."
                 ) from e
             except Exception as e:
                 raise RuntimeError(
-                    f"Váratlan hiba a fájlok kicsomagolása során: {e!s}"
+                    f"Error unzipping the files: {e!s}"
                 ) from e
 
             try:
@@ -96,12 +96,12 @@ class GithubDownloader:
                     )
                     if not os.path.exists(target_path):
                         raise ValueError(
-                            f"A kért almappa '{subfolder_path}' nem található a repóban."
+                            f"The folder '{subfolder_path}' cannot be found in the repo."
                         )
                     final_source_path = target_path
             except Exception as e:
                 raise RuntimeError(
-                    f"Nem sikerült beolvasni az ideiglenes fájlokat: {e!s}"
+                    f"Cannot read temporary files: {e!s}"
                 ) from e
 
             yield final_source_path

@@ -7,12 +7,6 @@ from code_arch_analyzer.model.evaluation.graph_utils import (
 )
 from code_arch_analyzer.model.evaluation.metrics.base_metric import NodeMetric
 
-
-# ==========================================
-# UTILITIES
-# ==========================================
-
-
 def _get_class_of_node(metric: NodeMetric, node_id: int) -> int | None:
     current = node_id
     while current is not None:
@@ -26,24 +20,12 @@ def _get_class_of_node(metric: NodeMetric, node_id: int) -> int | None:
 def _get_module_of_node(metric: NodeMetric, node_id: int) -> int | None:
     return metric.graph_index.get_enclosing_module(node_id)
 
-
-# ==========================================
-# BASE MODULE METRIC
-# ==========================================
-
-
 class ModuleMetricBase(NodeMetric):
     def _get_module_classes(self, module_id: int) -> set[int]:
         return set(self.graph_index.get_module_classes(module_id))
 
     def _get_module_nodes(self, module_id: int) -> set[int]:
         return set(self.graph_index.get_module_nodes(module_id))
-
-
-# ==========================================
-# SIMPLE MODULE METRICS
-# ==========================================
-
 
 class CaMetric(ModuleMetricBase):
     def calculate(self, vertex_id: int) -> float | None:
@@ -137,12 +119,6 @@ class DistanceMetric(ModuleMetricBase):
             return None
 
         return float(abs(a + i - 1.0))
-
-
-# ==========================================
-# GRAPH-BASED (CACHED) MODULE METRICS
-# ==========================================
-
 
 class ModuleBCMetric(ModuleMetricBase):
     def __init__(self, graph: ig.Graph):

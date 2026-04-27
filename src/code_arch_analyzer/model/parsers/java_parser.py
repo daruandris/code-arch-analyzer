@@ -4,9 +4,6 @@ from code_arch_analyzer.model.parsers.base_parser import BaseParser
 
 
 class JAVAParser(BaseParser):
-    # ==========================================
-    # INIT
-    # ==========================================
     def __init__(self, file_system):
         super().__init__(file_system)
         self._language = Language(tsjava.language())
@@ -16,9 +13,6 @@ class JAVAParser(BaseParser):
         if query_str:
             self._query = Query(self._language, query_str)
 
-    # ==========================================
-    # NODE PROCESSING & HIERARCHY
-    # ==========================================
     def _process_nodes(self, tree):
         if not self._query:
             return
@@ -31,7 +25,6 @@ class JAVAParser(BaseParser):
         self._handle_matched_nodes(matches)
 
     def _determine_java_module_hierarchy(self, tree):
-        """Calculates the module hierarchy based on Java package declarations and physical directory."""
         pkg_node = next(
             (c for c in tree.root_node.children if c.type == "package_declaration"),
             None,
@@ -40,7 +33,7 @@ class JAVAParser(BaseParser):
         dir_name = self._file_system.dirname(self._module_name)
         base_dir_parts = []
 
-        # 1. Determine base directory (everything above the package path)
+        # Determine base directory
         if dir_name and dir_name != ".":
             if pkg_node:
                 pkg_text = (
@@ -51,7 +44,7 @@ class JAVAParser(BaseParser):
                 )
                 pkg_path = pkg_text.replace(".", "/")
 
-                # If physical path perfectly mirrors the package (e.g., src/com/cc -> com/cc)
+                # If physical path perfectly mirrors the package (pl. src/com/cc -> com/cc)
                 if dir_name.replace("\\", "/").endswith(pkg_path):
                     base_dir = dir_name[: -len(pkg_path)].rstrip("/")
                     if base_dir:
@@ -61,14 +54,14 @@ class JAVAParser(BaseParser):
             else:
                 base_dir_parts = dir_name.split("/")
 
-        # 2. Build base directory modules
+        # Build base directory modules
         parent_mod = (
             self._build_module_hierarchy(base_dir_parts, separator="/")
             if base_dir_parts
             else None
         )
 
-        # 3. Build package modules (Appended below the base directory)
+        #Build package modules
         if pkg_node:
             pkg_text = (
                 pkg_node.text.decode("utf8")
@@ -112,7 +105,6 @@ class JAVAParser(BaseParser):
                     self._assign_java_node_id_and_heritage(details, node)
 
     def _assign_java_node_id_and_heritage(self, details: dict, node: Node):
-        """Calculates FQN, ID, and extracts heritage based on the Java context."""
         parent_class_id = self._find_enclosing_class(node)
         base_prefix = (
             f"{parent_class_id}@" if parent_class_id else f"{self._module_name}@"
@@ -177,7 +169,6 @@ class JAVAParser(BaseParser):
             sig = self._get_method_signature(node)
             param_count = len(sig.split(",")) if sig else 0
 
-            # --- ÚJ: CC és Láthatóság ---
             cc = self._calculate_cyclomatic_complexity(node)
             mods = self._get_modifiers(node)
             visibility = (
@@ -204,7 +195,6 @@ class JAVAParser(BaseParser):
             sig = self._get_method_signature(node)
             param_count = len(sig.split(",")) if sig else 0
 
-            # --- ÚJ: CC és Láthatóság ---
             cc = self._calculate_cyclomatic_complexity(node)
             mods = self._get_modifiers(node)
             visibility = (
@@ -266,9 +256,6 @@ class JAVAParser(BaseParser):
 
         return None
 
-    # ==========================================
-    # UTILITIES
-    # ==========================================
     def _get_modifiers(self, node: Node) -> list:
         return [
             m.text.decode("utf8")
@@ -291,7 +278,6 @@ class JAVAParser(BaseParser):
         return ",".join(param_types)
 
     def _extract_heritage(self, node: Node) -> list:
-        """Extract Java inheritance while preserving interface-extends-interface as `inherits`."""
         heritage = []
 
         if node.type == "object_creation_expression":
@@ -351,9 +337,6 @@ class JAVAParser(BaseParser):
                 return node["id"]
         return None
 
-    # ==========================================
-    # EDGE BUILDING
-    # ==========================================
     def _build_edges(self):
         extra_nodes = []
         for node in self._collected_nodes:
@@ -381,9 +364,6 @@ class JAVAParser(BaseParser):
 
         self._graph_nodes.extend(extra_nodes)
 
-    # ==========================================
-    # CALLS & REFERENCES
-    # ==========================================
     def _process_calls(self, tree):
         if not self._query:
             return
@@ -466,7 +446,6 @@ class JAVAParser(BaseParser):
         arg_count: int | None = None,
         is_new: bool = False,
     ):
-        """Overrides BaseParser's behavior to handle Java's implicit 'this' and 'super' resolution."""
         self_keywords = ("this", "super")
         arg_str = str(arg_count) if arg_count is not None else "UNKNOWN"
 
@@ -494,13 +473,6 @@ class JAVAParser(BaseParser):
         self._graph_edges.add((caller_id, target_id, "calls"))
 
     def post_process(self, graph_builder):
-        """Normalize Java interface heritage after the global graph has been built.
-
-        Raw parsing already marks interface `extends` as `inherits`, but later graph
-        phases may still leave an `implements` edge between two interface nodes.
-        This pass canonicalises the final graph so interface-to-interface relations
-        always use `inherits`.
-        """
         nodes = {n["id"]: n for n in graph_builder.get_nodes()}
         new_edges = []
         changed = False

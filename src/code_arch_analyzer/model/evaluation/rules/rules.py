@@ -5,12 +5,6 @@ from code_arch_analyzer.model.evaluation.graph_index import get_graph_index
 from code_arch_analyzer.model.evaluation.rules.base_rules import BaseRule
 import igraph as ig
 
-
-# ==========================================
-# UTILITIES
-# ==========================================
-
-
 def _frontend_node_id(graph: ig.Graph, vertex_id: int):
     return graph.vs[vertex_id].attributes().get("id", vertex_id)
 
@@ -109,12 +103,6 @@ def _dedupe_details(graph: ig.Graph, details: list[dict]) -> list[dict]:
 
     return deduped
 
-
-# ==========================================
-# RULES
-# ==========================================
-
-
 class ADPRule(BaseRule):
     def check(self) -> bool:
         return len(self.get_violations()) == 0
@@ -126,7 +114,6 @@ class ADPRule(BaseRule):
         return sorted(violating_nodes)
 
     def get_violation_details(self) -> list[dict]:
-        """Acyclic Dependencies Principle: highlight the full cyclic module subgraph."""
         index = get_graph_index(self.graph)
         modules = index.vertices_by_type.get("module", [])
         if len(modules) <= 1:
@@ -243,7 +230,6 @@ class DIPRule(BaseRule):
         return sorted(violations)
 
     def get_violation_details(self) -> list[dict]:
-        """Dependency Inversion Principle with precise class/module highlight payloads."""
         index = get_graph_index(self.graph)
         details = []
 
@@ -309,7 +295,6 @@ class DIPRule(BaseRule):
         return details
 
     def _is_active_class(self, class_index: int) -> bool:
-        """False-positive filter: Identify DTOs. If it has at least one method with FO > 0, it's active."""
         index = get_graph_index(self.graph)
         return any(
             index.vertex_types[child_id] == "method"
@@ -376,13 +361,11 @@ class ISPRule(BaseRule):
             i_node = self.graph.vs[interface_id]
             nom = i_node.attributes().get("NOM", 0) or 0
 
-            # 1. Zajszűrés: Ha alig van metódusa, nem lehet "Kövér Interfész"
             if nom < 3:
                 continue
 
             s1_size = min(1.0, nom / nom_max) if nom_max > 0 else 0.0
 
-            # Implementáló osztályok és hivatkozások kigyűjtése
             implementors = []
             for label in ("implements", "inherits"):
                 for src_id in index.get_in_neighbors(interface_id, label):
@@ -407,22 +390,16 @@ class ISPRule(BaseRule):
                         for child_id in index.contains_children[class_id]
                         if index.vertex_types[child_id] == "method"
                     ]
-                    # Precíz használat-számolás
                     used_count = self._count_used_methods(c_methods, i_methods)
                     ur = used_count / m_exp_i_len
                     ur_sum += ur
                     edge_specs.append(
                         _edge_spec(self.graph, class_id, interface_id, edge_label)
                     )
-
-            # 2. Töredékes használat mutatója
             s2_fragmentation = 1.0 - (ur_sum / impl_count) if impl_count > 0 else 0.0
-
-            # 3. Kliensek száma (Fan-in)
             in_refs = len(index.in_edge_ids[interface_id])
             s3_in_degree = min(1.0, in_refs / ca_max) if ca_max > 0 else 0.0
 
-            # 4. Bizonyossági faktor a hiányos adat elkerülésére
             if impl_count == 0:
                 confidence = 0.4
             elif impl_count == 1:
@@ -434,7 +411,6 @@ class ISPRule(BaseRule):
                 0.4 * s1_size + 0.4 * s2_fragmentation + 0.2 * s3_in_degree
             ) * confidence
 
-            # Ha a rizikó elég nagy, ISP sértésnek minősül
             if risk >= 0.7:
                 self._violations.append(interface_id)
                 self._details.append(

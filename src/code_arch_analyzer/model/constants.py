@@ -1,6 +1,5 @@
 from typing import Set
 
-# --- Nyelvek és kiterjesztések ---
 LANGUAGE_EXTENSIONS = {
     "javascript": [".js", ".jsx", ".mjs", ".cjs"],
     "typescript": [".ts", ".tsx", ".mts", ".cts"],
@@ -14,7 +13,6 @@ SUPPORTED_EXTENSIONS = [
     ext for extensions in LANGUAGE_EXTENSIONS.values() for ext in extensions
 ]
 
-# --- Gráf típusok ---
 VALID_NODE_TYPES: Set[str] = {
     "module",
     "extmodule",
@@ -52,15 +50,14 @@ WEIGHTED_EDGE_TYPES = {
 
 STRUCTURAL_NODE_TYPES = {"module", "class", "abstractclass", "interface"}
 
-# --- ez milyen kategória ---
 DEFAULT_EXCLUDES = [
-    # === Verziókezelők és OS mappák ===
+    # === Version control and os===
     ".git",
     ".svn",
     ".hg",
     ".DS_Store",
     "__MACOSX",
-    # === IDE-k és kódzerkesztők ===
+    # === IDE ===
     ".idea",
     ".vscode",
     ".vs",
@@ -69,7 +66,7 @@ DEFAULT_EXCLUDES = [
     ".project",
     ".classpath",
     "DerivedData",
-    # === Python specifikus ===
+    # === Python===
     "__pycache__",
     "venv",
     "env",
@@ -88,7 +85,7 @@ DEFAULT_EXCLUDES = [
     "*_test.py",
     "conftest.py",
     "setup.py",
-    # === JavaScript / TypeScript specifikus ===
+    # === JavaScript , TypeScript  ===
     "node_modules",
     "bower_components",
     "coverage",
@@ -115,7 +112,7 @@ DEFAULT_EXCLUDES = [
     "eslint.config.*",
     "prettier.config.*",
     "karma.config.*",
-    # === Java specifikus ===
+    # === Java  ===
     "target",
     # "build",
     # "out",
@@ -135,7 +132,7 @@ DEFAULT_EXCLUDES = [
     "*Test.java",
     "*Tests.java",
     "*TestCase.java",
-    # === C# / .NET specifikus ===
+    # === C#/.NET ===
     # "bin",
     "obj",
     "TestResults",
@@ -147,7 +144,7 @@ DEFAULT_EXCLUDES = [
     "*.g.cs",
     "*.g.i.cs",
     "AssemblyAttributes.cs",
-    # === C / C++ specifikus ===
+    # === C , C++ ===
     # "build",
     # "out",
     # "bin",
@@ -163,7 +160,7 @@ DEFAULT_EXCLUDES = [
     "moc_*.cpp",
     "qrc_*.cpp",
     "ui_*.h",
-    # === Tesztek és Dokumentáció (Általános mappák) ===
+    # === Test and doc ===
     "test",
     "tests",
     "testing",
@@ -177,14 +174,14 @@ DEFAULT_EXCLUDES = [
     "doc",
     "javadoc",
     "site",
-    # === Általános Temp és Log mappák ===
+    # === temp and log===
     "tmp",
     "temp",
     "logs",
     "log",
     "cache",
     # ".cache",
-    # === További ===
+    # === other ===
     "examples",
     "example",
     "*example*",

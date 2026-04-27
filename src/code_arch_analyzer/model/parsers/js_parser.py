@@ -4,15 +4,6 @@ from code_arch_analyzer.model.parsers.base_parser import BaseParser
 
 
 class JSParser(BaseParser):
-    """Parser for JavaScript-like languages.
-
-    TypeScript reuses most of this implementation and only overrides the few
-    syntax and classification differences that matter for the graph model.
-    """
-
-    # ==========================================
-    # INIT
-    # ==========================================
     def __init__(self, file_system):
         super().__init__(file_system)
         self._language = Language(tsjavascript.language())
@@ -23,9 +14,6 @@ class JSParser(BaseParser):
         if query_str:
             self._query = Query(self._language, query_str)
 
-    # ==========================================
-    # NODE PROCESSING
-    # ==========================================
     def _process_nodes(self, tree):
         if not self._query:
             return
@@ -49,7 +37,6 @@ class JSParser(BaseParser):
         self._handle_matched_nodes(matches)
 
     def _handle_matched_nodes(self, matches):
-        """Iterate through all query matches and register graph nodes."""
         processed_ids = set()
 
         for _, match_dict in matches:
@@ -78,7 +65,6 @@ class JSParser(BaseParser):
                     self._register_node(details)
 
     def _process_class_heritage(self, node: Node, details: dict):
-        """Extract inheritance and implementation data for classes and interfaces."""
         if details["type"] not in ("class", "abstractclass", "interface"):
             return
 
@@ -104,15 +90,12 @@ class JSParser(BaseParser):
         if tag in tag_mapping:
             details = {"name": name, "type": tag_mapping[tag]}
 
-            # --- ÚJ: CC és Láthatóság ---
             if tag_mapping[tag] in ("function", "method"):
                 details["CC"] = self._calculate_cyclomatic_complexity(node)
 
-                # JS/TS láthatóság vizsgálat
                 if name.startswith("#"):
                     visibility = "private"
                 else:
-                    # Biztonsági ellenőrzés: ha a node None, nem keresünk módosítókat
                     mods = []
                     if node:
                         mods = [
@@ -145,9 +128,6 @@ class JSParser(BaseParser):
 
         return None
 
-    # ==========================================
-    # EDGE BUILDING
-    # ==========================================
     def _build_edges(self):
         extra_nodes = []
         for node in self._collected_nodes:
@@ -184,9 +164,6 @@ class JSParser(BaseParser):
 
                 self._graph_edges.add((node["id"], target_id, rel_type))
 
-    # ==========================================
-    # CALLS & REFERENCES
-    # ==========================================
     def _process_calls(self, tree):
         if not self._query:
             return
@@ -261,9 +238,6 @@ class JSParser(BaseParser):
                     caller_id, None, target_name, receiver_name=None
                 )
 
-    # ==========================================
-    # EXTRACTION UTILITIES
-    # ==========================================
     def _extract_heritage_types(self, node: Node, rel_type: str, heritage_list: list):
         for item in node.children:
             if item.type in ("identifier", "type_identifier", "member_expression"):
@@ -280,7 +254,6 @@ class JSParser(BaseParser):
                 self._extract_heritage_types(item, rel_type, heritage_list)
 
     def _extract_es6_import(self, node: Node) -> dict | None:
-        """Parse ES6 imports, including namespace imports like `* as fs`."""
         source_node = node.child_by_field_name("source")
         if not source_node:
             return None
@@ -415,7 +388,6 @@ class JSParser(BaseParser):
                 if text:
                     return text
 
-        # Ne engedjünk át több soros / teljes kifejezéses fallback neveket.
         raw_text = node.text.decode("utf8").strip()
         if not raw_text:
             return None
@@ -440,7 +412,6 @@ class JSParser(BaseParser):
         return None
 
     def _is_exported(self, node: Node) -> bool:
-        """Walk ancestor chain because exports may wrap declarations multiple levels deep."""
         current = node.parent
         while current:
             if current.type == "export_statement":

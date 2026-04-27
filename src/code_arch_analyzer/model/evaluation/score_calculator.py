@@ -123,7 +123,7 @@ class ScoreCalculator:
 
         return sum((w / total_weight) * v for w, v in valid_components)
 
-    # --- KRITIKUSSÁG (X) SZÁMÍTÁSA ---
+    # criticality
 
     def _get_alpha_for_vertex(self, v: ig.Vertex) -> float:
         return CONFIG["criticality"]["alpha_by_type"].get(v["type"], 0.0)
@@ -171,7 +171,6 @@ class ScoreCalculator:
 
     def get_top_critical_modules(self, limit: int = 5) -> list[dict]:
         self._ensure_criticality_cache()
-        # Csak a kódot tartalmazó modulokat vizsgáljuk
         modules = self._get_code_bearing_modules()
 
         scored_modules = []
@@ -179,7 +178,6 @@ class ScoreCalculator:
             score = self._get_x_mod(v)
             scored_modules.append((score, v))
 
-        # Csökkenő sorrendbe rendezés a kritikusság (score) alapján
         scored_modules.sort(key=lambda item: item[0], reverse=True)
 
         result = []
@@ -193,7 +191,7 @@ class ScoreCalculator:
             )
         return result
 
-    # --- BÜNTETÉSEK (PENALTIES) SZÁMÍTÁSA ---
+    #penalties
 
     def _calculate_delta_metric(self, metric_value: float, threshold: float) -> float:
         if threshold <= 0.0:
@@ -295,10 +293,6 @@ class ScoreCalculator:
         pen_g = min(1.0, total_penalty / len(target_ids))
         return pen_g * 100.0 if as_percentage else pen_g
 
-    # =========================================================
-    # --- P_ NORMALIZÁLT METRIKÁK (LOKÁLIS ÉS MODULSZINTŰ) ---
-    # =========================================================
-
     def calculate_p_clustcoef(self) -> float | None:
         index = get_graph_index(self.graph)
         valid_funcs = [
@@ -338,7 +332,6 @@ class ScoreCalculator:
             if lcom4_val is None:
                 continue
 
-            # Az LCOM4 minimum 1.0 (tökéletes kohézió esetén 1 komponens van)
             lcom4 = max(1.0, lcom4_val)
             total_lcom4 += lcom4
             valid_count += 1
@@ -346,11 +339,8 @@ class ScoreCalculator:
         if valid_count == 0:
             return None
 
-        # 1. Kiszámoljuk a nyers LCOM4 átlagot
         avg_lcom4 = total_lcom4 / valid_count
-        # print(f"Average lcom4: {avg_lcom4}")
-
-        # 2. A teljes gráfra vonatkozó átlagra alkalmazzuk a büntetőfüggvényt
+        # print(f"Average : {avg_lcom4}")
         return 100.0 * math.exp(-gamma * (avg_lcom4 - 1.0))
 
     def calculate_p_tcc(self) -> float | None:
@@ -388,26 +378,14 @@ class ScoreCalculator:
         # print(f"Average d: {avg_d}")
         return max(0.0, min(100.0, (1.0 - avg_d**1.8) * 100.0))
 
-    # ==================================
-    # --- GLOBÁLIS METRIKÁK (P_G) ---
-    # ==================================
-
     def calculate_p_pc(self) -> float | None:
         pc = self.graph["PC"] if "PC" in self.graph.attributes() else None
         module_count = len(self._get_code_bearing_module_ids())
         # print(f"PC: {pc}, module count: {module_count}")
-        # Ha nincs PC érték, vagy a gráf túl kicsi, nem értékeljük
         if pc is None or module_count <= 1:
             return None
-
-        # Hatványfüggvényes (power-law) normalizálás a méretfüggetlenségért
-        # gamma: tolerancia-kitevő, ami a csúcsok számának 10-es alapú logaritmusa
         gamma = max(1.0, 1.0 + 0.4 * math.log10(module_count))
-
-        # Pontszám számítása: 100 * (1 - PC^gamma)
         score = 100.0 * (1.0 - math.pow(pc, gamma))
-
-        # Biztonsági vágás (clamping) 0 és 100 közé
         return max(0.0, min(100.0, score))
 
     def calculate_p_clustcost(self) -> float | None:
@@ -511,10 +489,6 @@ class ScoreCalculator:
         midpoint = CONFIG["params"]["q_midpoint"]
         # print(f"Q: {q}")
         return 100.0 / (1.0 + math.exp(-alpha * (q - midpoint)))
-
-    # =========================================================
-    # --- VÉGSŐ MINŐSÉGI ATTRIBÚTUMOK (P1 - P4) ---
-    # =========================================================
 
     def _get_complexity_weight_factor(self) -> float:
         valid_d_count = len(

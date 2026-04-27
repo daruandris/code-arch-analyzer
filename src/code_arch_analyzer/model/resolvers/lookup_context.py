@@ -1,14 +1,4 @@
 class GraphLookupContext:
-    """Precomputed lookup indexes used by the edge resolver.
-
-    Resolution is performance sensitive, therefore the resolver builds a compact
-    context once and then performs only O(1) or low-cardinality lookups while
-    reconnecting unresolved calls, references, and heritage edges.
-    """
-
-    # ==========================================
-    # INIT
-    # ==========================================
     def __init__(self, node_iterator, edge_iterator):
         self.node_lookup = {}
         self.name_to_id = {}
@@ -23,24 +13,11 @@ class GraphLookupContext:
 
         self._build(node_iterator, edge_iterator)
 
-    # ==========================================
-    # BUILDER PIPELINE
-    # ==========================================
     def _build(self, node_iterator, edge_iterator):
-        """Initialise the lookup context by processing all nodes and edges."""
         self._process_nodes(node_iterator)
         self._process_edges(edge_iterator)
 
-    # ==========================================
-    # PROCESSING METHODS
-    # ==========================================
     def _process_nodes(self, node_iterator):
-        """Cache nodes by type, full name, and short name.
-
-        The short-name alias is especially important for languages that keep
-        fully-qualified backend names (for example `demo::util`) while call sites
-        often reference only the leaf name (`util`).
-        """
         for n in node_iterator:
             n_type, n_name, n_id = n.get("type"), n.get("name"), n["id"]
 
@@ -63,7 +40,6 @@ class GraphLookupContext:
             self.attr_lookup.setdefault(name, []).append(node_id)
 
     def _process_edges(self, edge_iterator):
-        """Iterate edges to build structural maps used by the resolver."""
         for src, trg, label, _ in edge_iterator:
             if label == "contains":
                 self.contains_map.setdefault(src, set()).add(trg)

@@ -4,16 +4,6 @@ from code_arch_analyzer.model.constants import SUPPORTED_EXTENSIONS
 
 
 class EdgeResolver:
-    """Resolve imports, heritage, calls, and references after parsing.
-
-    Parsers intentionally emit unresolved placeholders whenever the target cannot
-    be identified safely from the local AST alone. The resolver reconnects those
-    placeholders once the whole project graph is available.
-    """
-
-    # ==========================================
-    # INIT & MAIN PIPELINE
-    # ==========================================
     def __init__(self, file_system):
         self._file_system = file_system
         self.supported_extensions = SUPPORTED_EXTENSIONS
@@ -31,7 +21,6 @@ class EdgeResolver:
         project_root_path: str,
         progress_callback=None,
     ):
-        """Resolve all imports first, then reconnect unresolved dynamic edges."""
         if progress_callback:
             progress_callback(40, "Resolving imports...")
 
@@ -51,23 +40,7 @@ class EdgeResolver:
 
         self._resolve_dynamic_edges(graph_builder, progress_callback)
 
-    # ==========================================
-    # DYNAMIC EDGE RESOLUTION
-    # ==========================================
     def _resolve_dynamic_edges(self, graph_builder, progress_callback=None):
-        """Reconnect unresolved inheritance, call, and reference edges.
-
-        The resolver runs only after the whole static graph is available, so this is
-        the last safe place to:
-        1. normalize language-specific edge semantics,
-        2. resolve import-backed heritage targets,
-        3. reconnect unresolved calls and attribute references, and
-        4. prevent illegal internal cross-language edges created by fallback lookup.
-
-        Cross-language structural edges are forbidden for the static parsers. The only
-        allowed language boundary crossings are imports to external nodes such as
-        extmodule/extclass.
-        """
         if progress_callback:
             progress_callback(45, "Resolving dynamic edges...")
         ctx = GraphLookupContext(graph_builder.iter_nodes(), graph_builder.iter_edges())
@@ -89,7 +62,6 @@ class EdgeResolver:
             trg_node = ctx.node_lookup.get(trg, {})
 
             # Static parsing must never create internal cross-language edges.
-            # External nodes are excluded because imports to extmodule/extclass are valid.
             if (
                 label in ("imports", "implements", "inherits", "calls", "references")
                 and src_node
@@ -102,8 +74,7 @@ class EdgeResolver:
                 continue
 
             # Java interface -> interface relations must be modelled as "inherits",
-            # not "implements". We normalize that here so downstream logic sees a
-            # consistent representation even if the parser emitted "implements".
+            # not "implements"
             if (
                 label == "implements"
                 and src_node.get("language") == "java"
@@ -122,7 +93,7 @@ class EdgeResolver:
                 continue
 
             # Unresolved placeholders are intentionally emitted by parsers when local
-            # AST information is insufficient. They are reconnected here.
+            # AST information is insufficient,they are reconected here
             if label == "calls" and trg.startswith("UNRESOLVED_"):
                 unresolved_calls.append((src, trg, label, weight))
                 continue
@@ -131,7 +102,7 @@ class EdgeResolver:
                 unresolved_attrs.append((src, trg, label, weight))
                 continue
 
-        # Phase 1: resolve inheritance / implementation targets hidden behind import nodes.
+        # resolve inheritance / implementation targets hidden behind import nodes.
         if progress_callback:
             progress_callback(50, "Resolving inheritance and implementations...")
         for src, trg, label, weight in inheritances:
@@ -141,8 +112,7 @@ class EdgeResolver:
 
             edges_to_delete.add((src, trg, label))
             for new_trg in new_targets:
-                # Defensive safety net: even fallback heritage resolution must remain
-                # language-local for internal nodes.
+                # even fallback heritage resolution must remainlanguage-local for internal nodes.
                 new_trg_node = ctx.node_lookup.get(new_trg, {})
                 if (
                     new_trg_node
@@ -154,7 +124,7 @@ class EdgeResolver:
                 ctx.implements_map.setdefault(src, []).append(new_trg)
                 edges_to_add.add((src, new_trg, label, weight))
 
-        # Phase 2: resolve dynamic calls.
+        # resolve dynamic calls.
         if progress_callback:
             progress_callback(55, "Resolving method calls and functions...")
         for src, trg, label, weight in unresolved_calls:
@@ -167,13 +137,12 @@ class EdgeResolver:
                 and not self._is_same_language(src, resolved_target, ctx)
             ):
                 # If the fallback logic found a cross-language internal target, reject it
-                # and keep the unresolved placeholder instead of creating an illegal edge.
                 resolved_target = None
 
             target = resolved_target if resolved_target else trg
             edges_to_add.add((src, target, "calls", weight))
 
-        # Phase 3: resolve attribute references.
+        # resolve attribute references, this is the most time consuming
         if progress_callback:
             progress_callback(58, "Resolving attribute references...")
         for src, trg, label, weight in unresolved_attrs:
@@ -192,9 +161,6 @@ class EdgeResolver:
 
         graph_builder.apply_edge_changes(list(edges_to_delete), list(edges_to_add))
 
-    # ==========================================
-    # CALL & REFERENCE RESOLUTION
-    # ==========================================
     def _resolve_call(self, unresolved_target, ctx: GraphLookupContext, caller_id=None):
         call_type, remainder = unresolved_target.split(":", 1)
 
@@ -208,16 +174,11 @@ class EdgeResolver:
             arg_count = int(arg_str) if arg_str.isdigit() else None
         elif call_type == "UNRESOLVED_FUNC":
             parts = remainder.rsplit(":", 2)
-            # Different parsers encode unresolved free-function calls slightly
-            # differently. Most use TARGET:UNKNOWN:ARGCOUNT, while Python
-            # decorators currently emit TARGET:CALLER_ID without an argument
-            # count. We support both wire formats here so the resolver stays
-            # backward compatible and does not depend on parser-specific quirks.
             if len(parts) == 3:
-                target_name, _unknown, arg_str = parts
+                target_name, _, arg_str = parts
                 arg_count = int(arg_str) if arg_str.isdigit() else None
             elif len(parts) == 2:
-                target_name, _caller_hint = parts
+                target_name, _ = parts
                 arg_count = None
             else:
                 target_name = remainder
@@ -262,7 +223,6 @@ class EdgeResolver:
         ctx: GraphLookupContext,
         caller_id=None,
     ):
-        """Resolve a receiver-based method call using imports, names, and type hints."""
         receiver_ids = self._get_receiver_candidates(receiver_name, caller_id, ctx)
 
         for receiver_id in receiver_ids:
@@ -434,7 +394,7 @@ class EdgeResolver:
         return None
 
     def _resolve_attr(self, unresolved_target, ctx: GraphLookupContext, caller_id=None):
-        _prefix, target_name, class_id = unresolved_target.split(":", 2)
+        _, target_name, class_id = unresolved_target.split(":", 2)
         class_id = class_id if class_id != "None" else None
 
         if class_id and self._is_same_language(caller_id, class_id, ctx):
@@ -468,9 +428,6 @@ class EdgeResolver:
 
         return None
 
-    # ==========================================
-    # IMPORT HANDLING
-    # ==========================================
     def _handle_internal_import(
         self, imp, target_rel_path, export_registry, graph_builder
     ):
@@ -523,9 +480,6 @@ class EdgeResolver:
                     mod_id
                 )
 
-    # ==========================================
-    # EXTERNAL ITEMS & UTILITIES
-    # ==========================================
     def _get_or_create_ext_module(self, lib_name, graph_builder):
         if lib_name in self._external_modules:
             return self._external_modules[lib_name]
@@ -568,12 +522,6 @@ class EdgeResolver:
     def _find_real_heritage_sources(
         self, import_source_id, child_id, ctx: GraphLookupContext, original_label
     ):
-        """Resolve inheritance/implementation targets while preventing cross-language binds.
-
-        Heritage lookup must stay language-local. If an import-based candidate points to
-        a node from another language, we ignore it and continue searching for a same-language
-        node with the requested heritage name.
-        """
         child_node = ctx.node_lookup.get(child_id)
         if not child_node or "heritage" not in child_node:
             return []
@@ -584,8 +532,7 @@ class EdgeResolver:
             if rel_type != original_label:
                 continue
 
-            # 1. Preferred path: reuse import resolution, but only if the target is
-            # language-compatible with the child node.
+            # reuse import resolution, but only if the target is language-compatible with the child node.
             candidate_id = None
             if import_source_id in self._resolution_map:
                 candidate_id = self._resolution_map[import_source_id].get(needed_name)
@@ -594,8 +541,7 @@ class EdgeResolver:
                 resolved.append(candidate_id)
                 continue
 
-            # 2. Fallback: search globally by full name and short name, but keep only
-            # same-language structural nodes. This prevents accidental Java -> TS, etc.
+            # search globally by full name and short name, but keep only same-language structural nodes
             candidates = list(ctx.name_to_id.get(needed_name, []))
 
             short_name = self._get_short_name(needed_name)

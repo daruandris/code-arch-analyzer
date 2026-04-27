@@ -1,5 +1,4 @@
 import igraph as ig
-
 from code_arch_analyzer.model.evaluation.graph_index import get_graph_index
 
 

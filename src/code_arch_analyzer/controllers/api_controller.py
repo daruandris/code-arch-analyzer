@@ -8,13 +8,7 @@ from code_arch_analyzer.model.error import AnalysisError
 
 api_bp = Blueprint("api", __name__)
 
-# ==========================================
-# HELPER METHODS
-# ==========================================
-
-
 def _extract_analysis_config(data: dict) -> dict:
-    """Extracts and formats the configuration from the raw request payload."""
     return {
         "source_type": data.get("type", "local"),
         "source_path": data.get("path"),
@@ -28,10 +22,6 @@ def _extract_analysis_config(data: dict) -> dict:
 
 
 def _process_analysis_result(result, q: queue.Queue):
-    """
-    Handles both streamed (generator) and static results.
-    Pushes the appropriately formatted items into the thread queue.
-    """
     if hasattr(result, "__iter__") and not isinstance(result, dict):
         for chunk in result:
             q.put({"type": "result_chunk", "data": chunk})
@@ -41,10 +31,6 @@ def _process_analysis_result(result, q: queue.Queue):
 
 
 def _analyze_worker(q: queue.Queue, config: dict):
-    """
-    Background worker that executes the heavy analysis process.
-    Communicates events and results back to the main thread via the queue.
-    """
     try:
         analyzer_service = AnalyzerService()
         result = analyzer_service.analyze_project(
@@ -66,7 +52,6 @@ def _analyze_worker(q: queue.Queue, config: dict):
 
 
 def _generate_response(q: queue.Queue):
-    """Generates an NDJSON stream from the items placed in the queue."""
     while True:
         item = q.get()
         yield f"{json.dumps(item)}\n"
@@ -86,11 +71,6 @@ def _error_event(error: Exception, *, fallback_stage: str = "api") -> dict:
         ).to_dict()
 
     return {"type": "error", "error": payload}
-
-
-# ==========================================
-# ROUTES
-# ==========================================
 
 
 @api_bp.route("/default-excludes", methods=["GET"])
@@ -119,7 +99,7 @@ def analyze():
 
     q = queue.Queue()
 
-    # Start analysis in a separate thread to allow real-time streaming of the response
+    # Start analysis in a separate thread to allow real-time report of progress
     threading.Thread(target=_analyze_worker, args=(q, config), daemon=True).start()
 
     return Response(_generate_response(q), mimetype="application/x-ndjson")

@@ -1,6 +1,5 @@
 from collections import deque
 import igraph as ig
-
 from code_arch_analyzer.model.evaluation.graph_utils import is_data_class
 from code_arch_analyzer.model.evaluation.metrics.base_metric import (
     NodeMetric,

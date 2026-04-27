@@ -4,11 +4,6 @@ from code_arch_analyzer.model.parsers.base_parser import BaseParser
 
 
 class CSParser(BaseParser):
-    """C# parser with namespace-aware IDs and overload-capable method names."""
-
-    # ==========================================
-    # INIT
-    # ==========================================
     def __init__(self, file_system):
         super().__init__(file_system)
         self._language = Language(tscs.language())
@@ -18,9 +13,6 @@ class CSParser(BaseParser):
         if query_str:
             self._query = Query(self._language, query_str)
 
-    # ==========================================
-    # NODE PROCESSING
-    # ==========================================
     def _process_nodes(self, tree):
         if not self._query:
             return
@@ -37,7 +29,6 @@ class CSParser(BaseParser):
             self._collected_nodes.clear()
 
     def _determine_module_namespace(self, tree) -> str:
-        """Determine the traditional or file-scoped namespace for the file."""
         ns_node = next(
             (
                 c
@@ -86,7 +77,6 @@ class CSParser(BaseParser):
                     self._assign_cs_node_id_and_hierarchy(details, node)
 
     def _assign_cs_node_id_and_hierarchy(self, details: dict, node: Node):
-        """Assign stable IDs while preserving local-function containment semantics."""
         parent_class_id = self._find_enclosing_class(node)
         base_prefix = (
             f"{parent_class_id}@" if parent_class_id else f"{self._module_name}@"
@@ -153,11 +143,10 @@ class CSParser(BaseParser):
                 "function" if node.type == "local_function_statement" else "method"
             )
 
-            # --- ÚJ: CC és Láthatóság ---
             cc = self._calculate_cyclomatic_complexity(node)
             mods = self._get_modifiers(node)
 
-            visibility = "private"  # Alapértelmezett osztálytagon belül
+            visibility = "private"
             if "public" in mods:
                 visibility = "public"
             elif "protected" in mods:
@@ -182,7 +171,6 @@ class CSParser(BaseParser):
             sig = self._get_method_signature(node)
             param_count = len(sig.split(",")) if sig else 0
 
-            # --- ÚJ: CC és Láthatóság ---
             cc = self._calculate_cyclomatic_complexity(node)
             mods = self._get_modifiers(node)
 
@@ -204,7 +192,7 @@ class CSParser(BaseParser):
             }
 
         if tag == "decl.attribute":
-            # Events are treated as attribute-like architectural members for now.
+            # Events are treated as attribute-like architectural members
             if node.type in ("field_declaration", "event_field_declaration"):
                 name = self._extract_variable_name_from_declaration(node)
                 if name:
@@ -252,9 +240,6 @@ class CSParser(BaseParser):
 
         return None
 
-    # ==========================================
-    # EDGE BUILDING
-    # ==========================================
     def _build_edges(self):
         extra_nodes = []
         for node in self._collected_nodes:
@@ -298,9 +283,6 @@ class CSParser(BaseParser):
 
         self._graph_nodes.extend(extra_nodes)
 
-    # ==========================================
-    # CALLS & REFERENCES
-    # ==========================================
     def _process_calls(self, tree):
         if not self._query:
             return
@@ -381,7 +363,7 @@ class CSParser(BaseParser):
             # Some C# member access nodes inside properties/local functions are not
             # direct descendants of the class declaration in the temporary TS-node
             # mapping. In that case we recover the class from the caller ID so that
-            # `this.Id` still resolves to the concrete class property instead of
+            # `this.Id` still resolves to the conrcete class property instead of
             # falling back to a global/interface-level attribute lookup.
             if not class_id and caller_id and "@" in caller_id:
                 candidate_class = caller_id.split("@", maxsplit=1)[0]
@@ -421,9 +403,6 @@ class CSParser(BaseParser):
                     caller_id, class_id, target_name, receiver_name="this"
                 )
 
-    # ==========================================
-    # POST PROCESSING
-    # ==========================================
     def post_process(self, graph_builder):
         nodes = graph_builder.get_nodes()
         edges = graph_builder.get_edges()
@@ -441,10 +420,9 @@ class CSParser(BaseParser):
             new_src = merge_map.get(src, src)
             new_trg = merge_map.get(trg, trg)
 
-            # Kikeressük a forrás node-ot, hogy lássuk a típusát
             src_node = next((n for n in nodes if n["id"] == new_src), {})
 
-            # Csak akkor lesz implements, ha a forrás NEM interface
+            # Only implements if the parent is not interface
             if (
                 label == "inherits"
                 and new_trg in interface_ids
@@ -486,9 +464,6 @@ class CSParser(BaseParser):
 
         return merge_map, nodes_to_remove
 
-    # ==========================================
-    # UTILITIES
-    # ==========================================
     def _find_class_by_name(self, name: str) -> str | None:
         for node in self._collected_nodes:
             if node.get("name") == name and node.get("type") in (
@@ -546,7 +521,6 @@ class CSParser(BaseParser):
         arg_count: int | None = None,
         is_new: bool = False,
     ):
-        """Handle C# implicit `this` calls and overload-aware unresolved IDs."""
         self_keywords = ("this", "self")
         super_keywords = ("super", "base")
         arg_str = str(arg_count) if arg_count is not None else "UNKNOWN"
@@ -574,7 +548,6 @@ class CSParser(BaseParser):
         self._graph_edges.add((caller_id, target_id, "calls"))
 
     def _extract_variable_name_from_declaration(self, node: Node) -> str | None:
-        """Extract the first declared variable/event name from a declaration node."""
         if not node:
             return None
 

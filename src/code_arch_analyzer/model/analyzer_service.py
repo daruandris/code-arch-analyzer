@@ -11,12 +11,7 @@ from code_arch_analyzer.model.constants import DEFAULT_EXCLUDES, SUPPORTED_EXTEN
 from code_arch_analyzer.persistence.github_downloader import GithubDownloader
 from code_arch_analyzer.model.error import AnalysisError
 
-# ==========================================
-# WORKER METHODS
-# ==========================================
-
-
-def _parse_file_worker(full_path: str, base_path: str, ext: str) -> dict | None:
+def worker(full_path: str, base_path: str, ext: str) -> dict | None:
     fs = FileSystem()
     factory = ParserFactory(fs)
     parser = factory.get_parser(ext)
@@ -39,10 +34,6 @@ def _parse_file_worker(full_path: str, base_path: str, ext: str) -> dict | None:
 
 
 class AnalyzerService:
-    # ==========================================
-    # INIT & SETUP
-    # ==========================================
-
     def __init__(self, max_workers: int | None = None):
         self.max_workers = max_workers
         self._file_system = FileSystem()
@@ -65,10 +56,6 @@ class AnalyzerService:
     def _report(self, pct: int, msg: str):
         if hasattr(self, "_event_callback") and self._event_callback:
             self._event_callback({"type": "progress", "progress": pct, "message": msg})
-
-    # ==========================================
-    # PUBLIC METHODS
-    # ==========================================
 
     def analyze_project(
         self,
@@ -122,10 +109,6 @@ class AnalyzerService:
                 path, include, exclude, use_ai, ai_provider, ai_model, ai_api_key
             )
 
-    # ==========================================
-    # CORE ANALYSIS PIPELINE
-    # ==========================================
-
     def _run_analysis(
         self,
         path: str,
@@ -148,35 +131,35 @@ class AnalyzerService:
         if not files_to_scan:
             return self._generate_graph_stream()
 
-        # Duplikációs elemzés indítása a háttérben
+        # code duplication detection in another zhread
         with ThreadPoolExecutor(max_workers=1) as dup_executor:
             dup_future = dup_executor.submit(
                 self._duplication_analyzer.analyze, files_to_scan
             )
 
-            # Phase 1: Statikus elemzés (5-40%)
+            #parsing (5-40%)
             self._report(5, "Starting static code analysis...")
             self._scan_and_parse(files_to_scan, path)
 
-            # Phase 2: Élek feloldása (40-60%)
+            #resolve edges(40-60%)
             self._resolve_edges(path)
 
-            # Phase 3: AI elemzés (Edges) (60-65%)
+            #detecting endges and entry points with ai(60-65%)
             self._run_ai_analysis(
                 path, include, exclude, use_ai, ai_provider, ai_model, ai_api_key
             )
 
-            # Duplikációs eredmények lekérése (max 60 mp várakozás)
+            # waiting for duplicate detection results
             self._report(65, "Waiting for duplication detection...")
             try:
                 dup_result = dup_future.result(timeout=60)
             except Exception:
                 dup_result = None
 
-            # Phase 4: Architektúra kiértékelés és AI Validáció (65-80%)
+            # Evaluating metrics, rules, antipatterns(65-80%)
             self._evaluate_metrics(use_ai, dup_result)
 
-            # Phase 5: JSON stream (80%)
+            #Stream json (80%)
             return self._generate_graph_stream()
 
     def _resolve_edges(self, path: str):
@@ -253,7 +236,6 @@ class AnalyzerService:
             evaluator = Evaluator(self._graph_builder.get_igraph())
             evaluator.evaluate(use_ai, progress_callback=self._report)
 
-            # AI FD Validáció, ha engedélyezve van
             if use_ai and self._ai_manager:
                 self._report(75, "Validating Functional Decomposition with AI...")
                 self._validate_fd_with_ai(evaluator)
@@ -282,14 +264,12 @@ class AnalyzerService:
             ) from e
 
     def _validate_fd_with_ai(self, evaluator: Evaluator):
-        """Kinyeri a gyanúsítottakat az Evaluator-ból, validáltatja, majd visszaszűri az eredményeket."""
         fd_details = evaluator._node_antipattern_details.get(
             "AntiPattern_FunctionalDecomp", []
         )
         if not fd_details:
             return
 
-        # 1. Payload összeállítása az AI Manager számára
         suspects_for_ai = []
         for detail in fd_details:
             if not detail.get("node_ids"):
@@ -307,13 +287,12 @@ class AnalyzerService:
                 }
             )
 
-        # 2. LLM hívás a már aktív sessionön keresztül
+        # using session from the edgea and antipatterns detection
         if suspects_for_ai:
             confirmed_frontend_ids = (
                 self._ai_manager.validate_functional_decompositions(suspects_for_ai)
             )
 
-            # 3. Szűrés: Csak azokat tartjuk meg, amiket az AI megerősített
             confirmed_node_indices = []
             filtered_details = []
 
@@ -325,7 +304,6 @@ class AnalyzerService:
                     confirmed_node_indices.append(node_idx)
                     filtered_details.append(detail)
 
-            # Felülírjuk az Evaluator listáit a tisztított adatokkal
             evaluator._node_antipattern_occurrences["AntiPattern_FunctionalDecomp"] = (
                 confirmed_node_indices
             )
@@ -344,10 +322,6 @@ class AnalyzerService:
                 stage="graph_export",
                 details=str(e),
             ) from e
-
-    # ==========================================
-    # GRAPH PROCESSING
-    # ==========================================
 
     def _infer_source_module_id(self, node: dict, rel_path: str) -> str:
         explicit_module_id = node.get("module_id")
@@ -403,10 +377,6 @@ class AnalyzerService:
         for source, target, label in result.get("edges", []):
             self._graph_builder.add_edge(source, target, label)
 
-    # ==========================================
-    # PARSING & SCANNING
-    # ==========================================
-
     def _scan_and_parse(self, files_to_scan: list, path: str):
         total_files = len(files_to_scan)
         if not total_files:
@@ -416,10 +386,11 @@ class AnalyzerService:
         else:
             self._parse_asynchronously(files_to_scan, path, total_files)
 
+    # for little files in integration tests its less time
     def _parse_synchronously(self, files_to_scan: list, path: str, total_files: int):
         for processed, full_path in enumerate(files_to_scan, start=1):
             ext = self._file_system.get_extension(full_path)
-            result = _parse_file_worker(full_path, path, ext)
+            result = worker(full_path, path, ext)
             self._process_parsed_result(result, processed, total_files)
 
     def _parse_asynchronously(self, files_to_scan: list, path: str, total_files: int):
@@ -427,7 +398,7 @@ class AnalyzerService:
             future_to_file = {}
             for full_path in files_to_scan:
                 ext = self._file_system.get_extension(full_path)
-                future = executor.submit(_parse_file_worker, full_path, path, ext)
+                future = executor.submit(worker, full_path, path, ext)
                 future_to_file[future] = full_path
 
             for processed, future in enumerate(as_completed(future_to_file), start=1):
@@ -437,8 +408,7 @@ class AnalyzerService:
         self, result: dict | None, processed: int, total_files: int
     ):
         if processed % max(1, total_files // 20) == 0 or processed == total_files:
-            current_pct = 5 + int((processed / total_files) * 35)
-            self._report(current_pct, f"Parsing files ({processed}/{total_files})")
+            self._report(5 + int((processed / total_files) * 35), f"Parsing files ({processed}/{total_files})")
 
         if not result:
             return

@@ -14,13 +14,6 @@ class _GraphSignature:
 
 
 class GraphIndex:
-    """
-    Shared, cache-heavy read-only index for evaluator metrics.
-
-    The index assumes the graph topology (vertices + edges) is stable while the
-    evaluator runs. Vertex/graph attributes may still change freely.
-    """
-
     def __init__(self, graph: ig.Graph):
         self.graph = graph
         self.signature = _GraphSignature(graph.vcount(), graph.ecount())

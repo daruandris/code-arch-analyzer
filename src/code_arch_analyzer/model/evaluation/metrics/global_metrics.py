@@ -1,23 +1,10 @@
 import igraph as ig
-
 from code_arch_analyzer.model.evaluation.config import CONFIG
 from code_arch_analyzer.model.evaluation.graph_utils import get_module_category
 from code_arch_analyzer.model.evaluation.metrics.base_metric import GlobalMetric
 
-
-# ==========================================
-# UTILITIES
-# ==========================================
-
-
 def _get_module_of_node(metric: GlobalMetric, node_id: int) -> int | None:
     return metric.graph_index.get_enclosing_module(node_id)
-
-
-# ==========================================
-# COMPLEXITY & COST METRICS
-# ==========================================
-
 
 class PCMetric(GlobalMetric):
     def calculate(self) -> float | None:
@@ -114,12 +101,6 @@ class ClustCostMetric(GlobalMetric):
                 clc += n**lam
 
         return float(clc)
-
-
-# ==========================================
-# MODULARITY & COHESION METRICS
-# ==========================================
-
 
 class MQMetric(GlobalMetric):
     def calculate(self) -> float | None:
@@ -260,12 +241,6 @@ class QMetric(GlobalMetric):
 
     def _get_module_of(self, node_id: int) -> int | None:
         return self.graph_index.get_enclosing_module(node_id)
-
-
-# ==========================================
-# GRAPH STRUCTURE & DECOUPLING METRICS
-# ==========================================
-
 
 class DegeneracyMetric(GlobalMetric):
     def calculate(self) -> float | None:

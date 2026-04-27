@@ -5,16 +5,6 @@ _QUERY_CACHE = {}
 
 
 class BaseParser(ABC):
-    """Base class for all language-specific static parsers.
-
-    The base class owns the mutable parsing state, provides a few shared indexing
-    helpers, and standardises how raw tree-sitter matches are translated into the
-    graph model used by the rest of the application.
-    """
-
-    # ==========================================
-    # INIT & MAIN PIPELINE
-    # ==========================================
     def __init__(self, file_system):
         self._file_system = file_system
         self._language = None
@@ -29,11 +19,6 @@ class BaseParser(ABC):
         self._ts_id_to_graph_id = {}
 
     def analyze_file(self, path: str, code: str) -> dict | None:
-        """Parse a single source file and return raw graph nodes and edges.
-
-        A parser instance is reused across files in normal execution, therefore the
-        method must fully reset the temporary state before analysing a new file.
-        """
         if not self._language or not self._parser or not code:
             return None
 
@@ -69,7 +54,6 @@ class BaseParser(ABC):
         return "unknown"
 
     def _clean_final_nodes(self, node_language: str) -> list[dict]:
-        """Remove raw tree-sitter references and attach a language tag."""
         final_nodes = []
         for n in self._graph_nodes:
             node_copy = n.copy()
@@ -86,16 +70,7 @@ class BaseParser(ABC):
         self._process_calls(tree)
         self._process_references(tree)
 
-    # ==========================================
-    # CENTRAL NODE REGISTRATION
-    # ==========================================
     def _register_node(self, node: dict):
-        """Register a collected node in all temporary indexes.
-
-        Child parsers should always call this helper instead of directly mutating
-        the lookup tables. Keeping the registration logic central makes later ID
-        rewrites and refactors much safer.
-        """
         self._collected_nodes.append(node)
 
         node_id = node.get("id")
@@ -114,13 +89,6 @@ class BaseParser(ABC):
             self._ts_id_to_graph_id[ts_node.id] = node_id
 
     def _rebuild_node_indexes(self):
-        """Rebuild the internal node indexes after node IDs were rewritten.
-
-        Some parsers, especially the C/C++ parser, update IDs after the initial
-        node collection phase (for example to append overload arity information).
-        Once an ID changes, every O(1) lookup table must be rebuilt, otherwise
-        later parent/child and self/super resolution will silently use stale IDs.
-        """
         self._nodes_by_id = {}
         self._nodes_by_name = {}
         self._ts_id_to_graph_id = {}
@@ -141,9 +109,6 @@ class BaseParser(ABC):
             if ts_node:
                 self._ts_id_to_graph_id[ts_node.id] = node_id
 
-    # ==========================================
-    # ABSTRACT DEFINITIONS & HOOKS
-    # ==========================================
     def _custom_pre_edges(self):
         pass
 
@@ -169,9 +134,6 @@ class BaseParser(ABC):
     def post_process(self, graph_builder):
         pass
 
-    # ==========================================
-    # HELPER METHODS
-    # ==========================================
     def _load_query(self, filename: str) -> str:
         if filename in _QUERY_CACHE:
             return _QUERY_CACHE[filename]
@@ -348,7 +310,6 @@ class BaseParser(ABC):
         return parent_id
 
     def _get_short_name(self, name: str) -> str:
-        """Return the display/base name from a potentially qualified backend name."""
         if not name:
             return name
         for sep in ("::", "."):
@@ -356,52 +317,37 @@ class BaseParser(ABC):
                 return name.rsplit(sep, maxsplit=1)[-1]
         return name
 
-    # ==========================================
-    # METRICS CALCULATION
-    # ==========================================
     def _calculate_cyclomatic_complexity(self, ts_node) -> int:
-        """
-        Kiszámolja a ciklomatikus komplexitást az AST bejárásával.
-        Minden támogatott nyelv (Python, Java, C#, C++, JS/TS) Tree-sitter
-        elágazási és iterációs csomópontjait ismeri.
-        """
         if not ts_node:
             return 1
 
-        # Kimerítő halmaz az összes támogatott nyelv Tree-sitter csomópontjaira
+        #branching types across all the languages
         branching_types = {
-            # --- Feltételes elágazások ---
             "if_statement",
-            "elif_clause",  # Python
-            # --- Ciklusok ---
+            "elif_clause",
             "for_statement",
-            "enhanced_for_statement",  # Java
-            "foreach_statement",  # C#
-            "for_in_statement",  # JS/TS
-            "for_of_statement",  # JS/TS
+            "enhanced_for_statement",
+            "foreach_statement",
+            "for_in_statement",
+            "for_of_statement",
             "while_statement",
-            "do_statement",  # C/C++, Java, C#, JS/TS
-            # --- Switch és Match esetek ---
-            # Magát a switch-et nem számoljuk, csak a case-eket, mert azok az utak!
-            "case_statement",  # C/C++, Java, JS/TS
-            "switch_case",  # JS/TS
-            "case_clause",  # Python (match/case)
-            "switch_expression_arm",  # C# (új típusú switch)
-            "case_switch_label",  # C#
-            # --- Kivételkezelés ---
-            "catch_clause",  # Java, C++, C#, JS/TS
-            "except_clause",  # Python
-            # --- Ternary / Feltételes kifejezések ---
-            "conditional_expression",  # C/C++, C#, JS/TS
-            "ternary_expression",  # Java
-            # --- Logikai operátorok és rövidzárak (Short-circuiting) ---
+            "do_statement",
+            "case_statement",
+            "switch_case",
+            "case_clause",
+            "switch_expression_arm",
+            "case_switch_label",
+            "catch_clause",
+            "except_clause",
+            "conditional_expression",
+            "ternary_expression",
             "&&",
             "||",
             "and",
             "or",
-            "??",  # Null-coalescing (C#, JS/TS)
+            "??",
             "and_pattern",
-            "or_pattern",  # Python 3.10+ és C# pattern matching
+            "or_pattern",
         }
 
         cc = 1
@@ -409,29 +355,20 @@ class BaseParser(ABC):
 
         while stack:
             current = stack.pop()
-
-            # 1. Közvetlen típus egyezés (pl. if_statement, for_statement)
             if current.type in branching_types:
                 cc += 1
 
-            # 2. Bináris / logikai kifejezések vizsgálata (ahol az operátor a lényeg)
             elif current.type in (
                 "binary_expression",
                 "boolean_operator",
                 "coalescing_expression",
             ):
-                # Próbáljuk kinyerni az operátort dedikált mezőként
                 operator_node = current.child_by_field_name("operator")
                 if operator_node and operator_node.type in branching_types:
                     cc += 1
                 else:
-                    # Néhány Tree-sitter grammar (pl. C/C++, régebbi JS) név nélküli
-                    # (anonymous) tokenként tárolja magát az operátort, pl: "&&"
                     for child in current.children:
                         if not child.is_named and child.type in branching_types:
                             cc += 1
-
-            # Gyermekek verembe rakása a mélységi bejáráshoz (DFS)
             stack.extend(current.children)
-
         return cc

@@ -5,9 +5,6 @@ from code_arch_analyzer.model.parsers.base_parser import BaseParser
 
 
 class CPPParser(BaseParser):
-    # ==========================================
-    # INIT
-    # ==========================================
     def __init__(self, file_system):
         super().__init__(file_system)
         self._language = Language(tscpp.language())
@@ -18,12 +15,8 @@ class CPPParser(BaseParser):
             self._query = Query(self._language, query_str)
 
     def _custom_pre_edges(self):
-        """Normalize overload IDs before edge construction starts."""
         self._resolve_overloads()
 
-    # ==========================================
-    # SCOPE & NAME UTILITIES
-    # ==========================================
     def _get_parent_scopes(self, ts_node):
         if ts_node is None:
             return []
@@ -78,7 +71,6 @@ class CPPParser(BaseParser):
         return node.text.decode("utf8")
 
     def _find_declarator_name(self, n):
-        """Recursive helper extracted from _get_node_name to avoid nested functions."""
         if not n:
             return None
 
@@ -96,26 +88,22 @@ class CPPParser(BaseParser):
         return None
 
     def _get_cpp_visibility(self, ts_node) -> str:
-        """Kikeresi a C++ specifikus láthatósági blokkot (public:, private:, protected:)."""
         current = ts_node.prev_sibling
         while current:
             if current.type == "access_specifier":
                 return current.text.decode("utf8").replace(":", "").strip()
             current = current.prev_sibling
 
-        # Ha nem találtunk specifikátort, a szülő típusa dönt
+        # if cannot decide, the parent decide
         parent = ts_node.parent
         if parent and parent.type == "field_declaration_list":
             class_node = parent.parent
             if class_node and class_node.type == "struct_specifier":
-                return "public"  # C++ struct alapból public
-            return "private"  # C++ class alapból private
+                return "public"  # C++ struct  public
+            return "private"  # C++ class  private
 
-        return "public"  # Globális függvények
+        return "public"  # global funcs
 
-    # ==========================================
-    # NODE PROCESSING
-    # ==========================================
     def _process_nodes(self, tree):
         if not self._query:
             return
@@ -139,7 +127,6 @@ class CPPParser(BaseParser):
                     self._handle_matched_node(tag, node, processed_ids)
 
     def _handle_matched_node(self, tag: str, node, processed_ids: set):
-        """Processes a single matched TS node and extracts its details for the graph."""
         name = self._get_node_name(node)
         details = self._create_node_details(tag, node, name)
 
@@ -172,7 +159,6 @@ class CPPParser(BaseParser):
     def _assign_node_id(
         self, details: dict, node, fqn: str, class_scope: str | None, name: str
     ):
-        """Calculates and assigns the correct ID format based on node type and scope."""
         if details["type"] in ("class", "abstractclass", "interface"):
             details["id"] = f"class_{fqn}"
         elif details["type"] == "import":
@@ -211,7 +197,6 @@ class CPPParser(BaseParser):
                 return None
             details = {"name": name, "type": mapping[tag]}
 
-            # --- ÚJ: CC és Láthatóság függvényekre/metódusokra ---
             if mapping[tag] in ("function", "method"):
                 details["CC"] = self._calculate_cyclomatic_complexity(node)
                 details["visibility"] = self._get_cpp_visibility(node)
@@ -231,12 +216,6 @@ class CPPParser(BaseParser):
         return None
 
     def _is_global_or_namespace_declaration(self, ts_node) -> bool:
-        """Return True only for declarations that belong to file or namespace scope.
-
-        C and C++ surface many declarations through the same grammar nodes. This
-        guard prevents local variables and class members from being emitted as
-        module-level attributes when we capture generic declarations in queries.
-        """
         current = ts_node.parent
         while current:
             if current.type in (
@@ -300,14 +279,6 @@ class CPPParser(BaseParser):
         return heritage
 
     def _resolve_overloads(self):
-        """Append parameter count to method/function IDs to disambiguate overloads.
-
-        The parser initially creates IDs before it knows whether another function
-        with the same base name exists in the same scope. Once all nodes were
-        collected we rewrite only the conflicting IDs and then rebuild the base
-        parser's lookup indexes so later parent/self resolution does not keep
-        stale references.
-        """
         id_map = {}
         changed_ids = False
 
@@ -353,9 +324,6 @@ class CPPParser(BaseParser):
         if changed_ids:
             self._rebuild_node_indexes()
 
-    # ==========================================
-    # EDGE BUILDING
-    # ==========================================
     def _build_edges(self):
         extra_nodes = []
         namespaces_created = set()
@@ -371,7 +339,6 @@ class CPPParser(BaseParser):
         self._graph_nodes.extend(extra_nodes)
 
     def _check_if_file_module_needed(self) -> bool:
-        """Determines if a file-level module is needed (i.e. code exists outside namespaces)."""
         top_level_types = ("class", "abstractclass", "interface", "function")
         has_namespaces = False
 
@@ -388,7 +355,6 @@ class CPPParser(BaseParser):
         return not has_namespaces
 
     def _determine_file_alias(self, file_module_needed: bool) -> str:
-        """If file module is skipped, assign imports to the first discovered namespace."""
         file_alias_id = self._module_name
         if not file_module_needed:
             top_level_types = ("class", "abstractclass", "interface", "function")
@@ -402,7 +368,6 @@ class CPPParser(BaseParser):
     def _route_node_edges(
         self, node, file_module_needed, file_alias_id, namespaces_created, extra_nodes
     ):
-        """Processes an individual node to build its parent-child containment and inheritance edges."""
         if node["type"] == "module":
             if node["id"] != self._module_name or file_module_needed:
                 self._graph_nodes.append(node)
@@ -473,9 +438,6 @@ class CPPParser(BaseParser):
                 return node["id"]
         return None
 
-    # ==========================================
-    # CALLS & REFERENCES
-    # ==========================================
     def _process_calls(self, tree):
         if not self._query:
             return
@@ -587,7 +549,7 @@ class CPPParser(BaseParser):
                         class_id = prefix
 
                 if class_id:
-                    # Inside a class: might be inherited or implicit 'this'
+                    # Inside a class, might be inherited or implicit 'this'
                     self._add_unresolved_reference(
                         caller_id, class_id, target_name, receiver_name="this"
                     )
@@ -613,11 +575,7 @@ class CPPParser(BaseParser):
 
         return False
 
-    # ==========================================
-    # POST PROCESSING
-    # ==========================================
     def post_process(self, graph_builder):
-        """Merges matching C/C++ header and source files into logical modules."""
         nodes = graph_builder.get_nodes()
         edges = graph_builder.get_edges()
 
@@ -652,16 +610,6 @@ class CPPParser(BaseParser):
         graph_builder.set_edges(new_edges)
 
     def _compute_cpp_merges(self, nodes: list) -> tuple:
-        """Compute safe post-processing merges for C/C++ graphs.
-
-        Two independent merge families exist here:
-        1. extclass -> real class/interface/abstractclass merges, which must stay
-            language-local to avoid accidental cross-language binding by short name;
-        2. physical file modules (.cpp/.hpp/.c/.h) -> logical base module merges.
-
-        The second family remains path-based and language-agnostic inside the C/C++
-        parser domain, while the first must enforce same-language matching.
-        """
         class_nodes = {}
 
         for node in nodes:

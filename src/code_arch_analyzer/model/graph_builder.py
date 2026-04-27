@@ -8,30 +8,19 @@ from code_arch_analyzer.model.constants import (
 
 
 class GraphBuilder:
-    # ==========================================
-    # INIT & INTERNAL BUFFERING
-    # ==========================================
-
     def __init__(self):
         self._nodes: Dict[str, Dict[str, Any]] = {}
         self._edges: Dict[Tuple[str, str, str], int] = {}
         self._igraph = None
 
     def get_igraph(self) -> ig.Graph:
-        """
-        Létrehozza az igraph objektumot bulk beszúrással.
-        Ezt csak a legvégén hívja meg az Evaluator, így elkerüljük az I/O overheadet.
-        """
         g = ig.Graph(directed=True)
         node_list = list(self._nodes.values())
 
         if not node_list:
             return g
 
-        # 1. Bulk Vertex Insertion
         g.add_vertices(len(node_list))
-
-        # 2. Bulk Attribute Assignment (villámgyors lista művelet az igraph-ban)
         all_keys = set()
         for n in node_list:
             all_keys.update(n.keys())
@@ -39,7 +28,6 @@ class GraphBuilder:
         for k in all_keys:
             g.vs[k] = [n.get(k, None) for n in node_list]
 
-        # 3. Bulk Edge Insertion
         id_to_idx = {n["id"]: i for i, n in enumerate(node_list)}
         edge_tuples = []
         labels = []
@@ -60,7 +48,6 @@ class GraphBuilder:
         return g
 
     def _cleanup_unresolved_vertices(self) -> None:
-        """Eltávolítja az UNRESOLVED node-okat és az izolált unknown node-okat a memóriából."""
         degrees = {nid: 0 for nid in self._nodes}
         for src, trg, _ in self._edges:
             degrees[src] = degrees.get(src, 0) + 1
@@ -84,10 +71,6 @@ class GraphBuilder:
             for (src, trg, label), weight in self._edges.items()
             if src not in to_delete and trg not in to_delete
         }
-
-    # ==========================================
-    # NODE MANAGEMENT
-    # ==========================================
 
     def add_node(self, node_id: str, node_type: str, **kwargs) -> None:
         if node_type not in VALID_NODE_TYPES:
@@ -113,10 +96,6 @@ class GraphBuilder:
 
     def iter_nodes(self):
         yield from self._nodes.values()
-
-    # ==========================================
-    # EDGE MANAGEMENT
-    # ==========================================
 
     def add_edge(self, src: str, trg: str, label: str, weight: int = 1) -> None:
         if label not in VALID_EDGE_TYPES:
@@ -160,12 +139,7 @@ class GraphBuilder:
         for (src, trg, label), weight in self._edges.items():
             yield (src, trg, label, weight)
 
-    # ==========================================
-    # GRAPH EXPORT & STREAMING
-    # ==========================================
-
     def build_graph_stream(self, batch_size: int = 2000):
-        """Natív Python objektumok streamelése (Nincs igraph konverziós lassulás)"""
         import_node_ids = {
             nid for nid, node in self._nodes.items() if node.get("type") == "import"
         }
@@ -205,16 +179,7 @@ class GraphBuilder:
         if batch:
             yield {"elements": batch}
 
-    # ==========================================
-    # GRAPH TRANSFORMATIONS
-    # ==========================================
-
     def collapse_passthrough_modules(self) -> None:
-        """
-        Iteratively finds and merges 'passthrough' modules.
-        A passthrough module is one that contains exactly one other module and nothing else.
-        It merges the parent into the child to simplify the structural graph.
-        """
         while True:
             merged_something = False
 
@@ -242,7 +207,7 @@ class GraphBuilder:
                     if child_node and child_node.get("type") == "module":
                         self._merge_passthrough_module(nid, child_id)
                         merged_something = True
-                        break  # Break out to restart with fresh edges
+                        break
 
             if not merged_something:
                 break
@@ -259,11 +224,10 @@ class GraphBuilder:
         child_label = child_node.get("label", child_name)
         child_node["label"] = f"{parent_label}/{child_label}"
 
-        # Rewire edges efficiently using Python dict comprehension and logic
         new_edges = {}
         for (src, trg, label), weight in self._edges.items():
             if src == parent_id and trg == child_id and label == "contains":
-                continue  # Drop the inner edge
+                continue
 
             new_src = child_id if src == parent_id else src
             new_trg = child_id if trg == parent_id else trg

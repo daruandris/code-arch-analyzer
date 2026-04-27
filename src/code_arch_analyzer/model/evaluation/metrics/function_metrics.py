@@ -3,11 +3,6 @@ import igraph as ig
 from code_arch_analyzer.model.evaluation.config import CONFIG
 from code_arch_analyzer.model.evaluation.metrics.base_metric import NodeMetric
 
-# ==========================================
-# COMPLEXITY & COUPLING METRICS
-# ==========================================
-
-
 class FOMetric(NodeMetric):
     def calculate(self, vertex_id: int) -> float | None:
         if self.graph_index.vertex_types[vertex_id] not in ("function", "method"):
@@ -77,12 +72,6 @@ class ClustCoefMetric(NodeMetric):
 
         cc_v = (2.0 * e_n) / (k_v * (k_v - 1))
         return float(cc_v)
-
-
-# ==========================================
-# CENTRALITY METRICS
-# ==========================================
-
 
 class FunctionNRMetric(NodeMetric):
     def __init__(self, graph: ig.Graph):

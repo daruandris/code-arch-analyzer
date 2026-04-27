@@ -7,35 +7,26 @@ from code_arch_analyzer.model.constants import STRUCTURAL_NODE_TYPES
 
 
 class AIManager:
-    # ==========================================
-    # INIT
-    # ==========================================
     def __init__(self, ai_client: BaseAIClient, file_system: FileSystem):
         self._ai_client = ai_client
         self._file_system = file_system
 
-    # ==========================================
-    # CONTEXT & PROMPT PREPARATION
-    # ==========================================
     def _load_prompt(self, filename: str) -> str:
-        # A mappaszerkezetedtől függően frissítsd a path-t, ha szükséges!
         content = self._file_system.read_file(f"prompts/{filename}")
         if not content:
-            # Ha esetleg máshol vannak a promptok:
             content = self._file_system.read_file(filename)
         return content
 
     def initialize_session(
         self, graph_builder: GraphBuilder, project_path: str, include=None, exclude=None
     ):
-        """Első lépés: Betölti a kontextust egy stateful sessionbe."""
-        print("[AI MANAGER] Inicializáljuk a hosszan tartó LLM Session-t...")
+        print("[AI MANAGER] Initializing session...")
         system_prompt = self._load_prompt("edge_finding_system.txt")
         self._active_session = self._ai_client.start_chat_session(
             system_prompt, project_path
         )
 
-        # Felépítjük a fát
+        #building the tree
         tree_structure = self._build_directory_tree_string(
             project_path, include, exclude
         )
@@ -56,11 +47,9 @@ class AIManager:
     def discover_edges(
         self, graph_builder: GraphBuilder, full_context_prompt: str
     ) -> None:
-        """Kikeresi a rejtett kapcsolatokat a betáplált kontextus alapján."""
         if not self._active_session:
-            raise ValueError("Az AI session nincs inicializálva!")
+            raise ValueError("AI session isnt initialized!")
 
-        print("[AI MANAGER] Szemantikus élek és belépési pontok keresése...")
         response = self._ai_client.send_message(
             self._active_session, full_context_prompt
         )
@@ -70,20 +59,17 @@ class AIManager:
         self._apply_entry_points(parsed.get("entry_points", []), graph_builder)
 
     def validate_functional_decompositions(self, suspects: list[dict]) -> set[str]:
-        """A korábban megnyitott sessionben validáltatja a gyanús osztályokat."""
         if not suspects or not self._active_session:
             return set()
 
         print(
-            f"[AI MANAGER] {len(suspects)} Functional Decomposition gyanúsított validálása az LLM-mel..."
+            f"[AI MANAGER] {len(suspects)} Functional Decomposition suspect validating with LLM"
         )
 
         prompt_template = self._load_prompt("fd_validation_user.txt")
         suspects_json = json.dumps(suspects, indent=2)
         user_prompt = prompt_template.replace("{suspects}", suspects_json)
-        print(
-            "[AI MANAGER] Várakozás az LLM válaszára (a kódolvasások miatt ez eltarthat egy ideig)..."
-        )
+
         response = self._ai_client.send_message(self._active_session, user_prompt)
 
         clean_response = (
@@ -93,7 +79,7 @@ class AIManager:
         confirmed = set(parsed.get("confirmed_node_ids", []))
 
         print(
-            f"[AI MANAGER] Sikeres validáció! Az LLM {len(confirmed)} igazi Functional Decomposition-t hagyott jóvá a {len(suspects)} gyanúsítottból."
+            f"[AI MANAGER] Validation succed! LLM {len(confirmed)} Functional Decomposition accepted from {len(suspects)} suspect."
         )
         return set(parsed.get("confirmed_node_ids", []))
 
@@ -120,15 +106,11 @@ class AIManager:
             raise ValueError(f"Prompt file missing or empty: {filename}")
         return content
 
-    # ==========================================
-    # RESULT PROCESSING
-    # ==========================================
-
     def _apply_edges(self, edges: list, graph_builder: GraphBuilder) -> None:
         if not edges:
             return
 
-        print(f"[AI MANAGER] Successfully detected {len(edges)} semantic edge(s)!")
+        print(f"[AI MANAGER] Successfully detected {len(edges)} semantic edges")
         for edge in edges:
             src, trg, edge_type, reason = (
                 edge.get("source_id"),
@@ -147,7 +129,7 @@ class AIManager:
         if not entry_points:
             return
 
-        print(f"[AI MANAGER] Successfully detected {len(entry_points)} entry point(s)!")
+        print(f"[AI MANAGER] Successfully detected {len(entry_points)} entry points")
         for ep in entry_points:
             node_id, reason = ep.get("node_id"), ep.get("reason", "No reason provided")
 

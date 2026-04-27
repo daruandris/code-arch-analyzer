@@ -16,7 +16,6 @@ class Evaluator:
         self.graph_index = get_graph_index(graph)
         self.score_calculator = ScoreCalculator(graph)
 
-        # Registry-ből töltjük be a komponenseket
         self.node_metrics = EvaluationRegistry.get_node_metrics(graph)
         self.global_metrics = EvaluationRegistry.get_global_metrics(graph)
         self.rules = EvaluationRegistry.get_rules(graph)
@@ -251,7 +250,6 @@ class Evaluator:
                 rule_name, []
             )
 
-            # JAVÍTÁS: Itt lekezeltük az igraph gráf szintű attribútum hívását!
             passed = (
                 self.graph[f"{rule_name}_passed"]
                 if f"{rule_name}_passed" in self.graph.attributes()

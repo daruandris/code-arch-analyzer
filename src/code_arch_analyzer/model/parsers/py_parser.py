@@ -4,11 +4,6 @@ from code_arch_analyzer.model.parsers.base_parser import BaseParser
 
 
 class PYParser(BaseParser):
-    """Python parser with lightweight semantic classification for classes and globals."""
-
-    # ==========================================
-    # INIT
-    # ==========================================
     def __init__(self, file_system):
         super().__init__(file_system)
         self._language = Language(tspython.language())
@@ -25,9 +20,6 @@ class PYParser(BaseParser):
             "abstractmethod",
         }
 
-    # ==========================================
-    # NODE PROCESSING
-    # ==========================================
     def _process_nodes(self, tree):
         if not self._query:
             return
@@ -109,10 +101,8 @@ class PYParser(BaseParser):
             name = name_node.text.decode("utf8") if name_node else "UnknownFunction"
             node_type = "method" if self._is_method(node) else "function"
 
-            # --- ÚJ: CC és Láthatóság ---
             cc = self._calculate_cyclomatic_complexity(node)
 
-            # Pythonban a _ kezdetűek privátak, kivéve a varázsmetódusokat (pl. __init__)
             is_public = not name.startswith("_") or (
                 name.startswith("__") and name.endswith("__")
             )
@@ -121,8 +111,8 @@ class PYParser(BaseParser):
             return {
                 "name": name,
                 "type": node_type,
-                "CC": cc,  # Ciklomatikus Komplexitás
-                "visibility": visibility,  # Láthatóság
+                "CC": cc,
+                "visibility": visibility,
             }
 
         if tag == "decl.attribute":
@@ -147,9 +137,6 @@ class PYParser(BaseParser):
 
         return None
 
-    # ==========================================
-    # IMPORT EXTRACTION
-    # ==========================================
     def _extract_import(self, node: Node) -> dict | None:
         if node.type == "import_statement":
             return self._extract_regular_import(node)
@@ -215,9 +202,6 @@ class PYParser(BaseParser):
             "imported_names": names,
         }
 
-    # ==========================================
-    # HERITAGE & CLASS TYPING
-    # ==========================================
     def _extract_heritage(self, node: Node) -> list:
         heritage = []
         args_node = node.child_by_field_name("superclasses")
@@ -234,14 +218,6 @@ class PYParser(BaseParser):
         return heritage
 
     def _determine_class_type(self, node: Node, heritage: list) -> str:
-        """Classify a Python class as concrete, abstract, or interface-like.
-
-        The tricky case is mixed inheritance. A class implementing a `Protocol`
-        should not itself become an interface if it also extends a concrete or
-        abstract base class and contains real behaviour. Therefore Protocol-based
-        classification is only promoted to `interface` when the class looks like a
-        contract definition rather than an implementation.
-        """
         base_names = [h[1] for h in heritage]
         protocol_bases = [name for name in base_names if self._is_protocol_name(name)]
         concrete_bases = [name for name in base_names if name not in protocol_bases]
@@ -286,7 +262,6 @@ class PYParser(BaseParser):
         return "class"
 
     def _check_if_method_is_empty(self, func_node: Node) -> bool:
-        """Return True for methods that only contain placeholder behaviour."""
         func_body = func_node.child_by_field_name("body")
         if not func_body:
             return False
@@ -298,7 +273,6 @@ class PYParser(BaseParser):
         return name in ("Protocol", "typing.Protocol") or name.endswith(".Protocol")
 
     def _is_local_assignment(self, node: Node) -> bool:
-        """Return True when an assignment is nested inside a function or lambda."""
         current = node.parent
         while current:
             if current.type in ("function_definition", "lambda"):
@@ -308,9 +282,6 @@ class PYParser(BaseParser):
             current = current.parent
         return False
 
-    # ==========================================
-    # EDGE BUILDING
-    # ==========================================
     def _build_edges(self):
         extra_nodes = []
         for node in self._collected_nodes:
@@ -346,9 +317,6 @@ class PYParser(BaseParser):
 
         self._graph_nodes.extend(extra_nodes)
 
-    # ==========================================
-    # CALLS & REFERENCES
-    # ==========================================
     def _process_calls(self, tree):
         if not self._query:
             return
@@ -473,9 +441,6 @@ class PYParser(BaseParser):
                             caller_id, None, target_name, receiver_name=None
                         )
 
-    # ==========================================
-    # UTILITIES
-    # ==========================================
     def _find_class_by_name(self, name: str) -> str | None:
         base_name = name.rsplit(".", maxsplit=1)[-1]
         for node in self._collected_nodes:

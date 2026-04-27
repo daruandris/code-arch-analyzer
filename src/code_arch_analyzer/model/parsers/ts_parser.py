@@ -4,8 +4,6 @@ from tree_sitter import Language, Parser, Query, Node
 
 
 class TSParser(JSParser):
-    """TypeScript parser built on top of the JavaScript implementation."""
-
     def __init__(self, file_system):
         super().__init__(file_system)
         self._language = Language(tstypescript.language_typescript())
@@ -16,13 +14,6 @@ class TSParser(JSParser):
             self._query = Query(self._language, query_str)
 
     def _create_node_details(self, tag: str, node: Node, name: str) -> dict | None:
-        """Extend JS classification with TypeScript-specific declarations.
-
-        The important nuance is that variable declarators split into two families:
-        function-like assignments become `function` nodes, while ordinary module
-        constants must remain `attribute` nodes because they participate in the
-        import/export graph as attribute bindings.
-        """
         if tag == "decl.global_attr":
             if self._is_function_like_assignment(node):
                 return {"name": name, "type": "function"}

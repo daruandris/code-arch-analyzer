@@ -5,10 +5,6 @@ class BridgeController:
     def __init__(self):
         self._window = None
 
-    # ==========================================
-    # DIALOG METHODS
-    # ==========================================
-
     def save_graph_json(self, json_data: str) -> bool:
         if not self._window:
             return False

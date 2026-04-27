@@ -12,12 +12,10 @@ class BaseAIClient(ABC):
 
     @abstractmethod
     def start_chat_session(self, system_prompt: str, project_path: str):
-        """Elindít egy állapottartó beszélgetést."""
         pass
 
     @abstractmethod
     def send_message(self, session, user_prompt: str) -> str:
-        """Üzenetet küld az aktív beszélgetésbe, megőrizve a kontextust."""
         pass
 
 
@@ -37,7 +35,7 @@ class GeminiClient(BaseAIClient):
         )
         if not resolved_api_key:
             raise ValueError(
-                "Az API kulcs nincs megadva, és a környezeti változókban sem található!"
+                "No api key found"
             )
 
         self.client = genai.Client(api_key=resolved_api_key)
@@ -46,16 +44,14 @@ class GeminiClient(BaseAIClient):
         self.current_calls = 0
 
     def _get_read_file_tool(self, project_path: str):
-        """Létrehoz egy eszközt, amit a Gemini futtatni tud a fájlok beolvasására."""
-
+        #tool for the LLM to read files
         def read_file(file_path: str) -> str:
-            """Reads the content of a file from the project."""
             self.current_calls += 1
             if self.current_calls > self.max_tool_calls:
                 return "Error: Maximum tool call limit reached to save tokens."
             full_path = self._file_system.join_path(project_path, file_path)
             print(
-                f"[AI AGENT - Gemini] 📈 Fájl kontextushoz adva ({self.current_calls}): {full_path}"
+                f"[AI AGENT - Gemini] 📈 Reading file ({self.current_calls}): {full_path}"
             )
             content = self._file_system.read_file(full_path)
             return (
@@ -68,18 +64,16 @@ class GeminiClient(BaseAIClient):
         config = types.GenerateContentConfig(
             system_instruction=system_prompt,
             tools=[self._get_read_file_tool(project_path)],
-            temperature=0.0,  # Determinisztikus működés
+            temperature=0.0, # to be deteremenistic
         )
-        # Ez a chat objektum fog emlékezni az előző kérésekre!
         return self.client.chats.create(model=self.model_name, config=config)
 
     def send_message(self, session, user_prompt: str) -> str:
-        self.current_calls = 0  # Tool hívások nullázása körönként
+        self.current_calls = 0  # so that every phase, thers 10 file limit
 
         response = session.send_message(user_prompt)
         text_response = response.text.strip()
 
-        # Tisztítjuk a JSON markdown formázást
         if text_response.startswith("```json"):
             text_response = text_response[7:]
         if text_response.endswith("```"):
