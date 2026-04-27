@@ -1,9 +1,16 @@
+graft src/code_arch_analyzer/controllers
+graft src/code_arch_analyzer/model
+graft src/code_arch_analyzer/persistence
+graft src/code_arch_analyzer/resources
 graft src/code_arch_analyzer/static
 graft src/code_arch_analyzer/templates
-graft src/code_arch_analyzer/queries
-graft src/code_arch_analyzer/analyzer
 
-global-exclude *.pyc
-global-exclude pycache
-exclude venv
-exclude tests
+global-exclude *.py[cod]
+global-exclude __pycache__
+global-exclude *.egg-info
+
+prune tests
+prune venv
+prune .pytest_cache
+prune .ruff_cache
+prune .github
