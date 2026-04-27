@@ -10,6 +10,7 @@ import igraph as ig
 # UTILITIES
 # ==========================================
 
+
 def _frontend_node_id(graph: ig.Graph, vertex_id: int):
     return graph.vs[vertex_id].attributes().get("id", vertex_id)
 

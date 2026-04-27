@@ -44,7 +44,7 @@ function buildGroup(group, metrics, nodeIndex, nodeViolations) {
 		value: metrics?.metrics?.[metricKey] ?? null,
 	}));
 
-    // LETISZTÍTVA: Mivel a backend már mindig {value, baseline} objektumot küld!
+	// LETISZTÍTVA: Mivel a backend már mindig {value, baseline} objektumot küld!
 	const penalties = penaltyKeys.map((penaltyKey) => {
 		const raw = metrics?.penalties?.[penaltyKey] || { value: 0, baseline: 0 };
 		return {
@@ -83,7 +83,9 @@ function buildRule(ruleKey, metrics, nodeIndex, nodeViolations) {
 	const passed = backendRule.passed ?? false;
 	const penaltyValue = backendRule.penalty ?? 0;
 
-	const fallbackIds = passed ? [] : Array.from(nodeViolations.get(ruleKey) || []);
+	const fallbackIds = passed
+		? []
+		: Array.from(nodeViolations.get(ruleKey) || []);
 
 	const highlightSelection =
 		normalizeHighlightSelection(backendRule.highlight) ||
@@ -99,7 +101,9 @@ function buildRule(ruleKey, metrics, nodeIndex, nodeViolations) {
 		affectedNodeIds,
 		affectedNodeLabels: mapNodeLabels(affectedNodeIds, nodeIndex),
 		affectedEdgeCount: Number(
-			backendRule.affected_edge_count ?? highlightSelection?.edgeSpecs?.length ?? 0,
+			backendRule.affected_edge_count ??
+				highlightSelection?.edgeSpecs?.length ??
+				0,
 		),
 		highlightSelection,
 		description: passed
@@ -126,12 +130,15 @@ function buildAntipattern(apKey, metrics, nodeIndex, nodeViolations) {
 		id: apKey,
 		label,
 		violated,
-		riskPercent: backendAp.risk != null ? Number(backendAp.risk) : affectedNodeIds.length,
+		riskPercent:
+			backendAp.risk != null ? Number(backendAp.risk) : affectedNodeIds.length,
 		count: backendAp.count ?? affectedNodeIds.length,
 		affectedNodeIds,
 		affectedNodeLabels: mapNodeLabels(affectedNodeIds, nodeIndex),
 		affectedEdgeCount: Number(
-			backendAp.affected_edge_count ?? highlightSelection?.edgeSpecs?.length ?? 0,
+			backendAp.affected_edge_count ??
+				highlightSelection?.edgeSpecs?.length ??
+				0,
 		),
 		highlightSelection,
 		description: violated
@@ -147,13 +154,28 @@ function normalizeBackendNodeIds(ids) {
 }
 
 function normalizeHighlightSelection(selection) {
-	if (!selection || typeof selection !== "object" || Object.keys(selection).length === 0) return null;
+	if (
+		!selection ||
+		typeof selection !== "object" ||
+		Object.keys(selection).length === 0
+	)
+		return null;
 
-	const nodeIds = normalizeBackendNodeIds(selection.node_ids || selection.nodeIds || []) || [];
-	const edgeSpecs = normalizeBackendEdgeSpecs(selection.edge_specs || selection.edgeSpecs || []);
-	const includeEdgesBetweenNodes = !!(selection.include_edges_between_nodes ?? selection.includeEdgesBetweenNodes);
+	const nodeIds =
+		normalizeBackendNodeIds(selection.node_ids || selection.nodeIds || []) ||
+		[];
+	const edgeSpecs = normalizeBackendEdgeSpecs(
+		selection.edge_specs || selection.edgeSpecs || [],
+	);
+	const includeEdgesBetweenNodes = !!(
+		selection.include_edges_between_nodes ?? selection.includeEdgesBetweenNodes
+	);
 
-	if (nodeIds.length === 0 && edgeSpecs.length === 0 && !includeEdgesBetweenNodes) {
+	if (
+		nodeIds.length === 0 &&
+		edgeSpecs.length === 0 &&
+		!includeEdgesBetweenNodes
+	) {
 		return null;
 	}
 
@@ -166,8 +188,10 @@ function normalizeBackendEdgeSpecs(items) {
 
 	for (const item of items || []) {
 		if (!item || typeof item !== "object") continue;
-		const sourceId = item.source_frontend_id ?? item.source_index ?? item.source_vertex_index;
-		const targetId = item.target_frontend_id ?? item.target_index ?? item.target_vertex_index;
+		const sourceId =
+			item.source_frontend_id ?? item.source_index ?? item.source_vertex_index;
+		const targetId =
+			item.target_frontend_id ?? item.target_index ?? item.target_vertex_index;
 		if (sourceId == null || targetId == null) continue;
 
 		const spec = {

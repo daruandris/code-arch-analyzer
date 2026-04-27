@@ -2,7 +2,10 @@ import math
 
 import igraph as ig
 
-from code_arch_analyzer.model.evaluation.config import CONFIG, MODULE_DEPENDENCY_EDGE_LABELS
+from code_arch_analyzer.model.evaluation.config import (
+    CONFIG,
+    MODULE_DEPENDENCY_EDGE_LABELS,
+)
 from code_arch_analyzer.model.evaluation.graph_index import get_graph_index
 from code_arch_analyzer.model.evaluation.graph_utils import (
     get_module_category,
@@ -199,7 +202,9 @@ class ScoreCalculator:
         return math.log1p(overrun_ratio)
 
     def _metric_uses_criticality(self, metric_name: str) -> bool:
-        return CONFIG["penalties"]["criticality_enabled"]["metrics"].get(metric_name, False)
+        return CONFIG["penalties"]["criticality_enabled"]["metrics"].get(
+            metric_name, False
+        )
 
     def _rule_uses_criticality(self, rule_name: str) -> bool:
         return CONFIG["penalties"]["criticality_enabled"]["rules"].get(rule_name, False)
@@ -313,7 +318,7 @@ class ScoreCalculator:
             return None
 
         avg_cc = sum(valid_cc) / len(valid_cc)
-        #print(f"Average clustcoef: {avg_cc}")
+        # print(f"Average clustcoef: {avg_cc}")
         return max(0.0, min(100.0, (1.0 - (avg_cc * 1.5)) * 100.0))
 
     def calculate_p_lcom4(self) -> float | None:
@@ -343,7 +348,7 @@ class ScoreCalculator:
 
         # 1. Kiszámoljuk a nyers LCOM4 átlagot
         avg_lcom4 = total_lcom4 / valid_count
-        #print(f"Average lcom4: {avg_lcom4}")
+        # print(f"Average lcom4: {avg_lcom4}")
 
         # 2. A teljes gráfra vonatkozó átlagra alkalmazzuk a büntetőfüggvényt
         return 100.0 * math.exp(-gamma * (avg_lcom4 - 1.0))
@@ -367,7 +372,7 @@ class ScoreCalculator:
 
         k = CONFIG["params"]["tcc_k"]
         avg_tcc = sum(valid_tcc) / len(valid_tcc)
-        #print(f"Average tcc: {avg_tcc}")
+        # print(f"Average tcc: {avg_tcc}")
         return (1.0 - math.exp(-k * avg_tcc)) * 100.0
 
     def calculate_p_d(self) -> float | None:
@@ -380,7 +385,7 @@ class ScoreCalculator:
             return None
 
         avg_d = sum(valid_d_values) / len(valid_d_values)
-        #print(f"Average d: {avg_d}")
+        # print(f"Average d: {avg_d}")
         return max(0.0, min(100.0, (1.0 - avg_d**1.8) * 100.0))
 
     # ==================================
@@ -390,7 +395,7 @@ class ScoreCalculator:
     def calculate_p_pc(self) -> float | None:
         pc = self.graph["PC"] if "PC" in self.graph.attributes() else None
         module_count = len(self._get_code_bearing_module_ids())
-        #print(f"PC: {pc}, module count: {module_count}")
+        # print(f"PC: {pc}, module count: {module_count}")
         # Ha nincs PC érték, vagy a gráf túl kicsi, nem értékeljük
         if pc is None or module_count <= 1:
             return None
@@ -426,7 +431,7 @@ class ScoreCalculator:
 
         lam = CONFIG["params"]["lambda_cost"]
         max_possible_cost = e_call_unique * (v_func_total**lam)
-        #print(f"ClustCost: {clc}, max possible cost: {max_possible_cost}")
+        # print(f"ClustCost: {clc}, max possible cost: {max_possible_cost}")
         ratio = clc / max_possible_cost if max_possible_cost > 0 else 0.0
         score = (1.0 - ratio) * 100.0
         return max(0.0, min(100.0, score))
@@ -434,7 +439,7 @@ class ScoreCalculator:
     def calculate_p_mq(self) -> float | None:
         mq = self.graph["MQ"] if "MQ" in self.graph.attributes() else None
         v_mod = len(self._get_code_bearing_module_ids())
-        #print(f"MQ: {mq}, v_mod: {v_mod}")
+        # print(f"MQ: {mq}, v_mod: {v_mod}")
         if mq is None or v_mod <= 1:
             return None
 
@@ -493,8 +498,8 @@ class ScoreCalculator:
             return None
 
         delta = CONFIG["params"]["degeneracy_delta"]
-        
-        #print(f"Degeneracy: {deg}, d_max: {d_max}")
+
+        # print(f"Degeneracy: {deg}, d_max: {d_max}")
         return 100.0 * math.exp(-delta * (deg / (d_max + 10.0)))
 
     def calculate_p_q(self) -> float | None:
@@ -504,7 +509,7 @@ class ScoreCalculator:
 
         alpha = CONFIG["params"]["q_alpha"]
         midpoint = CONFIG["params"]["q_midpoint"]
-        #print(f"Q: {q}")
+        # print(f"Q: {q}")
         return 100.0 / (1.0 + math.exp(-alpha * (q - midpoint)))
 
     # =========================================================

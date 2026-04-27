@@ -76,9 +76,9 @@ export class AppController {
 		d.btnRenderGraph.addEventListener("click", () =>
 			this._handleRenderRequest(),
 		);
-		this._graphToggleElements().forEach((toggle) =>
-			toggle.addEventListener("change", () => this._handleToggleChange()),
-		);
+		this._graphToggleElements().forEach((toggle) => {
+			toggle.addEventListener("change", () => this._handleToggleChange());
+		});
 	}
 
 	_bindAiEvents() {
@@ -275,9 +275,9 @@ export class AppController {
 	_populateModuleDropdown() {
 		const select = this.ui.dom.rootModuleSelect;
 		select.innerHTML = '<option value="ALL">Teljes rendszer</option>';
-		this._moduleElements().forEach((mod) =>
-			select.appendChild(moduleOption(mod)),
-		);
+		this._moduleElements().forEach((mod) => {
+			select.appendChild(moduleOption(mod));
+		});
 	}
 
 	_moduleElements() {

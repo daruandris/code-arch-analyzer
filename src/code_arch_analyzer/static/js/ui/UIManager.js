@@ -72,7 +72,9 @@ export class UIManager {
 	}
 
 	_hideGraphStates() {
-		GRAPH_STATE_KEYS.forEach((key) => this.dom[key]?.classList.add("d-none"));
+		GRAPH_STATE_KEYS.forEach((key) => {
+			this.dom[key]?.classList.add("d-none");
+		});
 	}
 
 	_resetErrorDetails() {

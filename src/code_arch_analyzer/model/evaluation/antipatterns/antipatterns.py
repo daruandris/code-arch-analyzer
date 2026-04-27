@@ -126,7 +126,6 @@ class LavaFlowAntiPattern(BaseAntiPattern):
         ]
 
     def detect(self) -> list[int]:
-        violations = []
         index = self.graph_index
         targets = index.get_vertices_of_types(
             ("function", "method", "class", "abstractclass", "interface")
@@ -306,10 +305,12 @@ class LavaFlowAntiPattern(BaseAntiPattern):
 
                 for child_id in index.contains_children[vertex_id]:
                     # Ha a gyerek egy metódus, és NINCS benne a halott listában
-                    if index.vertex_types[child_id] in ("method", "function"):
-                        if child_id not in raw_violations:
-                            has_alive_method = True
-                            break
+                    if (
+                        index.vertex_types[child_id] in ("method", "function")
+                        and child_id not in raw_violations
+                    ):
+                        has_alive_method = True
+                        break
 
                 # Ha találtunk élő metódust, levesszük az osztályról a Lava Flow bélyeget
                 if has_alive_method:
@@ -320,10 +321,6 @@ class LavaFlowAntiPattern(BaseAntiPattern):
 
 
 class FunctionalDecompositionAntiPattern(BaseAntiPattern):
-    _USE_EDGE_LABELS = {"calls", "references"}
-    _LOCAL_INHERITANCE_EDGE_LABELS = {"inherits", "implements"}
-    _PROJECT_LOCAL_TYPES = {"class", "abstractclass", "interface"}
-
     def get_occurrence_details(self) -> list[dict]:
         if not hasattr(self, "_occurrence_details"):
             self.detect()
@@ -522,7 +519,12 @@ class FunctionalDecompositionAntiPattern(BaseAntiPattern):
     def _has_project_local_inheritance(self, class_id: int) -> bool:
         index = self.graph_index
         for edge_id in index.out_edge_ids[class_id]:
-            if index.edge_labels[edge_id] not in self._LOCAL_INHERITANCE_EDGE_LABELS:
+            if (
+                index.edge_labels[edge_id]
+                not in CONFIG["antipatterns"]["FunctionalDecomp"][
+                    "local_inheritance_edge_labels"
+                ]
+            ):
                 continue
             target_id = index.edge_targets[edge_id]
             if self._is_project_local_type(target_id):
@@ -533,7 +535,10 @@ class FunctionalDecompositionAntiPattern(BaseAntiPattern):
         if not (0 <= vertex_id < self.graph.vcount()):
             return False
         index = self.graph_index
-        if index.vertex_types[vertex_id] not in self._PROJECT_LOCAL_TYPES:
+        if (
+            index.vertex_types[vertex_id]
+            not in CONFIG["antipatterns"]["FunctionalDecomp"]["project_local_types"]
+        ):
             return False
         attrs = self.graph.vs[vertex_id].attributes()
         if attrs.get("is_external") or attrs.get("external"):
@@ -554,7 +559,10 @@ class FunctionalDecompositionAntiPattern(BaseAntiPattern):
 
         for source_id in source_ids:
             for edge_id in index.out_edge_ids[source_id]:
-                if index.edge_labels[edge_id] not in self._USE_EDGE_LABELS:
+                if (
+                    index.edge_labels[edge_id]
+                    not in CONFIG["antipatterns"]["FunctionalDecomp"]["use_edge_labels"]
+                ):
                     continue
                 target_id = index.edge_targets[edge_id]
                 data_class_id = self._resolve_data_class_target(
