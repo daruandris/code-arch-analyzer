@@ -31,6 +31,9 @@ omit = [
     "tests/test_data/*"
 ]
 
+[tool.ruff]
+extend-exclude = ["tests/test_data"]
+
 [tool.ruff.lint]
 select = [
     "E",   # pycodestyle errors
