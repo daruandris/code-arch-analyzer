@@ -10,13 +10,6 @@ const GRAPH_STATE_KEYS = [
 	"edgeControls",
 ];
 
-const PROGRESS_TITLES = [
-	{ max: 5, title: "Letöltés és előkészítés..." },
-	{ max: 50, title: "Kód olvasása és elemzése..." },
-	{ max: 70, title: "Kapcsolatok feltérképezése..." },
-	{ max: 86, title: "Metrikák és minőségelemzés..." },
-];
-
 export class UIManager {
 	constructor() {
 		this.dom = bindDom();
@@ -59,8 +52,6 @@ export class UIManager {
 	updateProgress(percent, message) {
 		this._updateProgressBar(percent);
 		if (this.dom.loadingSubText) this.dom.loadingSubText.innerText = message;
-		if (this.dom.loadingText)
-			this.dom.loadingText.innerText = progressTitle(percent);
 	}
 
 	setAnalyzingState(isAnalyzing) {
@@ -124,9 +115,4 @@ export class UIManager {
 		bar.innerText = `${percent}%`;
 		bar.className = `progress-bar progress-bar-striped progress-bar-animated ${percent >= 85 ? "bg-success" : "bg-primary"}`;
 	}
-}
-
-function progressTitle(percent) {
-	const item = PROGRESS_TITLES.find(({ max }) => percent < max);
-	return item?.title;
 }
