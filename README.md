@@ -22,4 +22,4 @@ pip install szakdoga_analyzer-1.0.0-py3-none-any.whl
 ```bash
 analyzer-start
 ```
-A parancs kiadása után a böngésző automatikusan megnyílik a http://127.0.0.1:5000 címen.
+A parancs kiadása után a felhasználói felület automatikusan megnyílik.
