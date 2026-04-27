@@ -9,11 +9,6 @@ export class MetricsPanel {
 		);
 	}
 
-	clear() {
-		this.container.innerHTML = "";
-		this.container.classList.add("d-none");
-	}
-
 	render(viewModel) {
 		this.container.innerHTML = isValidViewModel(viewModel)
 			? renderMetricsPanel(viewModel)

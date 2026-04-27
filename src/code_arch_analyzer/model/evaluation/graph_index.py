@@ -160,14 +160,8 @@ class GraphIndex:
     def get_in_neighbors(self, node_id: int, label: str) -> list[int]:
         return self.in_neighbors_by_label[node_id].get(label, [])
 
-    def get_all_neighbors(self, node_id: int, label: str) -> list[int]:
-        return self.all_neighbors_by_label[node_id].get(label, [])
-
     def has_directed_labeled_edge(self, src: int, tgt: int, label: str) -> bool:
         return tgt in self.out_neighbor_sets_by_label[src].get(label, ())
-
-    def has_labeled_edge_between(self, u: int, v: int, label: str) -> bool:
-        return v in self.all_neighbor_sets_by_label[u].get(label, ())
 
     def is_regular_method(self, vertex_id: int) -> bool:
         cached = self._regular_method_cache.get(vertex_id)
@@ -259,22 +253,6 @@ class GraphIndex:
             current = self.contains_parent[current]
 
         self._enclosing_module_cache[node_id] = result
-        return result
-
-    def get_logical_unit(self, node_id: int) -> int | None:
-        if node_id in self._logical_unit_cache:
-            return self._logical_unit_cache[node_id]
-
-        current = node_id
-        result = None
-        while current is not None:
-            current_type = self.vertex_types[current]
-            if current_type in {"class", "abstractclass", "function"}:
-                result = current
-                break
-            current = self.contains_parent[current]
-
-        self._logical_unit_cache[node_id] = result
         return result
 
     def get_module_nodes(self, module_id: int) -> set[int]:

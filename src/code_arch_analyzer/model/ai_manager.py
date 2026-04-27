@@ -97,30 +97,6 @@ class AIManager:
         )
         return set(parsed.get("confirmed_node_ids", []))
 
-    def _prepare_user_prompt(
-        self,
-        graph_builder: GraphBuilder,
-        project_path: str,
-        include: list | None,
-        exclude: list | None,
-    ) -> str:
-        """Generates the user prompt by injecting the directory tree and relevant nodes."""
-        tree_structure = self._build_directory_tree_string(
-            project_path, include, exclude
-        )
-
-        relevant_nodes = [
-            {"id": n["id"], "name": n["name"], "type": n["type"]}
-            for n in graph_builder.get_nodes()
-            if n["type"] in STRUCTURAL_NODE_TYPES
-        ]
-
-        template = self._load_prompt("edge_finding_user.txt")
-        return template.format(
-            tree_structure=tree_structure,
-            nodes_str=json.dumps(relevant_nodes, indent=2),
-        )
-
     def _build_directory_tree_string(
         self,
         project_path: str,
@@ -147,28 +123,6 @@ class AIManager:
     # ==========================================
     # RESULT PROCESSING
     # ==========================================
-    def _process_and_apply_ai_edges(
-        self, raw_json: str, graph_builder: GraphBuilder
-    ) -> None:
-        """Parses the LLM's JSON response and routes the data to specific appliers."""
-        try:
-            data = json.loads(raw_json)
-            edges = data.get("edges", [])
-            entry_points = data.get("entry_points", [])
-
-            if not edges and not entry_points:
-                print(
-                    "[AI MANAGER] LLM found no new architectural edges or entry points."
-                )
-                return
-
-            self._apply_edges(edges, graph_builder)
-            self._apply_entry_points(entry_points, graph_builder)
-
-        except json.JSONDecodeError as e:
-            print(f"[ERROR] AI response was not valid JSON. Details: {e!s}")
-            print(f"Raw response:\n{raw_json}")
-            raise ValueError(f"AI response was not valid JSON. Details: {e!s}") from e
 
     def _apply_edges(self, edges: list, graph_builder: GraphBuilder) -> None:
         if not edges:

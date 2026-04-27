@@ -26,10 +26,6 @@ export class GraphManager {
 		});
 	}
 
-	setElementTapHandler(handler) {
-		this.onElementTap = handler;
-	}
-
 	highlightSelection(selection = null, options = {}) {
 		if (!this.cy) return emptyHighlightResult();
 
@@ -51,13 +47,6 @@ export class GraphManager {
 			visibleNodeIds: highlighted.nodes.map((node) => node.id()),
 			visibleEdgeIds: highlighted.edges.map((edge) => edge.id()),
 		};
-	}
-
-	highlightNodes(ids = [], options = {}) {
-		return this.highlightSelection(
-			{ nodeIds: ids, edgeSpecs: [], includeEdgesBetweenNodes: false },
-			options,
-		);
 	}
 
 	clearHighlights(options = {}) {

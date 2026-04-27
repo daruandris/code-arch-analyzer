@@ -1,10 +1,8 @@
-# config.py
-
 CONFIG = {
     "thresholds": {
         "NOM_max": 14, "DIT_max": 4, "NOC_max": 28, "CBO_max": 9, "RFC_max": 40,
         "ISP_NOM_min": 2, "ISP_UR_min": 1 / 3, "ClustCost_max_ratio": 0.3,
-        "SwissArmyKnife_Ca_max": 10, "LavaFlow_iterations": 5,
+        "SwissArmyKnife_Ca_max": 10, "LavaFlow_iterations": 20,
     },
     "params": {
         "lambda_cost": 2, "node_rank_damping": 0.85, "clustcoef_exponent": 2.0,

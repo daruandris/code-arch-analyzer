@@ -511,11 +511,6 @@ class ScoreCalculator:
     # --- VÉGSŐ MINŐSÉGI ATTRIBÚTUMOK (P1 - P4) ---
     # =========================================================
 
-    def _get_penalty_ratio(self, value: float | None) -> float:
-        if value is None:
-            return 0.0
-        return max(0.0, min(1.0, value))
-
     def _get_complexity_weight_factor(self) -> float:
         valid_d_count = len(
             [

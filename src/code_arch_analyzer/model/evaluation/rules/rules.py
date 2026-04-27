@@ -10,17 +10,6 @@ import igraph as ig
 # UTILITIES
 # ==========================================
 
-
-def _get_class_of_node(graph: ig.Graph, node_index: int) -> int | None:
-    """Finds the enclosing class, abstractclass, or interface of a given node."""
-    return get_graph_index(graph).get_enclosing_class(node_index)
-
-
-def _get_module_of_node(graph: ig.Graph, node_index: int) -> int | None:
-    """Recursively walks up the 'contains' edges to find the enclosing module."""
-    return get_graph_index(graph).get_enclosing_module(node_index)
-
-
 def _frontend_node_id(graph: ig.Graph, vertex_id: int):
     return graph.vs[vertex_id].attributes().get("id", vertex_id)
 
