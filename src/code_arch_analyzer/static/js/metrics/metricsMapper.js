@@ -44,23 +44,15 @@ function buildGroup(group, metrics, nodeIndex, nodeViolations) {
 		value: metrics?.metrics?.[metricKey] ?? null,
 	}));
 
+    // LETISZTÍTVA: Mivel a backend már mindig {value, baseline} objektumot küld!
 	const penalties = penaltyKeys.map((penaltyKey) => {
-		const raw = metrics?.penalties?.[penaltyKey] ?? null;
-		const isObject = typeof raw === "object" && raw !== null;
-		const value = isObject
-			? (raw.value ?? raw.with_criticality ?? 0)
-			: (raw ?? 0);
-		const altValue = isObject
-			? (raw.baseline ?? raw.without_criticality ?? value)
-			: value;
-
+		const raw = metrics?.penalties?.[penaltyKey] || { value: 0, baseline: 0 };
 		return {
 			id: penaltyKey,
 			label: PENALTY_LABELS[penaltyKey] || penaltyKey,
-			value: value ?? 0,
-			altValue: altValue ?? 0,
-			hasCriticalityCompare:
-				isObject && (raw.baseline != null || raw.without_criticality != null),
+			value: raw.value,
+			altValue: raw.baseline,
+			hasCriticalityCompare: raw.baseline != null,
 		};
 	});
 
@@ -87,21 +79,14 @@ function extractIds(items) {
 }
 
 function buildRule(ruleKey, metrics, nodeIndex, nodeViolations) {
-	const backendRule = metrics?.rules?.[ruleKey] ?? null;
-	const passed = backendRule?.passed ?? false;
-	const penaltyRaw =
-		backendRule?.penalty ?? metrics?.penalties?.[ruleKey] ?? null;
-	const penaltyValue =
-		typeof penaltyRaw === "object" && penaltyRaw !== null
-			? (penaltyRaw.value ?? penaltyRaw.with_criticality ?? 0)
-			: (penaltyRaw ?? 0);
+	const backendRule = metrics?.rules?.[ruleKey] || {};
+	const passed = backendRule.passed ?? false;
+	const penaltyValue = backendRule.penalty ?? 0;
 
-	const fallbackIds = passed
-		? []
-		: Array.from(nodeViolations.get(ruleKey) || []);
+	const fallbackIds = passed ? [] : Array.from(nodeViolations.get(ruleKey) || []);
 
 	const highlightSelection =
-		normalizeHighlightSelection(backendRule?.highlight) ||
+		normalizeHighlightSelection(backendRule.highlight) ||
 		buildNodeOnlySelection(fallbackIds);
 
 	const affectedNodeIds = highlightSelection?.nodeIds || fallbackIds;
@@ -114,9 +99,7 @@ function buildRule(ruleKey, metrics, nodeIndex, nodeViolations) {
 		affectedNodeIds,
 		affectedNodeLabels: mapNodeLabels(affectedNodeIds, nodeIndex),
 		affectedEdgeCount: Number(
-			backendRule?.affected_edge_count ??
-				highlightSelection?.edgeSpecs?.length ??
-				0,
+			backendRule.affected_edge_count ?? highlightSelection?.edgeSpecs?.length ?? 0,
 		),
 		highlightSelection,
 		description: passed
@@ -126,50 +109,36 @@ function buildRule(ruleKey, metrics, nodeIndex, nodeViolations) {
 }
 
 function buildAntipattern(apKey, metrics, nodeIndex, nodeViolations) {
-	const backendAp = metrics?.antipatterns?.[apKey] ?? null;
+	const backendAp = metrics?.antipatterns?.[apKey] || {};
 	const label = ANTIPATTERN_LABELS[apKey] || apKey;
 
 	const violationName = NODE_VIOLATION_MAP[apKey];
 	const fallbackIds = Array.from(nodeViolations.get(violationName) || []);
 
 	const highlightSelection =
-		normalizeHighlightSelection(backendAp?.highlight) ||
+		normalizeHighlightSelection(backendAp.highlight) ||
 		buildNodeOnlySelection(fallbackIds);
 
 	const affectedNodeIds = highlightSelection?.nodeIds || fallbackIds;
-	const violated = backendAp?.violated ?? affectedNodeIds.length > 0;
+	const violated = backendAp.violated ?? affectedNodeIds.length > 0;
 
 	return {
 		id: apKey,
 		label,
 		violated,
-		riskPercent:
-			backendAp?.risk != null ? Number(backendAp.risk) : affectedNodeIds.length,
-		count: backendAp?.count ?? affectedNodeIds.length,
+		riskPercent: backendAp.risk != null ? Number(backendAp.risk) : affectedNodeIds.length,
+		count: backendAp.count ?? affectedNodeIds.length,
 		affectedNodeIds,
 		affectedNodeLabels: mapNodeLabels(affectedNodeIds, nodeIndex),
 		affectedEdgeCount: Number(
-			backendAp?.affected_edge_count ??
-				highlightSelection?.edgeSpecs?.length ??
-				0,
+			backendAp.affected_edge_count ?? highlightSelection?.edgeSpecs?.length ?? 0,
 		),
 		highlightSelection,
 		description: violated
 			? "Local antipattern occurrences were found."
 			: "No local antipattern occurrence was detected.",
-		details: backendAp || null,
+		details: backendAp,
 	};
-}
-
-function mapBackendNodes(items) {
-	return (items || []).map((item) => ({
-		id: String(item.frontend_id ?? item.id ?? item.vertex_index),
-		label:
-			item.label ||
-			item.name ||
-			String(item.frontend_id ?? item.id ?? item.vertex_index),
-		type: item.type || "unknown",
-	}));
 }
 
 function normalizeBackendNodeIds(ids) {
@@ -178,31 +147,17 @@ function normalizeBackendNodeIds(ids) {
 }
 
 function normalizeHighlightSelection(selection) {
-	if (!selection || typeof selection !== "object") return null;
+	if (!selection || typeof selection !== "object" || Object.keys(selection).length === 0) return null;
 
-	const nodeIds =
-		normalizeBackendNodeIds(selection.node_ids || selection.nodeIds || []) ||
-		[];
-	const edgeSpecs = normalizeBackendEdgeSpecs(
-		selection.edge_specs || selection.edgeSpecs || [],
-	);
-	const includeEdgesBetweenNodes = !!(
-		selection.include_edges_between_nodes ?? selection.includeEdgesBetweenNodes
-	);
+	const nodeIds = normalizeBackendNodeIds(selection.node_ids || selection.nodeIds || []) || [];
+	const edgeSpecs = normalizeBackendEdgeSpecs(selection.edge_specs || selection.edgeSpecs || []);
+	const includeEdgesBetweenNodes = !!(selection.include_edges_between_nodes ?? selection.includeEdgesBetweenNodes);
 
-	if (
-		nodeIds.length === 0 &&
-		edgeSpecs.length === 0 &&
-		!includeEdgesBetweenNodes
-	) {
+	if (nodeIds.length === 0 && edgeSpecs.length === 0 && !includeEdgesBetweenNodes) {
 		return null;
 	}
 
-	return {
-		nodeIds,
-		edgeSpecs,
-		includeEdgesBetweenNodes,
-	};
+	return { nodeIds, edgeSpecs, includeEdgesBetweenNodes };
 }
 
 function normalizeBackendEdgeSpecs(items) {
@@ -211,10 +166,8 @@ function normalizeBackendEdgeSpecs(items) {
 
 	for (const item of items || []) {
 		if (!item || typeof item !== "object") continue;
-		const sourceId =
-			item.source_frontend_id ?? item.sourceId ?? item.source_id ?? item.source;
-		const targetId =
-			item.target_frontend_id ?? item.targetId ?? item.target_id ?? item.target;
+		const sourceId = item.source_frontend_id ?? item.source_index ?? item.source_vertex_index;
+		const targetId = item.target_frontend_id ?? item.target_index ?? item.target_vertex_index;
 		if (sourceId == null || targetId == null) continue;
 
 		const spec = {

@@ -2,15 +2,7 @@ import math
 
 import igraph as ig
 
-from code_arch_analyzer.model.evaluation.config import (
-    CRITICALITY_CONFIG,
-    MODULE_DEPENDENCY_EDGE_LABELS,
-    NORMALIZATION_PARAMS,
-    PARAMS,
-    PENALTY_CONFIG,
-    QUALITY_ATTRIBUTE_CONFIG,
-    THRESHOLDS,
-)
+from code_arch_analyzer.model.evaluation.config import CONFIG, MODULE_DEPENDENCY_EDGE_LABELS
 from code_arch_analyzer.model.evaluation.graph_index import get_graph_index
 from code_arch_analyzer.model.evaluation.graph_utils import (
     get_module_category,
@@ -131,7 +123,7 @@ class ScoreCalculator:
     # --- KRITIKUSSÁG (X) SZÁMÍTÁSA ---
 
     def _get_alpha_for_vertex(self, v: ig.Vertex) -> float:
-        return CRITICALITY_CONFIG["alpha_by_type"].get(v["type"], 0.0)
+        return CONFIG["criticality"]["alpha_by_type"].get(v["type"], 0.0)
 
     def _get_x_func(self, v: ig.Vertex) -> float:
         self._ensure_criticality_cache()
@@ -149,7 +141,7 @@ class ScoreCalculator:
 
     def _get_x_mod(self, v: ig.Vertex) -> float:
         self._ensure_criticality_cache()
-        w1, w2, w3 = CRITICALITY_CONFIG["module_weights"]
+        w1, w2, w3 = CONFIG["criticality"]["module_weights"]
         nr = self._first_present_attr(v, "ModuleNR", "NodeRank", default=0.0)
         bc = self._first_present_attr(v, "ModuleBC", "BC", default=0.0)
         core = self._first_present_attr(v, "Coreness", default=0.0)
@@ -207,10 +199,10 @@ class ScoreCalculator:
         return math.log1p(overrun_ratio)
 
     def _metric_uses_criticality(self, metric_name: str) -> bool:
-        return PENALTY_CONFIG["criticality_enabled"]["metrics"].get(metric_name, False)
+        return CONFIG["penalties"]["criticality_enabled"]["metrics"].get(metric_name, False)
 
     def _rule_uses_criticality(self, rule_name: str) -> bool:
-        return PENALTY_CONFIG["criticality_enabled"]["rules"].get(rule_name, False)
+        return CONFIG["penalties"]["criticality_enabled"]["rules"].get(rule_name, False)
 
     def _calculate_metric_penalty_for_node(
         self,
@@ -224,7 +216,7 @@ class ScoreCalculator:
         if delta_m <= 0.0:
             return 0.0
 
-        beta = PENALTY_CONFIG["metric_beta"].get(metric_name, 1.0)
+        beta = CONFIG["penalties"]["metric_beta"].get(metric_name, 1.0)
         penalty = delta_m * beta
 
         if apply_criticality and self._metric_uses_criticality(metric_name):
@@ -242,7 +234,7 @@ class ScoreCalculator:
         if rule_name not in violations:
             return 0.0
 
-        beta = PENALTY_CONFIG["rule_beta"].get(rule_name, 1.0)
+        beta = CONFIG["penalties"]["rule_beta"].get(rule_name, 1.0)
         penalty = beta
 
         if apply_criticality and self._rule_uses_criticality(rule_name):
@@ -303,7 +295,6 @@ class ScoreCalculator:
     # =========================================================
 
     def calculate_p_clustcoef(self) -> float | None:
-        exponent = NORMALIZATION_PARAMS["clustcoef_exponent"]
         index = get_graph_index(self.graph)
         valid_funcs = [
             self.graph.vs[vertex_id]
@@ -322,11 +313,11 @@ class ScoreCalculator:
             return None
 
         avg_cc = sum(valid_cc) / len(valid_cc)
-        print(f"Average clustcoef: {avg_cc}")
+        #print(f"Average clustcoef: {avg_cc}")
         return max(0.0, min(100.0, (1.0 - (avg_cc * 1.5)) * 100.0))
 
     def calculate_p_lcom4(self) -> float | None:
-        gamma = NORMALIZATION_PARAMS["lcom4_gamma"]
+        gamma = CONFIG["params"]["lcom4_gamma"]
         valid_classes = [
             v
             for v in self.graph.vs
@@ -352,7 +343,7 @@ class ScoreCalculator:
 
         # 1. Kiszámoljuk a nyers LCOM4 átlagot
         avg_lcom4 = total_lcom4 / valid_count
-        print(f"Average lcom4: {avg_lcom4}")
+        #print(f"Average lcom4: {avg_lcom4}")
 
         # 2. A teljes gráfra vonatkozó átlagra alkalmazzuk a büntetőfüggvényt
         return 100.0 * math.exp(-gamma * (avg_lcom4 - 1.0))
@@ -374,9 +365,9 @@ class ScoreCalculator:
         if not valid_tcc:
             return None
 
-        k = NORMALIZATION_PARAMS["tcc_k"]
+        k = CONFIG["params"]["tcc_k"]
         avg_tcc = sum(valid_tcc) / len(valid_tcc)
-        print(f"Average tcc: {avg_tcc}")
+        #print(f"Average tcc: {avg_tcc}")
         return (1.0 - math.exp(-k * avg_tcc)) * 100.0
 
     def calculate_p_d(self) -> float | None:
@@ -389,7 +380,7 @@ class ScoreCalculator:
             return None
 
         avg_d = sum(valid_d_values) / len(valid_d_values)
-        print(f"Average d: {avg_d}")
+        #print(f"Average d: {avg_d}")
         return max(0.0, min(100.0, (1.0 - avg_d**1.8) * 100.0))
 
     # ==================================
@@ -399,7 +390,7 @@ class ScoreCalculator:
     def calculate_p_pc(self) -> float | None:
         pc = self.graph["PC"] if "PC" in self.graph.attributes() else None
         module_count = len(self._get_code_bearing_module_ids())
-        print(f"PC: {pc}, module count: {module_count}")
+        #print(f"PC: {pc}, module count: {module_count}")
         # Ha nincs PC érték, vagy a gráf túl kicsi, nem értékeljük
         if pc is None or module_count <= 1:
             return None
@@ -433,9 +424,9 @@ class ScoreCalculator:
         if e_call_unique == 0 or v_func_total == 0:
             return None
 
-        lam = PARAMS.get("lambda_cost", 2)
+        lam = CONFIG["params"]["lambda_cost"]
         max_possible_cost = e_call_unique * (v_func_total**lam)
-        print(f"ClustCost: {clc}, max possible cost: {max_possible_cost}")
+        #print(f"ClustCost: {clc}, max possible cost: {max_possible_cost}")
         ratio = clc / max_possible_cost if max_possible_cost > 0 else 0.0
         score = (1.0 - ratio) * 100.0
         return max(0.0, min(100.0, score))
@@ -443,13 +434,13 @@ class ScoreCalculator:
     def calculate_p_mq(self) -> float | None:
         mq = self.graph["MQ"] if "MQ" in self.graph.attributes() else None
         v_mod = len(self._get_code_bearing_module_ids())
-        print(f"MQ: {mq}, v_mod: {v_mod}")
+        #print(f"MQ: {mq}, v_mod: {v_mod}")
         if mq is None or v_mod <= 1:
             return None
 
         mq_avg = mq / v_mod
-        k = NORMALIZATION_PARAMS["mq_k"]
-        mu = NORMALIZATION_PARAMS["mq_mu"]
+        k = CONFIG["params"]["mq_k"]
+        mu = CONFIG["params"]["mq_mu"]
         score = 100.0 / (1.0 + math.exp(-k * (mq_avg - mu)))
         return max(0.0, min(100.0, score))
 
@@ -501,8 +492,9 @@ class ScoreCalculator:
         if d_max <= 0.0:
             return None
 
-        delta = NORMALIZATION_PARAMS["degeneracy_delta"]
-        print(f"Degeneracy: {deg}, d_max: {d_max}")
+        delta = CONFIG["params"]["degeneracy_delta"]
+        
+        #print(f"Degeneracy: {deg}, d_max: {d_max}")
         return 100.0 * math.exp(-delta * (deg / (d_max + 10.0)))
 
     def calculate_p_q(self) -> float | None:
@@ -510,9 +502,9 @@ class ScoreCalculator:
         if q is None:
             return None
 
-        alpha = NORMALIZATION_PARAMS["q_alpha"]
-        midpoint = NORMALIZATION_PARAMS["q_midpoint"]
-        print(f"Q: {q}")
+        alpha = CONFIG["params"]["q_alpha"]
+        midpoint = CONFIG["params"]["q_midpoint"]
+        #print(f"Q: {q}")
         return 100.0 / (1.0 + math.exp(-alpha * (q - midpoint)))
 
     # =========================================================
@@ -532,11 +524,11 @@ class ScoreCalculator:
                 if module.attributes().get("D") is not None
             ]
         )
-        lambda_weight = NORMALIZATION_PARAMS["d_weight_lambda"]
+        lambda_weight = CONFIG["params"]["d_weight_lambda"]
         return 1.0 - math.exp(-lambda_weight * valid_d_count)
 
     def calculate_p1_modularity(self) -> float | None:
-        weights = QUALITY_ATTRIBUTE_CONFIG["P1_Modularity"]
+        weights = CONFIG["quality_attributes"]["P1_Modularity"]
         components = [
             (weights["P_Q"], self.calculate_p_q()),
             (weights["P_MQ"], self.calculate_p_mq()),
@@ -547,7 +539,7 @@ class ScoreCalculator:
     def calculate_p2_structural_complexity(
         self, apply_criticality: bool = True
     ) -> float | None:
-        weights = QUALITY_ATTRIBUTE_CONFIG["P2_StructuralComplexity"]
+        weights = CONFIG["quality_attributes"]["P2_StructuralComplexity"]
         components = [
             (weights["P_PC"], self.calculate_p_pc()),
             (weights["P_ClustCoef"], self.calculate_p_clustcoef()),
@@ -561,21 +553,21 @@ class ScoreCalculator:
             [
                 self.get_global_metric_penalty(
                     "CBO",
-                    THRESHOLDS["CBO_max"],
+                    CONFIG["thresholds"]["CBO_max"],
                     ["class"],
                     apply_criticality=apply_criticality,
                     as_percentage=False,
                 ),
                 self.get_global_metric_penalty(
                     "RFC",
-                    THRESHOLDS["RFC_max"],
+                    CONFIG["thresholds"]["RFC_max"],
                     ["class"],
                     apply_criticality=apply_criticality,
                     as_percentage=False,
                 ),
                 self.get_global_metric_penalty(
                     "NOM",
-                    THRESHOLDS["NOM_max"],
+                    CONFIG["thresholds"]["NOM_max"],
                     ["class", "interface", "abstractclass"],
                     apply_criticality=apply_criticality,
                     as_percentage=False,
@@ -588,7 +580,7 @@ class ScoreCalculator:
     def calculate_p3_oo_design_quality(
         self, apply_criticality: bool = True
     ) -> float | None:
-        weights = QUALITY_ATTRIBUTE_CONFIG["P3_OODesignQuality"]
+        weights = CONFIG["quality_attributes"]["P3_OODesignQuality"]
         w_d = self._get_complexity_weight_factor()
 
         components = [
@@ -605,14 +597,14 @@ class ScoreCalculator:
             [
                 self.get_global_metric_penalty(
                     "DIT",
-                    THRESHOLDS["DIT_max"],
+                    CONFIG["thresholds"]["DIT_max"],
                     ["class"],
                     apply_criticality=apply_criticality,
                     as_percentage=False,
                 ),
                 self.get_global_metric_penalty(
                     "NOC",
-                    THRESHOLDS["NOC_max"],
+                    CONFIG["thresholds"]["NOC_max"],
                     ["class"],
                     apply_criticality=apply_criticality,
                     as_percentage=False,
@@ -635,7 +627,7 @@ class ScoreCalculator:
         return max(0.0, min(100.0, p3_base * attenuation))
 
     def calculate_p4_resilience(self, apply_criticality: bool = True) -> float | None:
-        weights = QUALITY_ATTRIBUTE_CONFIG["P4_Resilience"]
+        weights = CONFIG["quality_attributes"]["P4_Resilience"]
         components = [
             (weights["P_Degeneracy"], self.calculate_p_degeneracy()),
             (weights["P_PC"], self.calculate_p_pc()),

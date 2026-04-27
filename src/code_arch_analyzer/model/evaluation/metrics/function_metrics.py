@@ -1,6 +1,6 @@
 import igraph as ig
 
-from code_arch_analyzer.model.evaluation.config import PARAMS
+from code_arch_analyzer.model.evaluation.config import CONFIG
 from code_arch_analyzer.model.evaluation.metrics.base_metric import NodeMetric
 
 # ==========================================
@@ -111,7 +111,7 @@ class FunctionNRMetric(NodeMetric):
         if edges:
             g_call.add_edges(edges)
 
-        damping = PARAMS.get("node_rank_damping", 0.85)
+        damping = CONFIG["params"]["node_rank_damping"]
         pr_values = g_call.pagerank(damping=damping)
         self._nr_cache = {
             func_id: float(pr_values[i]) for i, func_id in enumerate(funcs)

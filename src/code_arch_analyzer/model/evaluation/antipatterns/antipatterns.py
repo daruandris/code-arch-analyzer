@@ -4,11 +4,7 @@ import igraph as ig
 from code_arch_analyzer.model.evaluation.antipatterns.base_antipattern import (
     BaseAntiPattern,
 )
-from code_arch_analyzer.model.evaluation.config import (
-    ANTIPATTERN_CONFIG,
-    PARAMS,
-    THRESHOLDS,
-)
+from code_arch_analyzer.model.evaluation.config import CONFIG
 from code_arch_analyzer.model.evaluation.graph_index import get_graph_index
 from code_arch_analyzer.model.evaluation.graph_utils import (
     build_module_scope_subgraph,
@@ -29,8 +25,8 @@ class TheBlobAntiPattern(BaseAntiPattern):
     def detect(self) -> list[int]:
         violations = []
         self._occurrence_details = []  # Itt tároljuk a JSON-be szánt részleteket
-        nom_max = THRESHOLDS["NOM_max"]
-        cbo_max = THRESHOLDS["CBO_max"]
+        nom_max = CONFIG["thresholds"]["NOM_max"]
+        cbo_max = CONFIG["thresholds"]["CBO_max"]
         nom_critical = 22  # A nagyon magas Blob határ
         index = self.graph_index
 
@@ -251,7 +247,7 @@ class LavaFlowAntiPattern(BaseAntiPattern):
             else:
                 v["AntiPattern_LavaFlow_Risk"] = 0.0
 
-        max_iterations = THRESHOLDS.get("LavaFlow_iterations", 100)
+        max_iterations = CONFIG["thresholds"]["LavaFlow_iterations"]
 
         for _ in range(max_iterations):
             changed = False
@@ -334,7 +330,7 @@ class FunctionalDecompositionAntiPattern(BaseAntiPattern):
         return list(self._occurrence_details)
 
     def detect(self) -> list[int]:
-        config = ANTIPATTERN_CONFIG["FunctionalDecomp"]
+        config = CONFIG["antipatterns"]["FunctionalDecomp"]
         index = self.graph_index
 
         risk_threshold = float(config.get("risk_threshold", 0.5) or 0.5)
@@ -610,7 +606,7 @@ class SpaghettiCodeAntiPattern(BaseAntiPattern):
         return getattr(self, "_occurrence_details", [])
 
     def detect(self) -> list[int]:
-        config = ANTIPATTERN_CONFIG["Spaghetti"]
+        config = CONFIG["antipatterns"]["Spaghetti"]
         threshold = config.get("risk_threshold", 0.7)
         index = self.graph_index
 
@@ -703,7 +699,7 @@ class SpaghettiCodeAntiPattern(BaseAntiPattern):
         return violations
 
     def _evaluate_graph(self, graph: ig.Graph) -> dict:
-        config = ANTIPATTERN_CONFIG["Spaghetti"]
+        config = CONFIG["antipatterns"]["Spaghetti"]
         index = get_graph_index(graph)
 
         func_ids = index.get_vertices_of_types(("function", "method"))
@@ -889,8 +885,7 @@ class SpaghettiCodeAntiPattern(BaseAntiPattern):
         )
         if e_call_unique == 0 or v_func_total == 0:
             return 0.0
-
-        lam = PARAMS.get("lambda_cost", 2)
+        lam = CONFIG["params"]["lambda_cost"]
         max_possible_cost = e_call_unique * (v_func_total**lam)
         if max_possible_cost <= 0:
             return 0.0
@@ -906,7 +901,7 @@ class SwissArmyKnifeAntiPattern(BaseAntiPattern):
     def detect(self) -> list[int]:
         violations = []
         self._occurrence_details = []
-        nom_max = THRESHOLDS["NOM_max"]
+        nom_max = CONFIG["thresholds"]["NOM_max"]
         index = self.graph_index
 
         for vertex_id in index.vertices_by_type.get("class", ()):

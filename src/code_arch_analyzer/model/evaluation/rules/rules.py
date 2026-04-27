@@ -1,6 +1,6 @@
 from collections import deque
 
-from code_arch_analyzer.model.evaluation.config import THRESHOLDS
+from code_arch_analyzer.model.evaluation.config import CONFIG
 from code_arch_analyzer.model.evaluation.graph_index import get_graph_index
 from code_arch_analyzer.model.evaluation.rules.base_rules import BaseRule
 import igraph as ig
@@ -377,8 +377,8 @@ class ISPRule(BaseRule):
         self._computed = True
 
         index = get_graph_index(self.graph)
-        nom_max = THRESHOLDS.get("NOM_max", 14)
-        ca_max = THRESHOLDS.get("SwissArmyKnife_Ca_max", 10)
+        nom_max = CONFIG["thresholds"]["NOM_max"]
+        ca_max = CONFIG["thresholds"]["SwissArmyKnife_Ca_max"]
 
         interfaces = index.get_vertices_of_types(("interface", "abstractclass"))
 

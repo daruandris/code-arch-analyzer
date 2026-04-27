@@ -1,6 +1,6 @@
 import igraph as ig
 
-from code_arch_analyzer.model.evaluation.config import PARAMS
+from code_arch_analyzer.model.evaluation.config import CONFIG
 from code_arch_analyzer.model.evaluation.graph_utils import (
     get_module_category,
     is_data_class,
@@ -239,8 +239,7 @@ class ModuleNRMetric(ModuleMetricBase):
 
         if edges:
             g_imp.add_edges(edges)
-
-        damping = PARAMS.get("node_rank_damping", 0.85)
+        damping = CONFIG["params"]["node_rank_damping"]
         pr_values = g_imp.pagerank(damping=damping)
         self._nr_cache = {
             module_id: float(pr_values[i]) for i, module_id in enumerate(modules)

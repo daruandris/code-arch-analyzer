@@ -1,6 +1,6 @@
 import igraph as ig
 
-from code_arch_analyzer.model.evaluation.config import PARAMS
+from code_arch_analyzer.model.evaluation.config import CONFIG
 from code_arch_analyzer.model.evaluation.graph_utils import get_module_category
 from code_arch_analyzer.model.evaluation.metrics.base_metric import GlobalMetric
 
@@ -93,7 +93,7 @@ class ClustCostMetric(GlobalMetric):
         v_func_internal: set[int],
         n: int,
     ) -> float:
-        lam = PARAMS.get("lambda_cost", 2)
+        lam = CONFIG["params"]["lambda_cost"]
         clc = 0.0
 
         unique_calls = {
