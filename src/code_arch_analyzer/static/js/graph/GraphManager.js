@@ -1,5 +1,5 @@
 import { getLayoutConfig, getStyleConfig } from "../config/graphConfig.js";
-import { normalizeHighlightSelection } from "./highlightSelection.js";
+import { cleanHighlight } from "./highlight.js";
 import { renderEdgeTooltip, renderNodeTooltip } from "./tooltipTemplates.js";
 
 export class GraphManager {
@@ -30,7 +30,7 @@ export class GraphManager {
 		if (!this.cy) return emptyHighlightResult();
 
 		const fit = options.fit ?? false;
-		const normalized = normalizeHighlightSelection(selection);
+		const normalized = cleanHighlight(selection);
 		this.activeHighlightSelection = normalized;
 		this.cy.elements().removeClass("highlight-primary muted");
 

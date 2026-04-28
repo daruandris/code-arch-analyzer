@@ -42,7 +42,7 @@ export const SUMMARY_GROUPS = [
 		id: "P1_Modularity",
 		title: "Modularity",
 		description:
-			"A rendszer tagoltsága, függőségi szerkezete és moduláris leválaszthatósága.",
+			"structural decompositionand modular separability",
 		metrics: ["P_Q", "P_MQ", "P_ClustCost"],
 		penalties: [],
 		rules: [],
@@ -50,7 +50,7 @@ export const SUMMARY_GROUPS = [
 	{
 		id: "P2_StructuralComplexity",
 		title: "Structural complexity",
-		description: "A szerkezet bonyolultsága és a kapcsolatok összetettsége.",
+		description: "The complexity of the structure and the intricacy of its relationships",
 		metrics: ["P_PC", "P_ClustCoef", "P_ClustCost"],
 		penalties: ["Metric_CBO", "Metric_RFC", "Metric_NOM"],
 		rules: [],
@@ -59,7 +59,7 @@ export const SUMMARY_GROUPS = [
 		id: "P3_OODesignQuality",
 		title: "OO design quality",
 		description:
-			"Kohézió, felelősségszétválasztás és objektumorientált tervezési minőség.",
+			"Cohesion and oo package design",
 		metrics: ["P_TCC", "P_LCOM4", "P_D"],
 		penalties: ["Metric_DIT", "Metric_NOC", "Rule_DIP", "Rule_ISP"],
 		rules: ["Rule_DIP", "Rule_ISP"],
@@ -68,7 +68,7 @@ export const SUMMARY_GROUPS = [
 		id: "P4_Resilience",
 		title: "Resilience",
 		description:
-			"A rendszer ellenállóképessége hibaterjedéssel, ciklikus függőségekkel és strukturális törékenységgel szemben.",
+			"The system’s resilience against error propagation, cyclic dependencies, and structural fragility",
 		metrics: ["P_Degeneracy", "P_PC"],
 		penalties: ["Rule_ADP", "Rule_SDP"],
 		rules: ["Rule_ADP", "Rule_SDP"],

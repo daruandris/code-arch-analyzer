@@ -5,7 +5,7 @@ export class MetricsPanel {
 		this.container = container;
 		this.callbacks = callbacks;
 		this.container.addEventListener("click", (event) =>
-			this._handleClick(event),
+			this._onClick(event),
 		);
 	}
 
@@ -16,7 +16,7 @@ export class MetricsPanel {
 		this.container.classList.remove("d-none");
 	}
 
-	_handleClick(event) {
+	_onClick(event) {
 		const trigger = event.target.closest("[data-action]");
 		if (!trigger) return;
 

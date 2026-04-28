@@ -1,5 +1,5 @@
-import { AppController } from "./AppController.js";
+import { ViewModel } from "./ViewModel.js";
 
 document.addEventListener("DOMContentLoaded", () => {
-	new AppController();
+	new ViewModel();
 });

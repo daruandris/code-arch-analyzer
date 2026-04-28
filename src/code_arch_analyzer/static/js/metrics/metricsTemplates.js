@@ -1,5 +1,5 @@
 import { getScoreState } from "../config/metricsConfig.js";
-import { escapeHtml, escapeHtmlAttr } from "../utils/html.js";
+import { escapeHtml, escapeHtmlAttr } from "../utils/util.js";
 
 const METRIC_INFO_TARGETS = [
 	{ target: "metric-mq", regex: /\bmodularity quality\b|\bmq\b|p_mq/ },
@@ -120,8 +120,6 @@ function renderAntipatternSection(detectedAps, monitoredAps) {
         <div class="antipattern-section mb-4 p-3 border rounded bg-white shadow-sm" style="border-left: 4px solid #dc3545 !important;">
             <h5 class="text-danger mb-3 d-flex align-items-center gap-2">
                Detected Antipatterns
-               ${infoButton("info-antipatterns", "Antipattern explanation")}
-               ${infoButton("info-antipattern-highlights", "Highlight explanation")}
             </h5>
             ${
 							detectedAps.length > 0
@@ -137,7 +135,7 @@ function renderMonitoredAntipatterns(monitoredAps) {
 
 	return `
                 <details class="mt-3">
-                    <summary class="text-muted small cursor-pointer">Additional monitored patterns without violations</summary>
+                    <summary class="text-muted small cursor-pointer">Additional patterns without violations</summary>
                     <div class="d-flex flex-column gap-2 mt-2">${monitoredAps.map(renderAntipatternDetails).join("")}</div>
                 </details>
             `;
@@ -188,7 +186,7 @@ function renderCodeDuplicationCard(dupData) {
 		return `
         <div class="summary-card h-100">
             <h6 class="fw-bold mb-3 d-flex align-items-center gap-2"> Code Duplication (Lizard)</h6>
-            <div class="empty-metrics text-center py-3">A duplikációs elemzés eredményeire várunk...</div>
+            <div class="empty-metrics text-center py-3">Duplication analysis doesnt succeed</div>
         </div>`;
 	}
 
@@ -222,7 +220,7 @@ function renderDuplicationBlocks(blocks) {
 
 	return `
             <div class="mt-3">
-                <div class="small fw-bold text-secondary mb-2">Legnagyobb ismétlődések:</div>
+                <div class="small fw-bold text-secondary mb-2">Most repeated items:</div>
                 <div class="duplication-blocks" style="max-height: 100px; overflow-y: auto;">
                     ${blocks
 											.slice(0, 10)
@@ -307,7 +305,6 @@ function renderPenaltySection(penalties) {
         <section class="group-section">
           <h6 class="d-flex align-items-center gap-2">
             2. Penalties
-            ${infoButton("info-penalties", "Penalty explanation")}
           </h6>
           ${penalties
 						.map(
@@ -330,7 +327,6 @@ function renderRuleSection(violatedRules) {
         <section class="group-section mb-0">
           <h6 class="d-flex align-items-center gap-2">
             3. Rules
-            ${infoButton("info-rules", "Architectural rule explanation")}
           </h6>
           ${violatedRules.length > 0 ? violatedRules.map(renderRuleDetails).join("") : '<div class="item-subtle">No violated rule.</div>'}
         </section>`;
@@ -398,7 +394,7 @@ function renderAntipatternDetails(ap) {
           <span class="item-subtle">${escapeHtml(ap.description)}</span>
         </div>
         <div class="d-flex align-items-center gap-2">
-          <span class="rule-status ${statusClass}">${ap.violated ? "⚠️ violated" : "✅ monitored"}</span>
+          <span class="rule-status ${statusClass}">${ap.violated ? "⚠️ violated" : "✅ passed"}</span>
           <span class="value-pill ${badgeClass}">${escapeHtml(scoreText)}</span>
         </div>
       </summary>

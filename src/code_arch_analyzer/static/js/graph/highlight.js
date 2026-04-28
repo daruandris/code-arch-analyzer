@@ -1,4 +1,4 @@
-export function normalizeHighlightSelection(selection) {
+export function cleanHighlight(selection) {
 	if (!selection || typeof selection !== "object") return null;
 
 	const nodeIds = Array.from(

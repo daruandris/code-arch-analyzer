@@ -8,21 +8,23 @@ import {
 	SUMMARY_GROUPS,
 } from "../config/metricsConfig.js";
 
-export function createMetricsViewModel(metrics, allElements) {
-	const nodeElements = (allElements || []).filter((el) => !el.data?.source);
-	const nodeIndex = new Map(
-		nodeElements.map((node) => [String(node.data.id), node.data]),
-	);
-	const nodeViolations = collectNodeViolations(nodeElements);
+import { cleanHighlight } from "../graph/highlight.js";
 
-	const allAntipatternKeys = Object.keys(ANTIPATTERN_LABELS);
-	const antipatterns = allAntipatternKeys.map((apKey) =>
-		buildAntipattern(apKey, metrics, nodeIndex, nodeViolations),
+export function prepareMetricsForDisplay(metrics, elements) {
+	const nodeElements = (elements || []).filter((e) => !e.data?.source);
+	const nodeMap = new Map(
+		nodeElements.map((n) => [String(n.data.id), n.data]),
+	);
+	const violations = collectViolations(nodeElements);
+
+	const keys = Object.keys(ANTIPATTERN_LABELS);
+	const antipatterns = keys.map((k) =>
+		prepareAntipattern(k, metrics, nodeMap, violations),
 	);
 
 	return {
 		groups: SUMMARY_GROUPS.map((group) =>
-			buildGroup(group, metrics, nodeIndex, nodeViolations),
+			prepareGroup(group, metrics, nodeMap, violations),
 		),
 		antipatterns,
 		topCriticalModules: metrics?.top_critical_modules || [],
@@ -31,33 +33,32 @@ export function createMetricsViewModel(metrics, allElements) {
 	};
 }
 
-function buildGroup(group, metrics, nodeIndex, nodeViolations) {
-	const metricKeys = extractIds(group.metrics);
-	const penaltyKeys = extractIds(group.penalties);
-	const ruleKeys = extractIds(group.rules);
+function prepareGroup(group, metrics, nodeMap, violations) {
+	const mKeys = getIDs(group.metrics);
+	const pKeys = getIDs(group.penalties);
+	const rKeys = getIDs(group.rules);
 	const score = metrics?.groups?.[group.id] ?? null;
 
-	const metricsRows = metricKeys.map((metricKey) => ({
-		id: metricKey,
-		label: METRIC_LABELS[metricKey] || metricKey,
-		description: metricKey,
-		value: metrics?.metrics?.[metricKey] ?? null,
+	const metricsRows = mKeys.map((k) => ({
+		id: k,
+		label: METRIC_LABELS[k] || k,
+		description: k,
+		value: metrics?.metrics?.[k] ?? null,
 	}));
 
-	// LETISZTÍTVA: Mivel a backend már mindig {value, baseline} objektumot küld!
-	const penalties = penaltyKeys.map((penaltyKey) => {
-		const raw = metrics?.penalties?.[penaltyKey] || { value: 0, baseline: 0 };
+	const penalties = pKeys.map((k) => {
+		const raw = metrics?.penalties?.[k] || { value: 0, baseline: 0 };
 		return {
-			id: penaltyKey,
-			label: PENALTY_LABELS[penaltyKey] || penaltyKey,
+			id: k,
+			label: PENALTY_LABELS[k] || k,
 			value: raw.value,
 			altValue: raw.baseline,
 			hasCriticalityCompare: raw.baseline != null,
 		};
 	});
 
-	const rules = ruleKeys.map((ruleKey) =>
-		buildRule(ruleKey, metrics, nodeIndex, nodeViolations),
+	const rules = rKeys.map((k) =>
+		buildRule(k, metrics, nodeMap, violations),
 	);
 
 	return {
@@ -67,31 +68,31 @@ function buildGroup(group, metrics, nodeIndex, nodeViolations) {
 		metricsRows,
 		penalties,
 		rules,
-		successfulRules: rules.filter((rule) => rule.passed),
-		violatedRules: rules.filter((rule) => !rule.passed),
+		successfulRules: rules.filter((r) => r.passed),
+		violatedRules: rules.filter((r) => !r.passed),
 	};
 }
 
-function extractIds(items) {
+function getIDs(items) {
 	return (items || [])
-		.map((item) => (typeof item === "string" ? item : item?.id))
+		.map((e) => (typeof e === "string" ? e : e?.id))
 		.filter(Boolean);
 }
 
-function buildRule(ruleKey, metrics, nodeIndex, nodeViolations) {
-	const backendRule = metrics?.rules?.[ruleKey] || {};
-	const passed = backendRule.passed ?? false;
-	const penaltyValue = backendRule.penalty ?? 0;
+function buildRule(ruleKey, metrics, nodeMap, violations) {
+	const rule = metrics?.rules?.[ruleKey] || {};
+	const passed = rule.passed ?? false;
+	const penaltyValue = rule.penalty ?? 0;
 
-	const fallbackIds = passed
+	const safeId = passed
 		? []
-		: Array.from(nodeViolations.get(ruleKey) || []);
+		: Array.from(violations.get(ruleKey) || []);
 
-	const highlightSelection =
-		normalizeHighlightSelection(backendRule.highlight) ||
-		buildNodeOnlySelection(fallbackIds);
+	const highlighted =
+		cleanHighlight(rule.highlight) ||
+		buildNodeOnlySelection(safeId);
 
-	const affectedNodeIds = highlightSelection?.nodeIds || fallbackIds;
+	const affectedNodeIds = highlighted?.nodeIds || safeId;
 
 	return {
 		id: ruleKey,
@@ -99,87 +100,58 @@ function buildRule(ruleKey, metrics, nodeIndex, nodeViolations) {
 		passed,
 		penalty: penaltyValue,
 		affectedNodeIds,
-		affectedNodeLabels: mapNodeLabels(affectedNodeIds, nodeIndex),
+		affectedNodeLabels: mapNodeLabels(affectedNodeIds, nodeMap),
 		affectedEdgeCount: Number(
-			backendRule.affected_edge_count ??
-				highlightSelection?.edgeSpecs?.length ??
+			rule.affected_edge_count ??
+				highlighted?.edgeSpecs?.length ??
 				0,
 		),
-		highlightSelection,
+		highlighted,
 		description: passed
-			? "The rule passed for the current analysis."
-			: "The rule was violated on one or more nodes.",
+			? "The rule passed."
+			: "The rule was violated.",
 	};
 }
 
-function buildAntipattern(apKey, metrics, nodeIndex, nodeViolations) {
-	const backendAp = metrics?.antipatterns?.[apKey] || {};
+function prepareAntipattern(apKey, metrics, nodeMap, violations) {
+	const apFound = metrics?.antipatterns?.[apKey] || {};
 	const label = ANTIPATTERN_LABELS[apKey] || apKey;
 
-	const violationName = NODE_VIOLATION_MAP[apKey];
-	const fallbackIds = Array.from(nodeViolations.get(violationName) || []);
+	const name = NODE_VIOLATION_MAP[apKey];
+	const fallbackIds = Array.from(violations.get(name) || []);
 
-	const highlightSelection =
-		normalizeHighlightSelection(backendAp.highlight) ||
+	const highlighted =
+		cleanHighlight(apFound.highlight) ||
 		buildNodeOnlySelection(fallbackIds);
 
-	const affectedNodeIds = highlightSelection?.nodeIds || fallbackIds;
-	const violated = backendAp.violated ?? affectedNodeIds.length > 0;
+	const affectedNodeIds = highlighted?.nodeIds || fallbackIds;
+	const violated = apFound.violated ?? affectedNodeIds.length > 0;
 
 	return {
 		id: apKey,
 		label,
 		violated,
 		riskPercent:
-			backendAp.risk != null ? Number(backendAp.risk) : affectedNodeIds.length,
-		count: backendAp.count ?? affectedNodeIds.length,
+			apFound.risk != null ? Number(apFound.risk) : affectedNodeIds.length,
+		count: apFound.count ?? affectedNodeIds.length,
 		affectedNodeIds,
-		affectedNodeLabels: mapNodeLabels(affectedNodeIds, nodeIndex),
+		affectedNodeLabels: mapNodeLabels(affectedNodeIds, nodeMap),
 		affectedEdgeCount: Number(
-			backendAp.affected_edge_count ??
-				highlightSelection?.edgeSpecs?.length ??
+			apFound.affected_edge_count ??
+				highlighted?.edgeSpecs?.length ??
 				0,
 		),
-		highlightSelection,
+		highlighted,
 		description: violated
 			? "Local antipattern occurrences were found."
 			: "No local antipattern occurrence was detected.",
-		details: backendAp,
+		details: apFound,
 	};
 }
 
 function normalizeBackendNodeIds(ids) {
 	if (!Array.isArray(ids) || ids.length === 0) return null;
 	return ids.map((id) => String(id));
-}
-
-function normalizeHighlightSelection(selection) {
-	if (
-		!selection ||
-		typeof selection !== "object" ||
-		Object.keys(selection).length === 0
-	)
-		return null;
-
-	const nodeIds =
-		normalizeBackendNodeIds(selection.node_ids || selection.nodeIds || []) ||
-		[];
-	const edgeSpecs = normalizeBackendEdgeSpecs(
-		selection.edge_specs || selection.edgeSpecs || [],
-	);
-	const includeEdgesBetweenNodes = !!(
-		selection.include_edges_between_nodes ?? selection.includeEdgesBetweenNodes
-	);
-
-	if (
-		nodeIds.length === 0 &&
-		edgeSpecs.length === 0 &&
-		!includeEdgesBetweenNodes
-	) {
-		return null;
-	}
-
-	return { nodeIds, edgeSpecs, includeEdgesBetweenNodes };
 }
 
 function normalizeBackendEdgeSpecs(items) {
@@ -218,7 +190,7 @@ function buildNodeOnlySelection(ids) {
 	};
 }
 
-function collectNodeViolations(nodeElements) {
+function collectViolations(nodeElements) {
 	const violations = new Map();
 	for (const node of nodeElements) {
 		const list = node.data?.violations;
@@ -231,10 +203,10 @@ function collectNodeViolations(nodeElements) {
 	return violations;
 }
 
-function mapNodeLabels(ids, nodeIndex) {
+function mapNodeLabels(ids, nodeMap) {
 	return ids.map((id) => ({
 		id: String(id),
-		label: nodeIndex.get(String(id))?.label || String(id),
-		type: nodeIndex.get(String(id))?.type || "unknown",
+		label: nodeMap.get(String(id))?.label || String(id),
+		type: nodeMap.get(String(id))?.type || "unknown",
 	}));
 }

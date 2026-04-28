@@ -1,4 +1,4 @@
-import { escapeHtml } from "../utils/html.js";
+import { escapeHtml } from "../utils/util.js";
 
 const NODE_TOOLTIP_SKIP_KEYS = new Set([
 	"id",

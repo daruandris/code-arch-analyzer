@@ -1,4 +1,4 @@
-export async function streamAnalyze(payload, onMessage) {
+export async function streamAnalyze(payload, callback) {
 	const response = await fetch("/analyze", {
 		method: "POST",
 		headers: { "Content-Type": "application/json" },
@@ -6,16 +6,16 @@ export async function streamAnalyze(payload, onMessage) {
 	});
 
 	if (!response.ok) {
-		const rawText = await response.text();
+		const text = await response.text();
 
 		try {
-			const firstLine = rawText.trim().split("\n")[0];
-			throw normalizeAnalysisError(JSON.parse(firstLine));
+			const firstLine = text.trim().split("\n")[0];
+			throw cleanError(JSON.parse(firstLine));
 		} catch (parseErr) {
 			if (parseErr?.subsystem) throw parseErr;
 
-			throw normalizeAnalysisError({
-				message: rawText || `HTTP ${response.status}`,
+			throw cleanError({
+				message: text || `HTTP ${response.status}`,
 				subsystem: "api",
 				stage: "http_response",
 			});
@@ -36,26 +36,26 @@ export async function streamAnalyze(payload, onMessage) {
 				if (!line.trim()) continue;
 				const event = JSON.parse(line);
 				if (event.type === "error") {
-					throw normalizeAnalysisError(event);
+					throw cleanError(event);
 				}
-				await onMessage(event);
+				await callback(event);
 			}
 		}
 		if (done) break;
 	}
 
 	if (buffer.trim()) {
-		await onMessage(JSON.parse(buffer));
+		await callback(JSON.parse(buffer));
 	}
 }
 
-function normalizeAnalysisError(raw) {
+function cleanError(raw) {
 	const e = raw?.error ?? raw ?? {};
 
 	return {
 		subsystem: e.subsystem ?? "unknown",
 		stage: e.stage ?? null,
-		message: e.message ?? e.error ?? "Ismeretlen hiba történt.",
+		message: e.message ?? e.error ?? "Unkown erro.",
 		details: e.details ?? "",
 	};
 }

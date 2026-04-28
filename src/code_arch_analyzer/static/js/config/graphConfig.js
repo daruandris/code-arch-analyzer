@@ -59,7 +59,7 @@ export const PRESETS = {
 	},
 	STRUCTURAL: {
 		id: "STRUCTURAL",
-		label: "Tartalmazási fa (G_struct)",
+		label: "Contain tree",
 		toggles: {
 			m: 1,
 			c: 1,
@@ -83,7 +83,7 @@ export const PRESETS = {
 	},
 	MODULAR: {
 		id: "MODULAR",
-		label: "Moduláris függőségi gráf (G_imp)",
+		label: "Depedency graph",
 		toggles: {
 			m: 1,
 			c: 0,
@@ -107,7 +107,7 @@ export const PRESETS = {
 	},
 	INHERITANCE: {
 		id: "INHERITANCE",
-		label: "Öröklési fa (G_hier)",
+		label: "Inheritance tree",
 		toggles: {
 			m: 0,
 			c: 1,
@@ -131,7 +131,7 @@ export const PRESETS = {
 	},
 	CALL: {
 		id: "CALL",
-		label: "Hívási gráf (G_call)",
+		label: "Call graph",
 		toggles: {
 			m: 0,
 			c: 0,

@@ -10,3 +10,16 @@ export function escapeHtml(value) {
 export function escapeHtmlAttr(value) {
 	return escapeHtml(value).replaceAll(",", "&#44;");
 }
+
+export function parseCsvInput(e) {
+	return e?.value
+		? e.value
+				.split(",")
+				.map((item) => item.trim())
+				.filter(Boolean)
+		: [];
+}
+
+export function waitForUiRefresh() {
+	return new Promise((resolve) => setTimeout(resolve, 50));
+}

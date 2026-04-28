@@ -15,37 +15,48 @@ export class UIManager {
 		this.dom = bindDom();
 	}
 
-	toggleSourceView() {
-		const d = this.dom;
-		const isLocal = d.typeLocal.checked;
-
-		d.localContainer.classList.toggle("d-none", !isLocal);
-		d.githubContainer.classList.toggle("d-none", isLocal);
-		d.pathInput.required = isLocal;
-		d.githubInput.required = !isLocal;
+	toggleInputSource() {
+		const isLocal = this.dom.typeLocal.checked;
+		this.dom.localContainer.classList.toggle("d-none", !isLocal);
+		this.dom.githubContainer.classList.toggle("d-none", isLocal);
+		this.dom.pathInput.required = isLocal;
+		this.dom.githubInput.required = !isLocal;
 	}
 
 	setUIState(state, message = "", details = "") {
-		this._hideGraphStates();
-		this._resetErrorDetails();
+		GRAPH_STATE_KEYS.forEach((key) => {
+			this.dom[key]?.classList.add("d-none");
+		});
+		this.dom.errorDetailsContainer?.classList.add("d-none");
+		if (this.dom.errorDetails) this.dom.errorDetails.innerText = "";
 
 		if (state === "empty") {
-			this._showEmptyState();
+			this.dom.emptyState.classList.remove("d-none");
 			return;
 		}
 
 		if (state === "loading") {
-			this._showLoadingState(message);
+			this.dom.loadingState.classList.remove("d-none");
+			this.dom.loadingText.innerText = message || "Loading...";
 			return;
 		}
 
 		if (state === "error") {
-			this._showErrorState(message, details);
+			this.dom.errorState.classList.remove("d-none");
+			this.dom.errorText.innerText = message;
+			if (!details) return;
+
+			this.dom.errorDetails.innerText = details;
+			this.dom.errorDetailsContainer.classList.remove("d-none");
 			return;
 		}
 
 		if (state === "graph") {
-			this._showGraphState();
+			this.dom.mainContentArea.classList.remove("d-none");
+			this.dom.mainContentArea.classList.add("d-flex");
+			this.dom.advancedGraphControls.classList.remove("d-none");
+			this.dom.nodeControls.classList.remove("d-none");
+			this.dom.edgeControls.classList.remove("d-none");
 		}
 	}
 
@@ -58,55 +69,14 @@ export class UIManager {
 		const submitBtn = this.dom.uploadForm.querySelector(
 			'button[type="submit"]',
 		);
-
-		// Csak akkor tiltjuk le a gombot, ha épp elkezdődik az elemzés.
-		// A visszakapcsolást az AppController végzi sikeres elemzés esetén.
 		if (isAnalyzing) {
 			this.dom.downloadBtn.disabled = true;
 		}
 
 		if (submitBtn) {
 			submitBtn.disabled = isAnalyzing;
-			submitBtn.innerText = isAnalyzing ? "Elemzés folyamatban..." : "Start";
+			submitBtn.innerText = isAnalyzing ? "Currently analyzing..." : "Start";
 		}
-	}
-
-	_hideGraphStates() {
-		GRAPH_STATE_KEYS.forEach((key) => {
-			this.dom[key]?.classList.add("d-none");
-		});
-	}
-
-	_resetErrorDetails() {
-		this.dom.errorDetailsContainer?.classList.add("d-none");
-		if (this.dom.errorDetails) this.dom.errorDetails.innerText = "";
-	}
-
-	_showEmptyState() {
-		this.dom.emptyState.classList.remove("d-none");
-	}
-
-	_showLoadingState(message) {
-		this.dom.loadingState.classList.remove("d-none");
-		this.dom.loadingText.innerText = message || "Betöltés...";
-	}
-
-	_showErrorState(message, details) {
-		this.dom.errorState.classList.remove("d-none");
-		this.dom.errorText.innerText = message;
-		if (!details) return;
-
-		this.dom.errorDetails.innerText = details;
-		this.dom.errorDetailsContainer.classList.remove("d-none");
-	}
-
-	_showGraphState() {
-		const d = this.dom;
-		d.mainContentArea.classList.remove("d-none");
-		d.mainContentArea.classList.add("d-flex");
-		d.advancedGraphControls.classList.remove("d-none");
-		d.nodeControls.classList.remove("d-none");
-		d.edgeControls.classList.remove("d-none");
 	}
 
 	_updateProgressBar(percent) {
