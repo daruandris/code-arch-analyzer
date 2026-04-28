@@ -84,12 +84,10 @@ function buildRule(ruleKey, metrics, nodeMap, violations) {
 	const passed = rule.passed ?? false;
 	const penaltyValue = rule.penalty ?? 0;
 
-	const safeId = passed
-		? []
-		: Array.from(violations.get(ruleKey) || []);
+	const safeId = passed ? [] : Array.from(violations.get(ruleKey) || []);
 
 	const highlighted =
-		cleanHighlight(rule.highlight) ||
+		normalizeHighlightForMetrics(rule.highlight) ||
 		buildNodeOnlySelection(safeId);
 
 	const affectedNodeIds = highlighted?.nodeIds || safeId;
@@ -102,14 +100,10 @@ function buildRule(ruleKey, metrics, nodeMap, violations) {
 		affectedNodeIds,
 		affectedNodeLabels: mapNodeLabels(affectedNodeIds, nodeMap),
 		affectedEdgeCount: Number(
-			rule.affected_edge_count ??
-				highlighted?.edgeSpecs?.length ??
-				0,
+			rule.affected_edge_count ?? highlighted?.edgeSpecs?.length ?? 0,
 		),
 		highlighted,
-		description: passed
-			? "The rule passed."
-			: "The rule was violated.",
+		description: passed ? "The rule passed." : "The rule was violated.",
 	};
 }
 
@@ -121,7 +115,7 @@ function prepareAntipattern(apKey, metrics, nodeMap, violations) {
 	const fallbackIds = Array.from(violations.get(name) || []);
 
 	const highlighted =
-		cleanHighlight(apFound.highlight) ||
+		normalizeHighlightForMetrics(apFound.highlight) ||
 		buildNodeOnlySelection(fallbackIds);
 
 	const affectedNodeIds = highlighted?.nodeIds || fallbackIds;
@@ -137,9 +131,7 @@ function prepareAntipattern(apKey, metrics, nodeMap, violations) {
 		affectedNodeIds,
 		affectedNodeLabels: mapNodeLabels(affectedNodeIds, nodeMap),
 		affectedEdgeCount: Number(
-			apFound.affected_edge_count ??
-				highlighted?.edgeSpecs?.length ??
-				0,
+			apFound.affected_edge_count ?? highlighted?.edgeSpecs?.length ?? 0,
 		),
 		highlighted,
 		description: violated
@@ -147,38 +139,6 @@ function prepareAntipattern(apKey, metrics, nodeMap, violations) {
 			: "No local antipattern occurrence was detected.",
 		details: apFound,
 	};
-}
-
-function normalizeBackendNodeIds(ids) {
-	if (!Array.isArray(ids) || ids.length === 0) return null;
-	return ids.map((id) => String(id));
-}
-
-function normalizeBackendEdgeSpecs(items) {
-	const seen = new Set();
-	const normalized = [];
-
-	for (const item of items || []) {
-		if (!item || typeof item !== "object") continue;
-		const sourceId =
-			item.source_frontend_id ?? item.source_index ?? item.source_vertex_index;
-		const targetId =
-			item.target_frontend_id ?? item.target_index ?? item.target_vertex_index;
-		if (sourceId == null || targetId == null) continue;
-
-		const spec = {
-			sourceId: String(sourceId),
-			targetId: String(targetId),
-			label: item.label ?? null,
-			directed: item.directed !== false,
-		};
-		const key = `${spec.sourceId}|${spec.targetId}|${spec.label ?? "*"}|${spec.directed ? "1" : "0"}`;
-		if (seen.has(key)) continue;
-		seen.add(key);
-		normalized.push(spec);
-	}
-
-	return normalized;
 }
 
 function buildNodeOnlySelection(ids) {
@@ -209,4 +169,91 @@ function mapNodeLabels(ids, nodeMap) {
 		label: nodeMap.get(String(id))?.label || String(id),
 		type: nodeMap.get(String(id))?.type || "unknown",
 	}));
+}
+
+
+function normalizeHighlightForMetrics(selection) {
+	if (
+		!selection ||
+		typeof selection !== "object" ||
+		Object.keys(selection).length === 0
+	) {
+		return null;
+	}
+
+	const nodeIds = normalizeBackendNodeIds(
+		selection.node_ids ?? selection.nodeIds ?? [],
+	);
+
+	const edgeSpecs = normalizeBackendEdgeSpecs(
+		selection.edge_specs ?? selection.edgeSpecs ?? [],
+	);
+
+	const includeEdgesBetweenNodes = !!(
+		selection.include_edges_between_nodes ??
+		selection.includeEdgesBetweenNodes
+	);
+
+	if (
+		nodeIds.length === 0 &&
+		edgeSpecs.length === 0 &&
+		!includeEdgesBetweenNodes
+	) {
+		return null;
+	}
+
+	return {
+		nodeIds,
+		edgeSpecs,
+		includeEdgesBetweenNodes,
+	};
+}
+
+function normalizeBackendNodeIds(ids) {
+	if (!Array.isArray(ids)) return [];
+	return ids.filter((id) => id != null).map((id) => String(id));
+}
+
+function normalizeBackendEdgeSpecs(items) {
+	const seen = new Set();
+	const normalized = [];
+
+	for (const item of items || []) {
+		if (!item || typeof item !== "object") continue;
+
+		const sourceId =
+			item.sourceId ??
+			item.source_id ??
+			item.source_frontend_id ??
+			item.source_index ??
+			item.source_vertex_index ??
+			item.source;
+
+		const targetId =
+			item.targetId ??
+			item.target_id ??
+			item.target_frontend_id ??
+			item.target_index ??
+			item.target_vertex_index ??
+			item.target;
+
+		if (sourceId == null || targetId == null) continue;
+
+		const spec = {
+			sourceId: String(sourceId),
+			targetId: String(targetId),
+			label: item.label ?? null,
+			directed: item.directed !== false,
+		};
+
+		const key = `${spec.sourceId}|${spec.targetId}|${spec.label ?? "*"}|${
+			spec.directed ? "1" : "0"
+		}`;
+
+		if (seen.has(key)) continue;
+		seen.add(key);
+		normalized.push(spec);
+	}
+
+	return normalized;
 }

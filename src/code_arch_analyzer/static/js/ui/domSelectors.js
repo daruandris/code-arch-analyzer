@@ -50,7 +50,7 @@ export const DOM_SELECTORS = {
 	btnRenderGraph: "#btnRenderGraph",
 	renderOverlay: "#renderOverlay",
 	metricsArea: "#metricsArea",
-	activeHighlightBadge: "#activeHighlightBadge",
+	highlightedBadge: "#activeHighlightBadge",
 	infoPanel: "#infoPanel",
 };
 

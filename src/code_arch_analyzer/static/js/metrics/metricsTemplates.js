@@ -335,7 +335,7 @@ function renderRuleSection(violatedRules) {
 function renderRuleDetails(rule) {
 	const idsAttr = rule.affectedNodeIds.join(",");
 	const highlightAttr = highlightPayloadAttr(
-		rule.highlightSelection,
+		rule.highlighted,
 		rule.affectedNodeIds,
 	);
 	return `
@@ -365,7 +365,7 @@ function renderRuleDetails(rule) {
 function renderAntipatternDetails(ap) {
 	const idsAttr = ap.affectedNodeIds.join(",");
 	const highlightAttr = highlightPayloadAttr(
-		ap.highlightSelection,
+		ap.highlighted,
 		ap.affectedNodeIds,
 	);
 
