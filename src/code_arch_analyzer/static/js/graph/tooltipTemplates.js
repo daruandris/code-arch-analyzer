@@ -14,7 +14,9 @@ const NODE_TOOLTIP_SKIP_KEYS = new Set([
 export function renderNodeTooltip(data) {
 	const metricsHtml = renderNodeMetrics(data);
 	const violationsHtml = renderNodeViolations(data, metricsHtml);
-	const entryPointHtml = data.is_entry_point ? renderEntryPointBadge() : "";
+	const entryPointHtml = data.is_entry_point
+		? `<div style="color: #f1c40f; font-size: 14px; font-weight: bold; margin-bottom: 8px; border-bottom: 1px dashed #f1c40f; padding-bottom: 4px;">Entry Point</div>`
+		: "";
 
 	return `
       <div style="font-family: monospace; font-size: 12px; line-height: 1.45; max-width: 320px;">
@@ -41,9 +43,11 @@ export function renderEdgeTooltip(data) {
 function renderNodeMetrics(data) {
 	let html = "";
 	for (const [key, value] of Object.entries(data)) {
-		if (NODE_TOOLTIP_SKIP_KEYS.has(key) || !isMetricValue(value)) continue;
+		if (NODE_TOOLTIP_SKIP_KEYS.has(key)) continue;
 
 		const numVal = Number(value);
+		if (Number.isNaN(numVal)) continue;
+
 		const displayValue = Number.isInteger(numVal) ? numVal : numVal.toFixed(2);
 		html += `<b>${key}:</b> ${displayValue}<br>`;
 	}
@@ -52,21 +56,10 @@ function renderNodeMetrics(data) {
 
 function renderNodeViolations(data, metricsHtml) {
 	if (Array.isArray(data.violations) && data.violations.length > 0) {
-		return `<hr style="border-color:#555;margin:6px 0;"><strong style="color:#ff6b6b;">Violations:</strong><br>${data.violations.join("<br>")}`;
+		return `<hr style="border-color:#555;margin:6px 0;"><strong style="color:#ff6b6b;">Violations:</strong><br>${data.violations.map(escapeHtml).join("<br>")}`;
 	}
 
 	return metricsHtml
 		? `<hr style="border-color:#555;margin:6px 0;"><span style="color:#51cf66;">✅ No local rule violation.</span>`
 		: "";
-}
-
-function renderEntryPointBadge() {
-	return `<div style="color: #f1c40f; font-size: 14px; font-weight: bold; margin-bottom: 8px; border-bottom: 1px dashed #f1c40f; padding-bottom: 4px;">Entry Point</div>`;
-}
-
-function isMetricValue(value) {
-	return (
-		typeof value === "number" ||
-		(!Number.isNaN(parseFloat(value)) && value !== null && value !== "")
-	);
 }

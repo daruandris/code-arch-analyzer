@@ -24,34 +24,27 @@ export class UIManager {
 	}
 
 	setUIState(state, message = "", details = "") {
-		GRAPH_STATE_KEYS.forEach((key) => {
-			this.dom[key]?.classList.add("d-none");
-		});
-		this.dom.errorDetailsContainer?.classList.add("d-none");
+		//elrejteni  minden panelt
+		GRAPH_STATE_KEYS.forEach((key) => this.dom[key]?.classList.add("d-none"));
+
+		if (this.dom.errorDetailsContainer)
+			this.dom.errorDetailsContainer.classList.add("d-none");
 		if (this.dom.errorDetails) this.dom.errorDetails.innerText = "";
 
 		if (state === "empty") {
 			this.dom.emptyState.classList.remove("d-none");
-			return;
-		}
-
-		if (state === "loading") {
+		} else if (state === "loading") {
 			this.dom.loadingState.classList.remove("d-none");
-			this.dom.loadingText.innerText = message || "Loading...";
-			return;
-		}
-
-		if (state === "error") {
+			if (this.dom.loadingText)
+				this.dom.loadingText.innerText = message || "Loading...";
+		} else if (state === "error") {
 			this.dom.errorState.classList.remove("d-none");
-			this.dom.errorText.innerText = message;
-			if (!details) return;
-
-			this.dom.errorDetails.innerText = details;
-			this.dom.errorDetailsContainer.classList.remove("d-none");
-			return;
-		}
-
-		if (state === "graph") {
+			if (this.dom.errorText) this.dom.errorText.innerText = message;
+			if (details && this.dom.errorDetailsContainer) {
+				this.dom.errorDetails.innerText = details;
+				this.dom.errorDetailsContainer.classList.remove("d-none");
+			}
+		} else if (state === "graph") {
 			this.dom.mainContentArea.classList.remove("d-none");
 			this.dom.mainContentArea.classList.add("d-flex");
 			this.dom.advancedGraphControls.classList.remove("d-none");
@@ -61,30 +54,24 @@ export class UIManager {
 	}
 
 	updateProgress(percent, message) {
-		this._updateProgressBar(percent);
+		const bar = this.dom.progressBar;
+		if (bar) {
+			bar.style.width = `${percent}%`;
+			bar.innerText = `${percent}%`;
+			bar.className = `progress-bar progress-bar-striped progress-bar-animated ${percent >= 85 ? "bg-success" : "bg-primary"}`;
+		}
 		if (this.dom.loadingSubText) this.dom.loadingSubText.innerText = message;
 	}
 
 	setAnalyzingState(isAnalyzing) {
-		const submitBtn = this.dom.uploadForm.querySelector(
+		if (this.dom.downloadBtn) this.dom.downloadBtn.disabled = true;
+
+		const submitBtn = this.dom.uploadForm?.querySelector(
 			'button[type="submit"]',
 		);
-		if (isAnalyzing) {
-			this.dom.downloadBtn.disabled = true;
-		}
-
 		if (submitBtn) {
 			submitBtn.disabled = isAnalyzing;
 			submitBtn.innerText = isAnalyzing ? "Currently analyzing..." : "Start";
 		}
-	}
-
-	_updateProgressBar(percent) {
-		const bar = this.dom.progressBar;
-		if (!bar) return;
-
-		bar.style.width = `${percent}%`;
-		bar.innerText = `${percent}%`;
-		bar.className = `progress-bar progress-bar-striped progress-bar-animated ${percent >= 85 ? "bg-success" : "bg-primary"}`;
 	}
 }

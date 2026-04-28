@@ -1,5 +1,4 @@
 import { streamAnalyze } from "./api/analyzeApi.js";
-import { State } from "./State.js";
 import {
 	ELEMENT_THRESHOLD,
 	PERFORMANCE_LIMIT_TOGGLES,
@@ -9,11 +8,12 @@ import {
 import { GraphFilter } from "./graph/graphFilter.js";
 import { GraphManager } from "./graph/graphManager.js";
 import { cleanHighlight } from "./graph/highlight.js";
-import { prepareMetricsForDisplay } from "./metrics/metricsMapper.js";
 import { MetricsPanel } from "./metrics/MetricsPanel.js";
+import { prepareMetricsForDisplay } from "./metrics/metricsMapper.js";
+import { State } from "./State.js";
 import { InfoPanel } from "./ui/infoPanel.js";
 import { UIManager } from "./ui/UIManager.js";
-import {parseCsvInput, waitForUiRefresh} from "./utils/util.js"
+import { parseCsvInput, waitForUiRefresh } from "./utils/util.js";
 
 const SOURCE_TYPES = {
 	LOCAL: "local",
@@ -47,24 +47,31 @@ export class ViewModel {
 	}
 
 	_setupEventListeners() {
-		this.ui.dom.typeLocal.addEventListener("change", () => this.ui.toggleInputSource());
-		this.ui.dom.typeGithub.addEventListener("change", () => this.ui.toggleInputSource());
+		this.ui.dom.typeLocal.addEventListener("change", () =>
+			this.ui.toggleInputSource(),
+		);
+		this.ui.dom.typeGithub.addEventListener("change", () =>
+			this.ui.toggleInputSource(),
+		);
 		this.ui.dom.browseBtn.addEventListener("click", () => this.onBrowse());
 		this.ui.dom.uploadForm.addEventListener("submit", (event) =>
 			this.onSubmit(event),
 		);
-		this.ui.dom.downloadBtn.addEventListener("click", () => this._downloadJson());
-		this.ui.dom.rootModuleSelect.addEventListener("change", () => this.ui.dom.btnRenderGraph.classList.add("btn-warning")
+		this.ui.dom.downloadBtn.addEventListener("click", () =>
+			this._downloadJson(),
+		);
+		this.ui.dom.rootModuleSelect.addEventListener("change", () =>
+			this.ui.dom.btnRenderGraph.classList.add("btn-warning"),
 		);
 		this.ui.dom.viewModeSelect.addEventListener("change", (event) =>
 			this._onPresetChange(event),
 		);
-		this.ui.dom.btnRenderGraph.addEventListener("click", () =>
-			this._onDraw(),
-		);
-		Object.values(TOGGLE_KEYS).map((key) => this.ui.dom[key]).forEach((toggle) => {
-			toggle.addEventListener("change", () => this._onToggleChange());
-		});
+		this.ui.dom.btnRenderGraph.addEventListener("click", () => this._onDraw());
+		Object.values(TOGGLE_KEYS)
+			.map((key) => this.ui.dom[key])
+			.forEach((toggle) => {
+				toggle.addEventListener("change", () => this._onToggleChange());
+			});
 		this.ui.dom.useAiToggle.addEventListener("change", (event) => {
 			this.ui.dom.aiSettingsContainer.classList.toggle(
 				"d-none",
@@ -85,7 +92,9 @@ export class ViewModel {
 		if (this.isAnalyzing) return;
 		const isLocal = this.ui.dom.typeLocal.checked;
 		const type = isLocal ? SOURCE_TYPES.LOCAL : SOURCE_TYPES.GITHUB;
-		const path = isLocal ? this.ui.dom.pathInput.value : this.ui.dom.githubInput.value;
+		const path = isLocal
+			? this.ui.dom.pathInput.value
+			: this.ui.dom.githubInput.value;
 		await this._analyzeProject(type, path);
 	}
 
@@ -119,7 +128,9 @@ export class ViewModel {
 		}
 
 		if (
-			(this.ui.dom.tglEdgeCall.checked || this.ui.dom.tglEdgeRef.checked || this.ui.dom.tglEdgeAi.checked) &&
+			(this.ui.dom.tglEdgeCall.checked ||
+				this.ui.dom.tglEdgeRef.checked ||
+				this.ui.dom.tglEdgeAi.checked) &&
 			!this.ui.dom.tglNodeFunc.checked &&
 			!this.ui.dom.tglNodeClass.checked &&
 			!this.ui.dom.tglNodeModule.checked
@@ -170,7 +181,7 @@ export class ViewModel {
 			this._renderMetrics();
 			return;
 		}
-		
+
 		//received a chunk of the graph
 		if (data.type === "result_chunk") {
 			this.state.appendElements(data.data.elements || data.data);
@@ -180,7 +191,7 @@ export class ViewModel {
 			);
 			return;
 		}
-		
+
 		//stream ended
 		if (data.type === "result" || data.type === "result_done") {
 			// if result came in one chunk
@@ -194,15 +205,17 @@ export class ViewModel {
 			this.ui.updateProgress(90, "Preparing graph data...");
 
 			//making select root module topdown
-			this.ui.dom.rootModuleSelect.innerHTML = '<option value="ALL">Everything</option>';
+			this.ui.dom.rootModuleSelect.innerHTML =
+				'<option value="ALL">Everything</option>';
 			this.state.elements
-			.filter((e) => !e.data.source && e.data.type === "module")
-			.sort((a, b) => (a.data.label || "").localeCompare(b.data.label || "")).forEach((mod) => {
-				const o = document.createElement("option");
-				o.value = mod.data.id;
-				o.textContent = `📦 ${mod.data.label}`;
-				this.ui.dom.rootModuleSelect.appendChild(o);
-			});
+				.filter((e) => !e.data.source && e.data.type === "module")
+				.sort((a, b) => (a.data.label || "").localeCompare(b.data.label || ""))
+				.forEach((mod) => {
+					const o = document.createElement("option");
+					o.value = mod.data.id;
+					o.textContent = `📦 ${mod.data.label}`;
+					this.ui.dom.rootModuleSelect.appendChild(o);
+				});
 			this._applyPreset("ALL");
 			this.ui.dom.viewModeSelect.value = "ALL";
 
@@ -213,7 +226,7 @@ export class ViewModel {
 				});
 				this._syncViewMode();
 			}
-			
+
 			//rendering the graph
 			this.ui.dom.downloadBtn.disabled = false;
 			this.ui.updateProgress(95, "Rendering graph layout...");
@@ -225,21 +238,17 @@ export class ViewModel {
 	}
 
 	_handleHighlight(s, label = "Highlight") {
-		// 1. Kijelölés normalizálása
-		const selection = Array.isArray(s)
-			? {
-					nodeIds: s.map(String),
-					edgeSpecs: [],
-					includeEdgesBetweenNodes: false,
-				}
-			: cleanHighlight(s);
+		const selection = cleanHighlight(s);
 
 		if (!selection) {
 			this._clearHighlight();
 			return;
 		}
+
 		this.state.setHighlighted(selection);
-		const result = this.graphManager.highlightSelection(selection, { fit: false });
+		const result = this.graphManager.highlightSelection(selection, {
+			fit: false,
+		});
 
 		// update badge
 		const badge = this.ui.dom.highlightedBadge;
@@ -260,13 +269,9 @@ export class ViewModel {
 				this.ui.dom.defaultExcludesArea.value = data.excludes.join(", ");
 			}
 		} catch (error) {
-			console.error(
-				"Couldnt load default exlcudes:",
-				error,
-			);
+			console.error("Couldnt load default exlcudes:", error);
 		}
 	}
-
 
 	async _analyzeProject(sourceType, sourcePath) {
 		this.isAnalyzing = true;
@@ -291,8 +296,8 @@ export class ViewModel {
 				ai_model: this.ui.dom.aiModel.value,
 				ai_api_key: this.ui.dom.aiApiKey.value,
 			};
+			//sending data to the backend
 			await streamAnalyze(config, (d) => this._onChunkReceived(d));
-
 		} catch (error) {
 			this.ui.setUIState(
 				"error",
@@ -331,6 +336,7 @@ export class ViewModel {
 		};
 
 		const filter = new GraphFilter(this.state.elements);
+		//filtering graph
 		const processed = filter.process({
 			rootModuleId: this.ui.dom.rootModuleSelect.value || "ALL",
 			toggles: currentToggles,
@@ -341,7 +347,6 @@ export class ViewModel {
 
 		await this.graphManager.render(processed);
 
-		
 		if (!this.state.highlighted) return;
 		this.graphManager.highlightSelection(this.state.highlighted, {
 			fit: false,
@@ -350,10 +355,7 @@ export class ViewModel {
 
 	_renderMetrics() {
 		if (!this.state.metrics || this.state.elements.length === 0) return;
-		const model = prepareMetricsForDisplay(
-			this.state.metrics,
-			this.state.elements,
-		);
+		const model = prepareMetricsForDisplay(this.state.metrics);
 		this.metricsPanel.render(model);
 	}
 
@@ -368,24 +370,28 @@ export class ViewModel {
 	}
 
 	_syncViewMode() {
-    const d = this.ui.dom;
-    const currentToggles = {
-        m: this.ui.dom.tglNodeModule.checked ? 1 : 0,
-        c: this.ui.dom.tglNodeClass.checked ? 1 : 0,
-        f: this.ui.dom.tglNodeFunc.checked ? 1 : 0,
-        a: this.ui.dom.tglNodeAttr.checked ? 1 : 0,
-        x: this.ui.dom.tglNodeExt.checked ? 1 : 0,
-        eCon: this.ui.dom.tglEdgeContains.checked ? 1 : 0,
-        eImp: this.ui.dom.tglEdgeImport.checked ? 1 : 0,
-        eInh: this.ui.dom.tglEdgeInherit.checked ? 1 : 0,
-        eCal: this.ui.dom.tglEdgeCall.checked ? 1 : 0,
-        eRef: this.ui.dom.tglEdgeRef.checked ? 1 : 0,
-        eAi: this.ui.dom.tglEdgeAi.checked ? 1 : 0,
-    };
-    const isSamePreset = Object.values(PRESETS).find(p => 
-        Object.keys(TOGGLE_KEYS).every(key => p.toggles[key] === currentToggles[key])
-    );
-    this.ui.dom.viewModeSelect.value = isSamePreset ? isSamePreset.id : "CUSTOM";
+		const d = this.ui.dom;
+		const currentToggles = {
+			m: this.ui.dom.tglNodeModule.checked ? 1 : 0,
+			c: this.ui.dom.tglNodeClass.checked ? 1 : 0,
+			f: this.ui.dom.tglNodeFunc.checked ? 1 : 0,
+			a: this.ui.dom.tglNodeAttr.checked ? 1 : 0,
+			x: this.ui.dom.tglNodeExt.checked ? 1 : 0,
+			eCon: this.ui.dom.tglEdgeContains.checked ? 1 : 0,
+			eImp: this.ui.dom.tglEdgeImport.checked ? 1 : 0,
+			eInh: this.ui.dom.tglEdgeInherit.checked ? 1 : 0,
+			eCal: this.ui.dom.tglEdgeCall.checked ? 1 : 0,
+			eRef: this.ui.dom.tglEdgeRef.checked ? 1 : 0,
+			eAi: this.ui.dom.tglEdgeAi.checked ? 1 : 0,
+		};
+		const isSamePreset = Object.values(PRESETS).find((p) =>
+			Object.keys(TOGGLE_KEYS).every(
+				(key) => p.toggles[key] === currentToggles[key],
+			),
+		);
+		this.ui.dom.viewModeSelect.value = isSamePreset
+			? isSamePreset.id
+			: "CUSTOM";
 	}
 
 	_presetComparableToggles() {
@@ -404,8 +410,6 @@ export class ViewModel {
 			eAi: d.tglEdgeAi.checked ? 1 : 0,
 		};
 	}
-
-	
 
 	_clearHighlight() {
 		this.state.setHighlighted(null);

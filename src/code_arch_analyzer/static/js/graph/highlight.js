@@ -1,20 +1,30 @@
 export function cleanHighlight(selection) {
 	if (!selection || typeof selection !== "object") return null;
 
-	const nodeIds = Array.from(
-		new Set(
-			(selection.nodeIds || selection.node_ids || [])
-				.map((id) => String(id))
-				.filter(Boolean),
-		),
-	);
+	//backen sends data in snake case, but this function can be called multiple times
+	//so it needs to prepare for camel case
+	const rawNodes = selection.nodeIds || selection.node_ids || [];
+	const nodeIds = rawNodes.map(String).filter(Boolean);
 
-	const edgeSpecs = normalizeEdgeSpecs(
-		selection.edgeSpecs || selection.edge_specs || [],
-	);
+	const rawEdges = selection.edgeSpecs || selection.edge_specs || [];
+	const edgeSpecs = rawEdges
+		.map((edge) => {
+			const sId = edge.sourceId || edge.source_frontend_id;
+			const tId = edge.targetId || edge.target_frontend_id;
+
+			if (sId == null || tId == null) return null;
+
+			return {
+				sourceId: String(sId),
+				targetId: String(tId),
+				label: edge.label || null,
+				directed: edge.directed !== false,
+			};
+		})
+		.filter(Boolean);
 
 	const includeEdgesBetweenNodes = !!(
-		selection.includeEdgesBetweenNodes ?? selection.include_edges_between_nodes
+		selection.includeEdgesBetweenNodes || selection.include_edges_between_nodes
 	);
 
 	if (
@@ -25,40 +35,5 @@ export function cleanHighlight(selection) {
 		return null;
 	}
 
-	return {
-		nodeIds,
-		edgeSpecs,
-		includeEdgesBetweenNodes,
-	};
-}
-
-function normalizeEdgeSpecs(items) {
-	const seen = new Set();
-	const normalized = [];
-
-	for (const item of items || []) {
-		if (!item || typeof item !== "object") continue;
-
-		const sourceId =
-			item.sourceId ?? item.source_frontend_id ?? item.source_id ?? item.source;
-		const targetId =
-			item.targetId ?? item.target_frontend_id ?? item.target_id ?? item.target;
-
-		if (sourceId == null || targetId == null) continue;
-
-		const spec = {
-			sourceId: String(sourceId),
-			targetId: String(targetId),
-			label: item.label ?? null,
-			directed: item.directed !== false,
-		};
-
-		const key = `${spec.sourceId}|${spec.targetId}|${spec.label ?? "*"}|${spec.directed ? "1" : "0"}`;
-		if (seen.has(key)) continue;
-
-		seen.add(key);
-		normalized.push(spec);
-	}
-
-	return normalized;
+	return { nodeIds, edgeSpecs, includeEdgesBetweenNodes };
 }

@@ -224,6 +224,7 @@ function edgeMatchesSpec(edge, spec) {
 		!spec.directed && src === spec.targetId && tgt === spec.sourceId;
 	if (!sameDirection && !reverseDirection) return false;
 
-	if (spec.label == null || spec.label === "") return true;
-	return label === spec.label;
+	if (spec.label && spec.label !== label) return false;
+
+	return true;
 }

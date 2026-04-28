@@ -333,11 +333,10 @@ function renderRuleSection(violatedRules) {
 }
 
 function renderRuleDetails(rule) {
-	const idsAttr = rule.affectedNodeIds.join(",");
-	const highlightAttr = highlightPayloadAttr(
-		rule.highlighted,
-		rule.affectedNodeIds,
+	const highlightAttr = escapeHtmlAttr(
+		JSON.stringify(rule.highlight || { node_ids: [] }),
 	);
+
 	return `
     <details class="nested-detail">
       <summary>
@@ -354,31 +353,20 @@ function renderRuleDetails(rule) {
         </div>
       </summary>
       <div class="nested-body">
-        <div class="item-subtle">Affected nodes: ${rule.affectedNodeLabels.length}</div>
-        <div class="item-subtle">Affected edges: ${Number(rule.affectedEdgeCount || 0)}</div>
-        ${renderAffectedNodes(rule, idsAttr, highlightAttr)}
+        <div class="item-subtle">Affected nodes: ${rule.affectedNodes.length}</div>
+        <div class="item-subtle">Affected edges: ${rule.affectedEdgeCount}</div>
+        ${renderAffectedNodes(rule, highlightAttr)}
       </div>
     </details>
   `;
 }
 
 function renderAntipatternDetails(ap) {
-	const idsAttr = ap.affectedNodeIds.join(",");
-	const highlightAttr = highlightPayloadAttr(
-		ap.highlighted,
-		ap.affectedNodeIds,
+	const highlightAttr = escapeHtmlAttr(
+		JSON.stringify(ap.highlight || { node_ids: [] }),
 	);
 
-	// LETISZTÍTOTT SZÖVEG GENERÁLÁS (Minden antiminta darabszám alapú lett)
-	let scoreText = "";
-	if (ap.id === "Node_FunctionalDecomp_Count") {
-		scoreText = `${ap.count} class(es)`;
-	} else if (ap.id === "Node_Spaghetti_Count") {
-		scoreText = `${ap.count} module(s)`;
-	} else {
-		scoreText = `${ap.count} node(s)`;
-	}
-
+	const scoreText = `${ap.count} ${ap.id === "AntiPattern_FunctionalDecomp" ? "class(es)" : ap.id === "AntiPattern_Spaghetti" ? "module(s)" : "node(s)"}`;
 	const statusClass = ap.violated ? "text-danger" : "text-success";
 	const badgeClass = ap.violated ? "value-danger" : "value-success";
 	const scopeText = ap.details?.scope ? `Scope: ${ap.details.scope}` : null;
@@ -400,35 +388,30 @@ function renderAntipatternDetails(ap) {
       </summary>
       <div class="nested-body">
         ${scopeText ? `<div class="item-subtle mb-2">${escapeHtml(scopeText)}</div>` : ""}
-        <div class="item-subtle">Affected nodes: ${ap.affectedNodeLabels.length}</div>
-        <div class="item-subtle">Affected edges: ${Number(ap.affectedEdgeCount || 0)}</div>
-        ${renderAffectedNodes(ap, idsAttr, highlightAttr, true)}
+        <div class="item-subtle">Affected nodes: ${ap.affectedNodes.length}</div>
+        <div class="item-subtle">Affected edges: ${ap.affectedEdgeCount}</div>
+        ${renderAffectedNodes(ap, highlightAttr, true)}
       </div>
     </details>
   `;
 }
 
-function renderAffectedNodes(
-	item,
-	idsAttr,
-	highlightAttr,
-	isAntipattern = false,
-) {
-	if (item.affectedNodeLabels.length === 0) {
+function renderAffectedNodes(item, highlightAttr, isAntipattern = false) {
+	if (!item.affectedNodes || item.affectedNodes.length === 0) {
 		return isAntipattern
 			? '<div class="item-subtle mt-2">No concrete affected node was found for this antipattern in the current analysis.</div>'
 			: '<div class="item-subtle mt-2">The backend did not provide a precise affected node list for this rule, or there is no affected element.</div>';
 	}
 
 	return `
-          <ul class="entity-list">
-            ${item.affectedNodeLabels.map((node) => renderAffectedNode(node)).join("")}
-          </ul>
-          <div class="metric-actions">
-            <button type="button" class="btn btn-outline-warning" data-action="highlight" data-label="${escapeHtmlAttr(item.label)}" data-ids="${escapeHtmlAttr(idsAttr)}" data-highlight="${highlightAttr}">Highlight on graph</button>
-            ${infoButton(isAntipattern ? "info-antipattern-highlights" : "info-results", "Highlight explanation")}
-            <button type="button" class="btn btn-outline-secondary" data-action="clear-highlight">Clear highlight</button>
-          </div>`;
+      <ul class="entity-list">
+        ${item.affectedNodes.map((node) => `<li><strong>${escapeHtml(node.label || node.name)}</strong> <span class="item-subtle">(${escapeHtml(node.type)})</span></li>`).join("")}
+      </ul>
+      <div class="metric-actions">
+        <button type="button" class="btn btn-outline-warning" data-action="highlight" data-label="${escapeHtmlAttr(item.label)}" data-highlight="${highlightAttr}">Highlight on graph</button>
+        ${infoButton(isAntipattern ? "info-antipattern-highlights" : "info-results", "Highlight explanation")}
+        <button type="button" class="btn btn-outline-secondary" data-action="clear-highlight">Clear highlight</button>
+      </div>`;
 }
 
 function renderAffectedNode(item) {

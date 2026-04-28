@@ -389,29 +389,8 @@ class Evaluator:
                 }
                 for k, v in penalties.items()
             },
-            "rules": {
-                k: {
-                    "passed": bool(v.get("passed", False)),
-                    "penalty": self._to_float(
-                        v.get("penalty", {}).get("with_criticality", 0.0)
-                    ),
-                    "affected_node_count": v.get("affected_node_count", 0),
-                    "affected_edge_count": v.get("affected_edge_count", 0),
-                    "highlight": v.get("highlight", {}),
-                }
-                for k, v in self._build_rule_details(penalties).items()
-            },
-            "antipatterns": {
-                k: {
-                    "violated": bool(v.get("violated", False)),
-                    "risk": self._to_float(v.get("risk")),
-                    "count": v.get("count", 0),
-                    "affected_node_count": v.get("affected_node_count", 0),
-                    "affected_edge_count": v.get("affected_edge_count", 0),
-                    "highlight": v.get("highlight", {}),
-                }
-                for k, v in self._build_antipattern_details().items()
-            },
+            "rules": self._build_rule_details(penalties),
+            "antipatterns": self._build_antipattern_details(),
             "top_critical_modules": self.score_calculator.get_top_critical_modules(
                 limit=5
             ),

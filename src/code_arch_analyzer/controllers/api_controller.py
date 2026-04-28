@@ -8,6 +8,7 @@ from code_arch_analyzer.model.error import AnalysisError
 
 api_bp = Blueprint("api", __name__)
 
+
 def _extract_analysis_config(data: dict) -> dict:
     return {
         "source_type": data.get("type", "local"),

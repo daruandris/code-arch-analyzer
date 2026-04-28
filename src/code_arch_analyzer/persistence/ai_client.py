@@ -34,9 +34,7 @@ class GeminiClient(BaseAIClient):
             or os.environ.get("GOOGLE_API_KEY")
         )
         if not resolved_api_key:
-            raise ValueError(
-                "No api key found"
-            )
+            raise ValueError("No api key found")
 
         self.client = genai.Client(api_key=resolved_api_key)
         self.model_name = model_name
@@ -44,7 +42,7 @@ class GeminiClient(BaseAIClient):
         self.current_calls = 0
 
     def _get_read_file_tool(self, project_path: str):
-        #tool for the LLM to read files
+        # tool for the LLM to read files
         def read_file(file_path: str) -> str:
             self.current_calls += 1
             if self.current_calls > self.max_tool_calls:
@@ -64,7 +62,7 @@ class GeminiClient(BaseAIClient):
         config = types.GenerateContentConfig(
             system_instruction=system_prompt,
             tools=[self._get_read_file_tool(project_path)],
-            temperature=0.0, # to be deteremenistic
+            temperature=0.0,  # to be deteremenistic
         )
         return self.client.chats.create(model=self.model_name, config=config)
 

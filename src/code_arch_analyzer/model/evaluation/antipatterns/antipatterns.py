@@ -337,7 +337,7 @@ class FunctionalDecompositionAntiPattern(BaseAntiPattern):
 
         violations: list[int] = []
 
-        #some typical proceduraé keywords
+        # some typical proceduraé keywords
         procedural_keywords = (
             "handler",
             "processor",
@@ -403,9 +403,7 @@ class FunctionalDecompositionAntiPattern(BaseAntiPattern):
             case3_risk = 0.0
             if is_procedural_name and nom >= 4:
                 case3_risk = 0.7 + min(0.3, nom / 20.0)
-                if (
-                    noa > 5
-                ):
+                if noa > 5:
                     case3_risk -= 0.3
             case4_risk = 0.0
             if nom >= 15 and not has_project_local_inheritance and noa <= 2:
@@ -657,9 +655,7 @@ class SpaghettiCodeAntiPattern(BaseAntiPattern):
                         "edge_specs": [],
                         "include_edges_between_nodes": False,
                         "risk": risk,
-                        "metrics_details": res[
-                            "details"
-                        ],
+                        "metrics_details": res["details"],
                     }
                 )
 

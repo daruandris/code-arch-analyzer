@@ -191,7 +191,7 @@ class ScoreCalculator:
             )
         return result
 
-    #penalties
+    # penalties
 
     def _calculate_delta_metric(self, metric_value: float, threshold: float) -> float:
         if threshold <= 0.0:

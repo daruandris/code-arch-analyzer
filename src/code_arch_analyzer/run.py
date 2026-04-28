@@ -14,7 +14,7 @@ def main():
 
     bridge._window = window
 
-    webview.start()
+    webview.start(debug=True)
 
     os._exit(0)
 

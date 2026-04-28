@@ -4,13 +4,11 @@ export class MetricsPanel {
 	constructor(container, callbacks = {}) {
 		this.container = container;
 		this.callbacks = callbacks;
-		this.container.addEventListener("click", (event) =>
-			this._onClick(event),
-		);
+		this.container.addEventListener("click", (e) => this._onClick(e));
 	}
 
 	render(viewModel) {
-		this.container.innerHTML = isValidViewModel(viewModel)
+		this.container.innerHTML = viewModel?.groups
 			? renderMetricsPanel(viewModel)
 			: renderEmptyMetrics();
 		this.container.classList.remove("d-none");
@@ -21,66 +19,26 @@ export class MetricsPanel {
 		if (!trigger) return;
 
 		const action = trigger.dataset.action;
-		if (action === "highlight") {
-			this._handleHighlightClick(trigger);
-			return;
-		}
 
-		if (action === "clear-highlight") {
-			this._handleClearHighlightClick();
-		}
-	}
-
-	_handleHighlightClick(trigger) {
-		if (typeof this.callbacks.onHighlight !== "function") return;
-
-		this.callbacks.onHighlight(
-			this._readHighlightSelection(trigger),
-			trigger.dataset.label || "Selection",
-		);
-	}
-
-	_handleClearHighlightClick() {
-		if (typeof this.callbacks.onClearHighlight === "function") {
+		if (
+			action === "highlight" &&
+			typeof this.callbacks.onHighlight === "function"
+		) {
+			let highlightPayload = null;
+			try {
+				highlightPayload = JSON.parse(trigger.dataset.highlight || "null");
+			} catch (err) {
+				console.warn("Failed to parse highlight payload", err);
+			}
+			this.callbacks.onHighlight(
+				highlightPayload,
+				trigger.dataset.label || "Selection",
+			);
+		} else if (
+			action === "clear-highlight" &&
+			typeof this.callbacks.onClearHighlight === "function"
+		) {
 			this.callbacks.onClearHighlight();
 		}
-	}
-
-	_readHighlightSelection(trigger) {
-		const ids = readIds(trigger.dataset.ids);
-		const parsedSelection = parseHighlightPayload(trigger.dataset.highlight);
-
-		return (
-			parsedSelection || {
-				nodeIds: ids,
-				edgeSpecs: [],
-				includeEdgesBetweenNodes: false,
-			}
-		);
-	}
-}
-
-function isValidViewModel(viewModel) {
-	return viewModel && Array.isArray(viewModel.groups);
-}
-
-function readIds(rawIds = "") {
-	return rawIds
-		.split(",")
-		.map((item) => item.trim())
-		.filter(Boolean);
-}
-
-function parseHighlightPayload(rawPayload) {
-	if (!rawPayload) return null;
-
-	try {
-		return JSON.parse(rawPayload);
-	} catch (error) {
-		console.warn(
-			"Failed to parse highlight payload from metrics panel.",
-			error,
-		);
-		return null;
 	}
 }

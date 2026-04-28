@@ -239,8 +239,8 @@ export function getStyleConfig() {
 		{
 			selector: "node",
 			style: {
-				width: (ele) => 20 + ele.degree() * 1.1,
-				height: (ele) => 20 + ele.degree() * 1.1,
+				width: (ele) => 20 + (ele.degree() || 0) * 1.1,
+				height: (ele) => 20 + (ele.degree() || 0) * 1.1,
 				shape: (ele) => {
 					const t = ele.data("type");
 					if (TYPES.ATTRIBUTES.includes(t)) return "diamond";
@@ -269,7 +269,7 @@ export function getStyleConfig() {
 		{
 			selector: "edge",
 			style: {
-				width: (ele) => 1 + (ele.data("weight") || 1) * 0.35,
+				width: (ele) => 1 + (Number(ele.data("weight")) || 1) * 0.35,
 				"curve-style": "bezier",
 				"target-arrow-shape": "triangle",
 				"line-color": (ele) => getEdgeColor(ele.data("label")),

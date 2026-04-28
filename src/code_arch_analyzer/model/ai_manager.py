@@ -26,7 +26,7 @@ class AIManager:
             system_prompt, project_path
         )
 
-        #building the tree
+        # building the tree
         tree_structure = self._build_directory_tree_string(
             project_path, include, exclude
         )

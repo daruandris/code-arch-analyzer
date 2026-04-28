@@ -4,18 +4,18 @@ export class State {
 	}
 
 	reset() {
+		//graph elements
 		this.elements = [];
 		this.metrics = null;
 		this.highlighted = null;
 	}
 
-	setElements(e) {
-		this.elements = Array.isArray(e) ? e : [];
+	setElements(elements) {
+		this.elements = elements || [];
 	}
 
-	appendElements(e) {
-		if (!Array.isArray(e) || e.length === 0) return;
-		this.elements.push(...e);
+	appendElements(elements) {
+		if (elements?.length) this.elements.push(...elements);
 	}
 
 	setMetrics(metrics) {

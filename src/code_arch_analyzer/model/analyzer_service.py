@@ -11,6 +11,7 @@ from code_arch_analyzer.model.constants import DEFAULT_EXCLUDES, SUPPORTED_EXTEN
 from code_arch_analyzer.persistence.github_downloader import GithubDownloader
 from code_arch_analyzer.model.error import AnalysisError
 
+
 def worker(full_path: str, base_path: str, ext: str) -> dict | None:
     fs = FileSystem()
     factory = ParserFactory(fs)
@@ -137,14 +138,14 @@ class AnalyzerService:
                 self._duplication_analyzer.analyze, files_to_scan
             )
 
-            #parsing (5-40%)
+            # parsing (5-40%)
             self._report(5, "Starting static code analysis...")
             self._scan_and_parse(files_to_scan, path)
 
-            #resolve edges(40-60%)
+            # resolve edges(40-60%)
             self._resolve_edges(path)
 
-            #detecting endges and entry points with ai(60-65%)
+            # detecting endges and entry points with ai(60-65%)
             self._run_ai_analysis(
                 path, include, exclude, use_ai, ai_provider, ai_model, ai_api_key
             )
@@ -159,7 +160,7 @@ class AnalyzerService:
             # Evaluating metrics, rules, antipatterns(65-80%)
             self._evaluate_metrics(use_ai, dup_result)
 
-            #Stream json (80%)
+            # Stream json (80%)
             return self._generate_graph_stream()
 
     def _resolve_edges(self, path: str):
@@ -408,7 +409,10 @@ class AnalyzerService:
         self, result: dict | None, processed: int, total_files: int
     ):
         if processed % max(1, total_files // 20) == 0 or processed == total_files:
-            self._report(5 + int((processed / total_files) * 35), f"Parsing files ({processed}/{total_files})")
+            self._report(
+                5 + int((processed / total_files) * 35),
+                f"Parsing files ({processed}/{total_files})",
+            )
 
         if not result:
             return

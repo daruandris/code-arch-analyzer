@@ -321,7 +321,7 @@ class BaseParser(ABC):
         if not ts_node:
             return 1
 
-        #branching types across all the languages
+        # branching types across all the languages
         branching_types = {
             "if_statement",
             "elif_clause",

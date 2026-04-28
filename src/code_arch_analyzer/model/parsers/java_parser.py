@@ -61,7 +61,7 @@ class JAVAParser(BaseParser):
             else None
         )
 
-        #Build package modules
+        # Build package modules
         if pkg_node:
             pkg_text = (
                 pkg_node.text.decode("utf8")

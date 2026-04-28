@@ -73,13 +73,9 @@ class GithubDownloader:
                 with zipfile.ZipFile(zip_path, "r") as zip_ref:
                     zip_ref.extractall(extract_dir)
             except zipfile.BadZipFile as e:
-                raise RuntimeError(
-                    "Zip is damaged, or incorrect."
-                ) from e
+                raise RuntimeError("Zip is damaged, or incorrect.") from e
             except Exception as e:
-                raise RuntimeError(
-                    f"Error unzipping the files: {e!s}"
-                ) from e
+                raise RuntimeError(f"Error unzipping the files: {e!s}") from e
 
             try:
                 extracted_items = os.listdir(extract_dir)
@@ -100,8 +96,6 @@ class GithubDownloader:
                         )
                     final_source_path = target_path
             except Exception as e:
-                raise RuntimeError(
-                    f"Cannot read temporary files: {e!s}"
-                ) from e
+                raise RuntimeError(f"Cannot read temporary files: {e!s}") from e
 
             yield final_source_path

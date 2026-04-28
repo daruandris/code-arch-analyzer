@@ -5,6 +5,7 @@ from code_arch_analyzer.model.evaluation.graph_index import get_graph_index
 from code_arch_analyzer.model.evaluation.rules.base_rules import BaseRule
 import igraph as ig
 
+
 def _frontend_node_id(graph: ig.Graph, vertex_id: int):
     return graph.vs[vertex_id].attributes().get("id", vertex_id)
 
@@ -102,6 +103,7 @@ def _dedupe_details(graph: ig.Graph, details: list[dict]) -> list[dict]:
         )
 
     return deduped
+
 
 class ADPRule(BaseRule):
     def check(self) -> bool:

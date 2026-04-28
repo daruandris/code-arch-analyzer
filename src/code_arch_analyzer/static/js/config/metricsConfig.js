@@ -41,8 +41,7 @@ export const SUMMARY_GROUPS = [
 	{
 		id: "P1_Modularity",
 		title: "Modularity",
-		description:
-			"structural decompositionand modular separability",
+		description: "structural decompositionand modular separability",
 		metrics: ["P_Q", "P_MQ", "P_ClustCost"],
 		penalties: [],
 		rules: [],
@@ -50,7 +49,8 @@ export const SUMMARY_GROUPS = [
 	{
 		id: "P2_StructuralComplexity",
 		title: "Structural complexity",
-		description: "The complexity of the structure and the intricacy of its relationships",
+		description:
+			"The complexity of the structure and the intricacy of its relationships",
 		metrics: ["P_PC", "P_ClustCoef", "P_ClustCost"],
 		penalties: ["Metric_CBO", "Metric_RFC", "Metric_NOM"],
 		rules: [],
@@ -58,8 +58,7 @@ export const SUMMARY_GROUPS = [
 	{
 		id: "P3_OODesignQuality",
 		title: "OO design quality",
-		description:
-			"Cohesion and oo package design",
+		description: "Cohesion and oo package design",
 		metrics: ["P_TCC", "P_LCOM4", "P_D"],
 		penalties: ["Metric_DIT", "Metric_NOC", "Rule_DIP", "Rule_ISP"],
 		rules: ["Rule_DIP", "Rule_ISP"],
