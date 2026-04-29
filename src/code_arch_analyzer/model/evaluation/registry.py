@@ -1,4 +1,3 @@
-# registry.py
 from code_arch_analyzer.model.evaluation.metrics.function_metrics import *
 from code_arch_analyzer.model.evaluation.metrics.class_metrics import *
 from code_arch_analyzer.model.evaluation.metrics.module_metrics import *

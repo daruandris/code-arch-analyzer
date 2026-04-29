@@ -11,16 +11,10 @@ class AIManager:
         self._ai_client = ai_client
         self._file_system = file_system
 
-    def _load_prompt(self, filename: str) -> str:
-        content = self._file_system.read_file(f"prompts/{filename}")
-        if not content:
-            content = self._file_system.read_file(filename)
-        return content
-
     def initialize_session(
         self, graph_builder: GraphBuilder, project_path: str, include=None, exclude=None
     ):
-        print("[AI MANAGER] Initializing session...")
+        print("Initializing ai session")
         system_prompt = self._load_prompt("edge_finding_system.txt")
         self._active_session = self._ai_client.start_chat_session(
             system_prompt, project_path
@@ -63,7 +57,7 @@ class AIManager:
             return set()
 
         print(
-            f"[AI MANAGER] {len(suspects)} Functional Decomposition suspect validating with LLM"
+            f"{len(suspects)} Functional Decomposition suspect validating with LLM"
         )
 
         prompt_template = self._load_prompt("fd_validation_user.txt")
@@ -79,7 +73,7 @@ class AIManager:
         confirmed = set(parsed.get("confirmed_node_ids", []))
 
         print(
-            f"[AI MANAGER] Validation succed! LLM {len(confirmed)} Functional Decomposition accepted from {len(suspects)} suspect."
+            f"validation succed! LLM {len(confirmed)} Functional Decomposition accepted from {len(suspects)} suspect."
         )
         return set(parsed.get("confirmed_node_ids", []))
 
@@ -102,7 +96,6 @@ class AIManager:
 
         content = self._file_system.read_file(prompt_path)
         if not content:
-            print(f"[WARNING] Prompt file missing or empty: {filename}")
             raise ValueError(f"Prompt file missing or empty: {filename}")
         return content
 
@@ -110,7 +103,7 @@ class AIManager:
         if not edges:
             return
 
-        print(f"[AI MANAGER] Successfully detected {len(edges)} semantic edges")
+        print(f"successfully detected {len(edges)} edge")
         for edge in edges:
             src, trg, edge_type, reason = (
                 edge.get("source_id"),
@@ -129,7 +122,7 @@ class AIManager:
         if not entry_points:
             return
 
-        print(f"[AI MANAGER] Successfully detected {len(entry_points)} entry points")
+        print(f"Successfully detected {len(entry_points)} entry points")
         for ep in entry_points:
             node_id, reason = ep.get("node_id"), ep.get("reason", "No reason provided")
 

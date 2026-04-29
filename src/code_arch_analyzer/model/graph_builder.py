@@ -145,7 +145,7 @@ class GraphBuilder:
         }
         batch = []
 
-        # Stream nodes
+        # Stream nodes, becaues of big graphs
         for nid, node in self._nodes.items():
             if nid not in import_node_ids and not nid.startswith("UNRESOLVED_"):
                 data = {k: val for k, val in node.items() if val is not None}
@@ -175,15 +175,13 @@ class GraphBuilder:
                     yield {"elements": batch}
                     batch = []
 
-        # Yield remaining elements
+        # yield remaining elements
         if batch:
             yield {"elements": batch}
 
     def collapse_passthrough_modules(self) -> None:
         while True:
             merged_something = False
-
-            # Cache the 'contains' relationships for quick lookup
             out_contains = {}
             in_contains = {}
             for src, trg, label in self._edges:
@@ -197,7 +195,7 @@ class GraphBuilder:
 
                 children = out_contains.get(nid, [])
 
-                # Merge if the module contains exactly one child element
+                # merge if the module contains exactly one child element
                 if len(children) == 1:
                     child_id = children[0]
                     if in_contains.get(child_id, 0) > 1:

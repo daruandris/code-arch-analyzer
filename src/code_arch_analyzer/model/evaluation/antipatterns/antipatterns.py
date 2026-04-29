@@ -158,17 +158,6 @@ class LavaFlowAntiPattern(BaseAntiPattern):
             "implements",
         }
 
-        framework_methods = {
-            "__init__",
-            "constructor",
-            "main",
-            "toString",
-            "__str__",
-            "render",
-            "setup",
-            "teardown",
-        }
-
         class_methods: dict[int, set[str]] = {}
         for cls_id in index.get_vertices_of_types(
             ("class", "abstractclass", "interface")
@@ -196,7 +185,6 @@ class LavaFlowAntiPattern(BaseAntiPattern):
 
             is_entry = vertex_id in safe_nodes
             v_name = v.attributes().get("name")
-            is_framework_hook = v_name in framework_methods
 
             is_polymorphic = False
             if index.vertex_types[vertex_id] in ("method", "function") and v_name:
@@ -232,7 +220,6 @@ class LavaFlowAntiPattern(BaseAntiPattern):
             if (
                 in_deg_use == 0
                 and not is_entry
-                and not is_framework_hook
                 and not is_polymorphic
             ):
                 v["AntiPattern_LavaFlow_Risk"] = 1.0

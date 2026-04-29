@@ -51,13 +51,13 @@ WEIGHTED_EDGE_TYPES = {
 STRUCTURAL_NODE_TYPES = {"module", "class", "abstractclass", "interface"}
 
 DEFAULT_EXCLUDES = [
-    # === Version control and os===
+    #Version control and os
     ".git",
     ".svn",
     ".hg",
     ".DS_Store",
     "__MACOSX",
-    # === IDE ===
+    #IDE
     ".idea",
     ".vscode",
     ".vs",
@@ -66,7 +66,7 @@ DEFAULT_EXCLUDES = [
     ".project",
     ".classpath",
     "DerivedData",
-    # === Python===
+    # Python
     "__pycache__",
     "venv",
     "env",
@@ -85,7 +85,7 @@ DEFAULT_EXCLUDES = [
     "*_test.py",
     "conftest.py",
     "setup.py",
-    # === JavaScript , TypeScript  ===
+    # JavaScript , TypeScript
     "node_modules",
     "bower_components",
     "coverage",
@@ -112,7 +112,7 @@ DEFAULT_EXCLUDES = [
     "eslint.config.*",
     "prettier.config.*",
     "karma.config.*",
-    # === Java  ===
+    #Java
     "target",
     # "build",
     # "out",
@@ -132,7 +132,7 @@ DEFAULT_EXCLUDES = [
     "*Test.java",
     "*Tests.java",
     "*TestCase.java",
-    # === C#/.NET ===
+    # C#/.NET
     # "bin",
     "obj",
     "TestResults",
@@ -144,7 +144,7 @@ DEFAULT_EXCLUDES = [
     "*.g.cs",
     "*.g.i.cs",
     "AssemblyAttributes.cs",
-    # === C , C++ ===
+    # C , C++
     # "build",
     # "out",
     # "bin",
@@ -160,7 +160,7 @@ DEFAULT_EXCLUDES = [
     "moc_*.cpp",
     "qrc_*.cpp",
     "ui_*.h",
-    # === Test and doc ===
+    # Test and doc
     "test",
     "tests",
     "testing",
@@ -174,14 +174,14 @@ DEFAULT_EXCLUDES = [
     "doc",
     "javadoc",
     "site",
-    # === temp and log===
+    #temp and log
     "tmp",
     "temp",
     "logs",
     "log",
     "cache",
     # ".cache",
-    # === other ===
+    # other
     "examples",
     "example",
     "*example*",
