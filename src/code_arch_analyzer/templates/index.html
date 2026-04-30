@@ -236,10 +236,6 @@
                     It builds a graph from modules, classes, functions and their relationships, then computes
                     metrics, rule violations, penalties and antipattern indicators.
                 </p>
-                <p class="mb-0">
-                    The goal is not to judge the whole project from a single number. The dashboard is meant to
-                    show where the system has modularity, structural complexity, object-oriented design or system-risk issues.
-                </p>
             </section>
 
             <section id="info-usage" class="info-section">
@@ -296,17 +292,17 @@
             <section id="rule-adp" class="info-section">
                 <h6>ADP — Acyclic Dependencies Principle</h6>
                 <p class="mb-0">
-                    Module dependencies should not form cycles. Cycles make independent release, testing and refactoring harder,
-                    because several modules may need to change together.
+                    Module dependencies should not form cycles.
                 </p>
+                <div class="mt-2 text-primary small"><strong>Highlight:</strong> The depedency cycles are shown, including edges and nodes.</div>
             </section>
 
             <section id="rule-sdp" class="info-section">
                 <h6>SDP — Stable Dependencies Principle</h6>
                 <p class="mb-0">
                     Less stable modules should depend on more stable modules, not the other way around.
-                    A violation can indicate that stable parts of the system depend on volatile implementation details.
                 </p>
+                <div class="mt-2 text-primary small"><strong>Highlight:</strong> Show the module pairs, where the rule is violated, and the import between, is possible</div>
             </section>
 
             <section id="rule-dip" class="info-section">
@@ -315,22 +311,15 @@
                     High-level code should not directly depend on low-level implementation details.
                     Dependencies should point toward abstractions where possible.
                 </p>
+                <div class="mt-2 text-primary small"><strong>Highlight:</strong>  Show the module\class pairs, where the rule is violated, and the import between, is possible</div>
             </section>
 
             <section id="rule-isp" class="info-section">
                 <h6>ISP — Interface Segregation Principle</h6>
                 <p class="mb-0">
                     Clients should not be forced to depend on methods or interfaces they do not use.
-                    A violation may indicate overly broad interfaces or classes with too many responsibilities.
                 </p>
-            </section>
-
-            <section id="rule-lod" class="info-section">
-                <h6>LoD — Law of Demeter</h6>
-                <p class="mb-0">
-                    A unit should communicate only with closely related units. Long dependency chains or excessive indirect access
-                    can increase coupling and make local changes propagate further.
-                </p>
+                <div class="mt-2 text-primary small"><strong>Highlight:</strong> Shows the interfaces and their implementors, and the implemention edge betwwen them, which violates the rule.</div>
             </section>
 
             <section id="info-antipatterns" class="info-section">
@@ -347,22 +336,16 @@
                     Object-oriented code behaves like procedural code: data and behavior are not well encapsulated,
                     and classes may mainly act as passive data holders.
                 </p>
+                <div class="mt-2 text-primary small"><strong>Highlight:</strong> Shows the classes, which detected as Functional Decomposition</div>
             </section>
 
             <section id="antipattern-spaghetti" class="info-section">
                 <h6>Spaghetti Code</h6>
                 <p class="mb-0">
-                    The system has tangled control or dependency structure. This usually makes impact analysis,
+                    The system has tangled control structure. This usually makes impact analysis,
                     debugging and safe refactoring harder.
                 </p>
-            </section>
-
-            <section id="antipattern-stovepipe" class="info-section">
-                <h6>Stovepipe System</h6>
-                <p class="mb-0">
-                    Parts of the system are isolated or poorly integrated. This can lead to duplicated functionality,
-                    inconsistent abstractions and weak reuse across modules.
-                </p>
+                <div class="mt-2 text-primary small"><strong>Highlight:</strong> Show the modules, where Spagetthi code is detected. If the module has submodules, then the submoduls together are detected as Spagetthi Code.</div>
             </section>
 
             <section id="antipattern-blob" class="info-section">
@@ -371,6 +354,7 @@
                     One large class or component accumulates too many responsibilities and controls too much behavior.
                     This is usually a sign that the component should be split.
                 </p>
+                <div class="mt-2 text-primary small"><strong>Highlight:</strong> Shows the classes, that are detected as blob.</div>
             </section>
 
             <section id="antipattern-lava-flow" class="info-section">
@@ -379,6 +363,7 @@
                     Obsolete or unclear code remains in the system because its purpose is no longer obvious.
                     It increases complexity and makes safe cleanup harder.
                 </p>
+                <div class="mt-2 text-primary small"><strong>Highlight:</strong>Shows the nodes and edges, that might not been used in the code. Note that there can be false-positives, because the program doesnt recognize concurent calls.</div>
             </section>
 
             <section id="antipattern-swiss-army-knife" class="info-section">
@@ -387,14 +372,7 @@
                     A class or module provides too many unrelated services. It is flexible, but at the cost of high complexity,
                     weak cohesion and unclear responsibility.
                 </p>
-            </section>
-
-            <section id="antipattern-cut-paste" class="info-section">
-                <h6>Cut-and-Paste Programming</h6>
-                <p class="mb-0">
-                    Similar or duplicated code appears in several places. This increases maintenance cost because fixes
-                    may need to be repeated consistently across copies.
-                </p>
+                <div class="mt-2 text-primary small"><strong>Highlight:</strong>Shows the classes, that are detected as Swiss Army Knife</div>
             </section>
 
             <section id="info-antipattern-highlights" class="info-section">

@@ -63,12 +63,21 @@ class JAVAParser(BaseParser):
 
         # Build package modules
         if pkg_node:
-            pkg_text = (
-                pkg_node.text.decode("utf8")
-                .replace("package", "")
-                .replace(";", "")
-                .strip()
+            name_node = next(
+                (
+                    c for c in pkg_node.children 
+                    if c.type in ("scoped_identifier", "identifier")
+                ), 
+                None
             )
+            if name_node:
+                pkg_text = name_node.text.decode("utf8").strip()
+            else:
+                raw_text = pkg_node.text.decode("utf8").replace("package", "").replace(";", "").strip()
+                # because of @NullMarked
+                pkg_text = raw_text.split('\n')[-1].strip()
+
+            parts = pkg_text.split(".")
             parts = pkg_text.split(".")
             prefix = f"{parent_mod}/module_" if parent_mod else "module_"
 
@@ -114,7 +123,7 @@ class JAVAParser(BaseParser):
             if parent_class_id:
                 fqn = f"{parent_class_id}.{details['name']}"
             else:
-                mod_prefix = self._module_name.replace("module_", "")
+                mod_prefix = self._module_name.split("module_")[-1]
                 fqn = (
                     f"{mod_prefix}.{details['name']}"
                     if mod_prefix != "root"
@@ -139,6 +148,32 @@ class JAVAParser(BaseParser):
         details.setdefault("imported_names", [])
 
         self._register_node(details)
+
+    def _extract_package_name(self, pkg_node) -> str | None:
+        if not pkg_node:
+            return None
+
+        name_node = next(
+            (
+                c for c in pkg_node.children
+                if c.type in ("scoped_identifier", "identifier")
+            ),
+            None,
+        )
+        if name_node:
+            return name_node.text.decode("utf8").strip()
+
+        raw = (
+            pkg_node.text.decode("utf8")
+            .replace("package", "")
+            .replace(";", "")
+            .strip()
+        )
+
+        # annoted packages 
+        lines = [line.strip() for line in raw.splitlines() if line.strip()]
+        non_annotation_lines = [line for line in lines if not line.startswith("@")]
+        return non_annotation_lines[-1] if non_annotation_lines else None
 
     def _create_node_details(self, tag: str, node: Node) -> dict | None:
         if tag == "decl.class":

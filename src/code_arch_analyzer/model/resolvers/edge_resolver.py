@@ -28,6 +28,17 @@ class EdgeResolver:
             target_rel_path = self._path_resolver.resolve(
                 imp["dir_path"], imp["source"], project_root_path
             )
+
+            if not target_rel_path or target_rel_path not in export_registry:
+                for name in imp.get("names", []):
+                    extended_source = f"{imp['source']}/{name}"
+                    extended_path = self._path_resolver.resolve(
+                        imp["dir_path"], extended_source, project_root_path
+                    )
+                    if extended_path and extended_path in export_registry:
+                        target_rel_path = extended_path
+                        break
+
             if target_rel_path and target_rel_path in export_registry:
                 self._handle_internal_import(
                     imp, target_rel_path, export_registry, graph_builder

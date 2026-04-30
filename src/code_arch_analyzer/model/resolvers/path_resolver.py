@@ -47,11 +47,22 @@ class PathResolver:
         self, current_dir: str, import_source: str, proj_root_norm: str
     ) -> list[str]:
         fs = self._file_system
+        
+        # Java,Python . to /
+        source_slash = import_source.replace(".", "/") if not import_source.startswith(".") else import_source
+
         base_paths = [
             fs.normpath(fs.join_path(current_dir, import_source)),
             fs.normpath(fs.join_path(proj_root_norm, import_source)),
             fs.normpath(fs.join_path(proj_root_norm, "src", import_source)),
         ]
+
+        if source_slash != import_source:
+            base_paths.extend([
+                fs.normpath(fs.join_path(current_dir, source_slash)),
+                fs.normpath(fs.join_path(proj_root_norm, source_slash)),
+                fs.normpath(fs.join_path(proj_root_norm, "src", source_slash)),
+            ])
 
         # Handle complex module paths by progressively truncating
         parts = import_source.replace("\\", "/").split("/")

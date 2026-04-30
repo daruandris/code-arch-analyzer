@@ -1,3 +1,4 @@
+import time
 from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor, as_completed
 from code_arch_analyzer.persistence.file_system import FileSystem
 from code_arch_analyzer.model.graph_builder import GraphBuilder
@@ -120,7 +121,7 @@ class AnalyzerService:
         ai_model: str,
         ai_api_key: str,
     ) -> dict:
-
+        start_time = time.perf_counter()
         self._report(5, "Scanning directory...")
         raw_files = list(self._file_system.scan_directory(path, include, exclude))
         files_to_scan = [
@@ -161,7 +162,11 @@ class AnalyzerService:
             self._evaluate_metrics(use_ai, dup_result)
 
             # Stream json (80%)
-            return self._generate_graph_stream()
+            result = self._generate_graph_stream()
+            elapsed_time = time.perf_counter() - start_time
+            print(f"Analyzing time: {elapsed_time:.4f} sec")
+            
+            return result
 
     def _resolve_edges(self, path: str):
         self._report(50, "Resolving imports and references...")

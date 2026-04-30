@@ -402,6 +402,7 @@ function renderAffectedNodes(item, highlightAttr, isAntipattern = false) {
 			? '<div class="item-subtle mt-2">No concrete affected node was found for this antipattern in the current analysis.</div>'
 			: '<div class="item-subtle mt-2">The backend did not provide a precise affected node list for this rule, or there is no affected element.</div>';
 	}
+  const targetId = isAntipattern ? antipatternInfoTarget(item.label) : ruleInfoTarget(item.label);
 
 	return `
       <ul class="entity-list">
@@ -409,7 +410,7 @@ function renderAffectedNodes(item, highlightAttr, isAntipattern = false) {
       </ul>
       <div class="metric-actions">
         <button type="button" class="btn btn-outline-warning" data-action="highlight" data-label="${escapeHtmlAttr(item.label)}" data-highlight="${highlightAttr}">Highlight on graph</button>
-        ${infoButton(isAntipattern ? "info-antipattern-highlights" : "info-results", "Highlight explanation")}
+        ${infoButton(targetId, "Highlight explanation")}
         <button type="button" class="btn btn-outline-secondary" data-action="clear-highlight">Clear highlight</button>
       </div>`;
 }
