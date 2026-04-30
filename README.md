@@ -2,17 +2,17 @@
 
 # Code Architecture Analyzer
 
-Ez a projekt a Bsc szakdolgozatom keretében készült. Az alkalmazás célja szoftverprojektek forráskódjának statikus elemzése, komponens-gráfok generálása és architekturális metrikák vizualizációja.
+Ez a projekt a Bsc szakdolgozatom keretében készült. Az alkalmazás célja szoftverprojektek forráskódjának statikus elemzése, komponens-gráfok generálása és architekturális metrikák vizsgálata, továbbá a gráf vizalizálása.
 
 ## Telepítés és Beállítás
 
 A projekt futtatásához Python 3.10 vagy újabb verzió szükséges.
 
-1. Töltsd le a legfrissebb telepítőfájlt (.whl) a Releases menüpontból.
+1. Töltsd le a legfrissebb .whl telepítőfájlt a Releases menüpontból.
 
 2. Nyisd meg a parancssort a letöltés helyén.
 
-3. Telepítsd a csomagot:
+3. Telepitsd a csomagot:
 
 ```bash
 # Cseréld ki a fájl nevét az aktuális verzióra!

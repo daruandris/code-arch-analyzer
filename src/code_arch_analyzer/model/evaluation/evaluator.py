@@ -1,4 +1,5 @@
 import igraph as ig
+import json
 from code_arch_analyzer.model.evaluation.score_calculator import ScoreCalculator
 from code_arch_analyzer.model.evaluation.config import (
     METRIC_TARGET_TYPES,
@@ -13,6 +14,7 @@ from code_arch_analyzer.model.evaluation.graph_index import get_graph_index
 class Evaluator:
     def __init__(self, graph: ig.Graph):
         self.graph = graph
+        # utility index to quickly query specific node types or relationships
         self.graph_index = get_graph_index(graph)
         self.score_calculator = ScoreCalculator(graph)
 
@@ -24,7 +26,7 @@ class Evaluator:
     def evaluate(self, use_ai: bool = False, progress_callback=None):
         self._rule_violations = {rule_name: [] for rule_name in self.rules}
         self._rule_violation_details = {rule_name: [] for rule_name in self.rules}
-        self._node_antipattern_occurrences = {
+        self._antipattern_count = {
             ap_name: [] for ap_name in self.antipatterns_node
         }
         self._node_antipattern_details = {
@@ -35,6 +37,7 @@ class Evaluator:
             progress_callback(65, "Evaluating node metrics...")
         self._calculate_node_metrics()
 
+        #Refresh criticality cache after beacuse we need it later
         self.score_calculator.refresh_criticality_cache()
 
         if progress_callback:
@@ -68,6 +71,7 @@ class Evaluator:
 
     def _evaluate_antipatterns(self, use_ai: bool = False):
         for ap_name, ap_instance in self.antipatterns_node.items():
+            #lava flow and fd are ai dependent
             if not use_ai and ap_name in (
                 "AntiPattern_LavaFlow",
                 "AntiPattern_FunctionalDecomp",
@@ -80,7 +84,7 @@ class Evaluator:
                 if hasattr(ap_instance, "get_occurrence_details")
                 else []
             )
-            self._node_antipattern_occurrences[ap_name] = violations
+            self._antipattern_count[ap_name] = violations
             self._node_antipattern_details[ap_name] = details or []
 
             for v_index in violations:
@@ -89,13 +93,14 @@ class Evaluator:
                 v["violations"] = list(set([*existing_violations, ap_name]))
 
     def _calculate_node_metrics(self):
-        for metric_name, metric_calculator in self.node_metrics.items():
-            valid_types = METRIC_TARGET_TYPES.get(metric_name, set())
-            target_vertex_ids = self.graph_index.get_vertices_of_types(valid_types)
-            for vertex_id in target_vertex_ids:
-                val = metric_calculator.calculate(vertex_id)
-                if val is not None:
-                    self.graph.vs[vertex_id][metric_name] = val
+        for metric, metric_calculator in self.node_metrics.items():
+            types = METRIC_TARGET_TYPES.get(metric, set())
+            target_nodes = self.graph_index.get_vertices_of_types(types)
+            for id in target_nodes:
+                value = metric_calculator.calculate(id)
+                if value is not None:
+                    self.graph.vs[id][metric] = value
+        # mark cache as dirty so it gets refreshed before global metrics/rules use it
         self.score_calculator.mark_criticality_cache_dirty()
 
     def _calculate_global_metrics(self):
@@ -136,7 +141,7 @@ class Evaluator:
             return float(value) if value is not None else default
         except (TypeError, ValueError):
             return default
-
+    #because its ugly, we difene utility functions for igraph
     def _get_frontend_node_id(self, vertex_id: int):
         return self.graph.vs[vertex_id].attributes().get("id", vertex_id)
 
@@ -284,7 +289,7 @@ class Evaluator:
         }
         details = {}
         for front_name, int_name in mapping.items():
-            occurrences = self._node_antipattern_occurrences.get(int_name, [])
+            occurrences = self._antipattern_count.get(int_name, [])
             selection = self._merge_occurrence_details(
                 self._node_antipattern_details.get(int_name, [])
             )
@@ -375,6 +380,10 @@ class Evaluator:
     def get_frontend_metrics(self) -> dict:
         self.score_calculator.refresh_criticality_cache()
         penalties = self._build_penalties()
+        
+        antipattern_details = self._build_antipattern_details()
+        with open("antipattern_details.txt", "w", encoding="utf-8") as f:
+            json.dump(antipattern_details, f, indent=4, ensure_ascii=False)
 
         return {
             "schema_version": 2,
@@ -390,7 +399,7 @@ class Evaluator:
                 for k, v in penalties.items()
             },
             "rules": self._build_rule_details(penalties),
-            "antipatterns": self._build_antipattern_details(),
+            "antipatterns": antipattern_details,
             "top_critical_modules": self.score_calculator.get_top_critical_modules(
                 limit=5
             ),

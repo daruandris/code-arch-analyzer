@@ -1,4 +1,4 @@
-import time
+#import time
 from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor, as_completed
 from code_arch_analyzer.persistence.file_system import FileSystem
 from code_arch_analyzer.model.graph_builder import GraphBuilder
@@ -121,7 +121,7 @@ class AnalyzerService:
         ai_model: str,
         ai_api_key: str,
     ) -> dict:
-        start_time = time.perf_counter()
+        #start_time = time.perf_counter()
         self._report(5, "Scanning directory...")
         raw_files = list(self._file_system.scan_directory(path, include, exclude))
         files_to_scan = [
@@ -163,8 +163,8 @@ class AnalyzerService:
 
             # Stream json (80%)
             result = self._generate_graph_stream()
-            elapsed_time = time.perf_counter() - start_time
-            print(f"Analyzing time: {elapsed_time:.4f} sec")
+            #elapsed_time = time.perf_counter() - start_time
+            #print(f"Analyzing time: {elapsed_time:.4f} sec")
             
             return result
 
@@ -310,7 +310,7 @@ class AnalyzerService:
                     confirmed_node_indices.append(node_idx)
                     filtered_details.append(detail)
 
-            evaluator._node_antipattern_occurrences["AntiPattern_FunctionalDecomp"] = (
+            evaluator._antipattern_count["AntiPattern_FunctionalDecomp"] = (
                 confirmed_node_indices
             )
             evaluator._node_antipattern_details["AntiPattern_FunctionalDecomp"] = (

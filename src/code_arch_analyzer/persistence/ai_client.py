@@ -49,7 +49,7 @@ class GeminiClient(BaseAIClient):
                 return "Error: Maximum tool call limit reached to save tokens."
             full_path = self._file_system.join_path(project_path, file_path)
             print(
-                f"[AI AGENT - Gemini] 📈 Reading file ({self.current_calls}): {full_path}"
+                f"Reading file ({self.current_calls}): {full_path}"
             )
             content = self._file_system.read_file(full_path)
             return (
