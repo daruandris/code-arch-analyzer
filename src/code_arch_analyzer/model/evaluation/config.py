@@ -64,7 +64,7 @@ CONFIG = {
             "risk_threshold": 0.5,
             "candidate_types": ("class", "abstractclass"),
             "data_class_types": ("class",),
-            "use_edge_labels": frozenset({"calls", "references"}),
+            "use_edges": frozenset({"calls", "references"}),
             "local_inheritance_edge_labels": frozenset({"inherits", "implements"}),
             "project_local_types": frozenset({"class", "abstractclass", "interface"}),
         },

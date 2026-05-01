@@ -353,7 +353,7 @@ class FunctionalDecompositionAntiPattern(BaseAntiPattern):
             name = str(attrs.get("name") or "")
 
             methods = self._class_methods(c)
-            nom = self._to_float(attrs.get("NOM"), default=float(len(methods)))
+            nom = float(attrs.get("NOM"))
             #skip dataclasses
             if c in dcs or nom < 2:
                 continue
@@ -368,12 +368,7 @@ class FunctionalDecompositionAntiPattern(BaseAntiPattern):
             ]
             noa = len(attributes)
 
-            used_data_class_ids = self._collect_used_data_classes(
-                owner_class_id=c,
-                method_ids=methods,
-                data_class_ids=dcs,
-                data_member_to_class=data_member_to_class,
-            )
+            used_data_class_ids = self._collect_used_data_classes(owner=c,methods=methods,dcs=dcs,data_member_to_class=data_member_to_class)
             #check for procedural names
             is_procedural_name = any(
                 name.lower().replace("_", "").replace("-", "").endswith(kw) for kw in procedural_keywords
@@ -523,48 +518,39 @@ class FunctionalDecompositionAntiPattern(BaseAntiPattern):
         dcs: set[int],
         data_member_to_class: dict[int, int],
     ) -> set[int]:
+        #collect dataclasses used by a class
         index = self.graph_index
-        used_data_class_ids: set[int] = set()
-        source_ids = [owner, *methods]
-
-        for source_id in source_ids:
-            allow_member_resolution = (source_id != owner)
+        used_dcs: set[int] = set()
+        #check classes and its methods
+        for v in [owner, *methods]:
+            # if the dependency comes from a method, we allow resolving child members
+            allow_member_resolution = (v != owner)
             
-            for edge_id in index.out_edge_ids[source_id]:
+            for edge_id in index.out_edge_ids[v]:
                 if (
                     index.edge_labels[edge_id]
                     not in CONFIG["antipatterns"]["FunctionalDecomp"]["use_edges"]
                 ):
                     continue
                 
-                target_id = index.edge_targets[edge_id]
-                data_class_id = None
-                if target_id in dcs:
-                    data_class_id = target_id
+                target = index.edge_targets[edge_id]
+                dc_id = None
+                if target in dcs:
+                    dc_id = target
                 elif allow_member_resolution:
-                    direct_owner = data_member_to_class.get(target_id)
+                    #target might be a member of a dataclass
+                    direct_owner = data_member_to_class.get(target)
                     if direct_owner in dcs:
-                        data_class_id = direct_owner
+                        dc_id = direct_owner
                     else:
-                        enclosing_class = self.graph_index.get_enclosing_class(target_id)
+                        #check is a dataclass contains the target
+                        enclosing_class = self.graph_index.get_enclosing_class(target)
                         if enclosing_class in dcs:
-                            data_class_id = enclosing_class
-                if data_class_id is None or data_class_id == owner:
+                            dc_id = enclosing_class
+                if dc_id is None or dc_id == owner:
                     continue
-                
-                used_data_class_ids.add(data_class_id)
-                
-        return used_data_class_ids
-
-    @staticmethod
-    def _to_float(value, *, default: float = 0.0) -> float:
-        try:
-            if value is None:
-                return default
-            return float(value)
-        except (TypeError, ValueError):
-            return default
-
+                used_dcs.add(dc_id)
+        return used_dcs
 
 class SpaghettiCodeAntiPattern(BaseAntiPattern):
     def _get_details(self) -> list[dict]:
@@ -576,43 +562,42 @@ class SpaghettiCodeAntiPattern(BaseAntiPattern):
         config = CONFIG["antipatterns"]["Spaghetti"]
         threshold = config.get("risk_threshold", 0.7)
         index = self.graph_index
-
         modules = index.vertices_by_type.get("module", [])
         module_results = {}
 
-        for module_id in modules:
-            scoped_graph = build_module_scope_subgraph(self.graph, module_id)
-
+        #evaluate for module subgraphs
+        for m in modules:
+            subgraph = build_module_scope_subgraph(self.graph, m)
             risk = 0.0
             details = {}
-            if scoped_graph.vcount() > 0:
-                result = self._evaluate_graph(scoped_graph)
+            if subgraph.vcount() > 0:
+                result = self._evaluate_graph(subgraph)
                 risk = result["risk"]
                 details = result.get("details", {})
 
-            module_results[module_id] = {"risk": risk, "details": details}
-            self.graph.vs[module_id]["AntiPattern_Spaghetti_Risk"] = risk
+            module_results[m] = {"risk": risk, "details": details}
+            self.graph.vs[m]["AntiPattern_Spaghetti_Risk"] = risk
 
         violations = []
         self._occurrence_details = []
 
-        for module_id in modules:
-            res = module_results[module_id]
-            risk = res["risk"]
+        for m in modules:
+            result = module_results[m]
+            risk = result["risk"]
 
             if risk < threshold:
                 continue
 
             child_modules = [
-                child_id
-                for child_id in index.contains_children[module_id]
-                if index.vertex_types[child_id] == "module"
+                c
+                for c in index.contains_children[m]
+                if index.vertex_types[c] == "module"
             ]
 
-            is_emergent_spaghetti = False
+            is_spagethi_source = False
 
             if not child_modules:
-                is_emergent_spaghetti = True
+                is_spagethi_source = True
             else:
                 max_child_risk = max(
                     [
@@ -631,8 +616,8 @@ class SpaghettiCodeAntiPattern(BaseAntiPattern):
                     default=0,
                 )
 
-                parent_scc = res.get("details", {}).get("max_scc_size", 0)
-
+                parent_scc = result.get("details", {}).get("max_scc_size", 0)
+                # determine if the module itself is the core source of the spaghetti
                 if (
                     (max_child_risk < threshold and risk >= threshold)
                     or risk > max_child_risk + 0.05
@@ -641,63 +626,59 @@ class SpaghettiCodeAntiPattern(BaseAntiPattern):
                         and parent_scc >= config.get("scc_safe_size", 3)
                     )
                 ):
-                    is_emergent_spaghetti = True
+                    is_spagethi_source = True
 
-            if is_emergent_spaghetti:
-                violations.append(module_id)
+            if is_spagethi_source:
+                violations.append(m)
                 self._occurrence_details.append(
                     {
-                        "node_ids": [module_id],
+                        "node_ids": [m],
                         "edge_specs": [],
                         "include_edges_between_nodes": False,
                         "risk": risk,
-                        "metrics_details": res["details"],
+                        "metrics_details": result["details"],
                     }
                 )
 
         return violations
 
     def _evaluate_graph(self, graph: ig.Graph) -> dict:
+        # detect spagetthi for a subgraph
         config = CONFIG["antipatterns"]["Spaghetti"]
         index = get_graph_index(graph)
-
         func_ids = index.get_vertices_of_types(("function", "method"))
-        func_count = len(func_ids)
+        n = len(func_ids)
 
         min_funcs = 10
-        size_factor = min(1.0, func_count / min_funcs) if func_count > 0 else 0.0
+        size_factor = min(1.0, n / min_funcs) if n > 0 else 0.0
 
-        if func_count == 0:
+        if n == 0:
             return {"risk": 0.0, "details": {}}
-
+        #risk1 - pc + clustcoef
         pc = PCMetric(graph).calculate() or 0.0
         clust_cost = ClustCostMetric(graph).calculate() or 0.0
         cc_ratio = self._calculate_clustcost_ratio(graph)
         s_macro = 0.5 * pc + 0.5 * cc_ratio
+        #risk2 - local chaos
 
+        #high fo
         fo_cutoff = config.get("fo_absolute_max", 15)
         high_fo_count = sum(
             1
             for f in func_ids
             if (graph.vs[f].attributes().get("FO", 0) or 0) >= fo_cutoff
         )
-        high_fo_ratio = high_fo_count / func_count
-        abs_fo_risk = min(1.0, high_fo_count / 5.0)
-        rel_fo_risk = min(1.0, high_fo_ratio / config.get("fo_density_critical", 0.05))
-        high_fo_risk = max(abs_fo_risk, rel_fo_risk)
-
-        cc_cutoff = config.get("cc_absolute_max", 15)
+        high_fo_ratio = high_fo_count / n
+        high_fo_risk = max( min(1.0, high_fo_count / 5.0), min(1.0, high_fo_ratio / config.get("fo_density_critical", 0.05)))
+        #high cyclomatic complexity
         high_cc_count = sum(
             1
             for f in func_ids
-            if (graph.vs[f].attributes().get("CC", 0) or 0) >= cc_cutoff
+            if (graph.vs[f].attributes().get("CC", 0) or 0) >= config.get("cc_absolute_max", 15)
         )
-        high_cc_ratio = high_cc_count / func_count
-
-        abs_cc_risk = min(1.0, high_cc_count / 5.0)
-        rel_cc_risk = min(1.0, high_cc_ratio / config.get("cc_density_critical", 0.05))
-        high_cc_risk = max(abs_cc_risk, rel_cc_risk)
-
+        high_cc_ratio = high_cc_count / n
+        high_cc_risk = max(min(1.0, high_cc_count / 5.0), min(1.0, high_cc_ratio / config.get("cc_density_critical", 0.05)))
+        # low clust
         low_clust_candidates = [
             f for f in func_ids if (graph.vs[f].attributes().get("FO", 0) or 0) >= 2
         ]
@@ -714,40 +695,40 @@ class SpaghettiCodeAntiPattern(BaseAntiPattern):
         function_weights = config.get(
             "function_weights", {"high_fo": 0.3, "high_cc": 0.45, "low_clust": 0.25}
         )
+        # function chaos
         function_chaos = (
             function_weights["high_fo"] * high_fo_risk
             + function_weights.get("high_cc", 0.45) * high_cc_risk
             + function_weights["low_clust"] * low_clust_ratio
         )
-
-        class_ids = [
+        #class chaos check
+        classes = [
             c
             for c in index.vertices_by_type.get("class", ())
             if (graph.vs[c].attributes().get("NOM", 0) or 0) >= 3
         ]
         class_chaos = 0.0
-        if class_ids:
+        if classes:
             chaotic_classes = sum(
                 1
-                for c in class_ids
+                for c in classes
                 if (graph.vs[c].attributes().get("TCC", 1.0) or 0.0)
                 < config.get("class_tcc_threshold", 0.33)
                 or (graph.vs[c].attributes().get("LCOM4", 1.0) or 0.0)
                 > config.get("class_lcom4_threshold", 2.0)
             )
-            class_chaos = chaotic_classes / len(class_ids)
+            class_chaos = chaotic_classes / len(classes)
 
-        paradigm = "oo" if len(class_ids) >= 3 else "procedural"
-
+        paradigm = "oo" if len(classes) >= 3 else "procedural"
+        #chooese function or class chaos
         if paradigm == "procedural":
             s_micro = function_chaos
         else:
             s_micro = max(function_chaos, class_chaos)
-
-        call_vertex_ids = func_ids
-        local_map = {v: i for i, v in enumerate(call_vertex_ids)}
+        #check for sccs
+        local_map = {v: i for i, v in enumerate(func_ids)}
         call_graph = ig.Graph(directed=True)
-        call_graph.add_vertices(len(call_vertex_ids))
+        call_graph.add_vertices(len(func_ids))
         call_edges = [
             (local_map[index.edge_sources[e]], local_map[index.edge_targets[e]])
             for e in index.edge_ids_by_label.get("calls", ())
@@ -756,11 +737,11 @@ class SpaghettiCodeAntiPattern(BaseAntiPattern):
         if call_edges:
             call_graph.add_edges(call_edges)
 
-        components = call_graph.components(mode="STRONG") if call_vertex_ids else []
+        components = call_graph.components(mode="STRONG") if func_ids else []
         max_scc_size = max([len(c) for c in components], default=0)
         safe_size = config.get("scc_safe_size", 3)
         crit_size = config.get("scc_critical_size", 15)
-
+        #scale risk based on scc size
         if max_scc_size <= safe_size:
             s_cycles = 0.0
         else:
@@ -774,7 +755,7 @@ class SpaghettiCodeAntiPattern(BaseAntiPattern):
         w_macro = weights.get("macro", 0.4)
         w_micro = weights.get("micro", 0.3)
         w_cycles = weights.get("cycles", 0.3)
-
+        #rebalance weiths, if microcomplexity overpowers cycles
         if (s_micro >= 0.4 or high_cc_risk > 0.8) and s_cycles < 0.5:
             effective_micro = max(s_micro, high_cc_risk)
             micro_dominance = min(1.0, (effective_micro - 0.4) * 2.0)
@@ -782,8 +763,7 @@ class SpaghettiCodeAntiPattern(BaseAntiPattern):
             w_cycles -= shift
             w_micro += shift
 
-        raw_risk = w_macro * s_macro + w_micro * s_micro + w_cycles * s_cycles
-        risk = raw_risk * size_factor
+        risk = (w_macro * s_macro + w_micro * s_micro + w_cycles * s_cycles) * size_factor
 
         return {
             "risk": risk,
@@ -817,21 +797,20 @@ class SpaghettiCodeAntiPattern(BaseAntiPattern):
         if clust_cost is None:
             return 0.0
 
-        v_func_total = len(index.get_vertices_of_types(("function", "method")))
+        func_total = len(index.get_vertices_of_types(("function", "method")))
         e_call_unique = len(
             {
-                (index.edge_sources[edge_id], index.edge_targets[edge_id])
-                for edge_id in index.edge_ids_by_label.get("calls", ())
-                if index.vertex_types[index.edge_sources[edge_id]]
+                (index.edge_sources[e], index.edge_targets[e])
+                for e in index.edge_ids_by_label.get("calls", ())
+                if index.vertex_types[index.edge_sources[e]]
                 in {"function", "method"}
-                and index.vertex_types[index.edge_targets[edge_id]]
+                and index.vertex_types[index.edge_targets[e]]
                 in {"function", "method"}
             }
         )
-        if e_call_unique == 0 or v_func_total == 0:
+        if e_call_unique == 0 or func_total == 0:
             return 0.0
-        lam = CONFIG["params"]["lambda_cost"]
-        max_possible_cost = e_call_unique * (v_func_total**lam)
+        max_possible_cost = e_call_unique * (func_total**CONFIG["params"]["lambda_cost"])
         if max_possible_cost <= 0:
             return 0.0
         return min(1.0, clust_cost / float(max_possible_cost))
@@ -849,33 +828,34 @@ class SwissArmyKnifeAntiPattern(BaseAntiPattern):
         nom_max = CONFIG["thresholds"]["NOM_max"]
         index = self.graph_index
 
-        for vertex_id in index.vertices_by_type.get("class", ()):
-            v = self.graph.vs[vertex_id]
-            nom = v.attributes().get("NOM", 0) or 0
+        for vid in index.vertices_by_type.get("class", ()):
+            v = self.graph.vs[vid]
+            nom = v.attributes().get("NOM")
 
             if nom < nom_max:
                 v["AntiPattern_SwissArmyKnife_Risk"] = 0.0
                 continue
 
+            #risk1 - size
             s_size = min(1.0, max(0.0, (nom - nom_max) / nom_max))
-
-            implements_edges = index.out_edge_ids_by_label[vertex_id].get(
+            #risk2 - interfaces
+            interface_count = len(index.out_edge_ids_by_label[vid].get(
                 "implements", []
-            )
-            interface_count = len(implements_edges)
+            ))
             s_interfaces = min(1.0, interface_count / 2.0)
+            #risk3 - average calls
             methods = [
                 child
-                for child in index.contains_children[vertex_id]
+                for child in index.contains_children[vid]
                 if index.vertex_types[child] == "method"
             ]
             total_calls = 0
-            for m_id in methods:
-                total_calls += len(index.out_edge_ids_by_label[m_id].get("calls", []))
+            for m in methods:
+                total_calls += len(index.out_edge_ids_by_label[m].get("calls", []))
 
             avg_calls = total_calls / len(methods) if methods else 0.0
             s_processing = min(1.0, avg_calls / 2.5)
-
+            #risk4 - cohesion
             tcc = v.attributes().get("TCC", 1.0)
             if tcc is None:
                 tcc = 1.0
@@ -884,11 +864,11 @@ class SwissArmyKnifeAntiPattern(BaseAntiPattern):
             v["AntiPattern_SwissArmyKnife_Risk"] = r
 
             if r >= 0.75:
-                violations.append(vertex_id)
+                violations.append(vid)
 
                 self._occurrence_details.append(
                     {
-                        "node_ids": [vertex_id],
+                        "node_ids": [vid],
                         "edge_specs": [],
                         "include_edges_between_nodes": False,
                         "risk": r,

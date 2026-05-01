@@ -282,7 +282,7 @@ class AnalyzerService:
                 continue
 
             node_idx = detail["node_ids"][0]
-            frontend_id = evaluator._get_frontend_node_id(node_idx)
+            frontend_id = evaluator._get_id(node_idx)
 
             suspects_for_ai.append(
                 {
@@ -304,7 +304,7 @@ class AnalyzerService:
 
             for detail in fd_details:
                 node_idx = detail["node_ids"][0]
-                frontend_id = evaluator._get_frontend_node_id(node_idx)
+                frontend_id = evaluator._get_id(node_idx)
 
                 if frontend_id in confirmed_frontend_ids:
                     confirmed_node_indices.append(node_idx)
