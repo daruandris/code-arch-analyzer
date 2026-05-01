@@ -1,14 +1,14 @@
 from tests.helpers.graph import analyze_project, normalize_raw_result, find_node
 
 
-def test_c_raw_parser_retains_current_struct_behavior(c_parser, read_fixture_file):
+def test_c_parser_retains_current_struct_behavior(c_parser, read_fixture_file):
     code = read_fixture_file("legacy_equivalent", "c", "math_utils.h")
     nodes, _ = normalize_raw_result(c_parser.analyze_file("math_utils.h", code))
     point_struct = find_node(nodes, name="Point", node_type="class")
     assert point_struct is not None
 
 
-def test_c_raw_parser_does_not_create_struct_from_usage_site(
+def test_c_parser_does_not_create_struct_from_usage_site(
     c_parser, read_fixture_file
 ):
     code = read_fixture_file("legacy_equivalent", "c", "app_main.c")

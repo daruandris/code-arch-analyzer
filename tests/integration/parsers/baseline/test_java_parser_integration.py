@@ -1,7 +1,7 @@
 from tests.helpers.graph import analyze_project, normalize_raw_result, find_node
 
 
-def test_java_raw_parser_package_record_enum_and_unresolved_overload(
+def test_java_parser_package_record_enum_and_unresolved_overload(
     java_parser, read_fixture_file
 ):
     nodes, edges = normalize_raw_result(

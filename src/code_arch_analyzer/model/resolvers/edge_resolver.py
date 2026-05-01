@@ -7,10 +7,14 @@ class EdgeResolver:
     def __init__(self, file_system):
         self._file_system = file_system
         self.supported_extensions = SUPPORTED_EXTENSIONS
+        #maps nodeid to their resolveds
         self._resolution_map = {}
+        #maps module ids to items, they report
         self._module_imports_map = {}
+        # caches for ext dependencies
         self._external_modules = {}
         self._external_items = {}
+
         self._path_resolver = PathResolver(self.supported_extensions, self._file_system)
 
     def resolve(
@@ -23,12 +27,12 @@ class EdgeResolver:
     ):
         if progress_callback:
             progress_callback(40, "Resolving imports...")
-
+        # resolve imports to their actual file paths or internal nodes
         for imp in pending_imports:
             target_rel_path = self._path_resolver.resolve(
                 imp["dir_path"], imp["source"], project_root_path
             )
-
+            # if standard resolution fails try to resolve by appending specific imported names
             if not target_rel_path or target_rel_path not in export_registry:
                 for name in imp.get("names", []):
                     extended_source = f"{imp['source']}/{name}"
@@ -38,7 +42,6 @@ class EdgeResolver:
                     if extended_path and extended_path in export_registry:
                         target_rel_path = extended_path
                         break
-
             if target_rel_path and target_rel_path in export_registry:
                 self._handle_internal_import(
                     imp, target_rel_path, export_registry, graph_builder
@@ -52,6 +55,7 @@ class EdgeResolver:
         self._resolve_dynamic_edges(graph_builder, progress_callback)
 
     def _resolve_dynamic_edges(self, graph_builder, progress_callback=None):
+        #process edges that parsers couldnt
         if progress_callback:
             progress_callback(45, "Resolving dynamic edges...")
         ctx = GraphLookupContext(graph_builder.iter_nodes(), graph_builder.iter_edges())
@@ -72,7 +76,7 @@ class EdgeResolver:
             src_node = ctx.node_lookup.get(src, {})
             trg_node = ctx.node_lookup.get(trg, {})
 
-            # Static parsing must never create internal cross-language edges.
+            # must never create internal cross-language edges.
             if (
                 label in ("imports", "implements", "inherits", "calls", "references")
                 and src_node
@@ -113,7 +117,7 @@ class EdgeResolver:
                 unresolved_attrs.append((src, trg, label, weight))
                 continue
 
-        # resolve inheritance / implementation targets hidden behind import nodes.
+        # resolve inheritance / implementation targets hidden behind import nodes
         if progress_callback:
             progress_callback(50, "Resolving inheritance and implementations...")
         for src, trg, label, weight in inheritances:
@@ -123,7 +127,7 @@ class EdgeResolver:
 
             edges_to_delete.add((src, trg, label))
             for new_trg in new_targets:
-                # even fallback heritage resolution must remainlanguage-local for internal nodes.
+                # even fallback heritage resolution must remainlanguage-local for internal nodes
                 new_trg_node = ctx.node_lookup.get(new_trg, {})
                 if (
                     new_trg_node
@@ -153,7 +157,7 @@ class EdgeResolver:
             target = resolved_target if resolved_target else trg
             edges_to_add.add((src, target, "calls", weight))
 
-        # resolve attribute references, this is the most time consuming
+        # resolve attribute references
         if progress_callback:
             progress_callback(58, "Resolving attribute references...")
         for src, trg, label, weight in unresolved_attrs:
@@ -212,11 +216,11 @@ class EdgeResolver:
         class_id = ctx.parent_map.get(caller_id)
         if not class_id:
             return None
-
+        #check current class
         resolved = self._find_method_in_class(class_id, target_name, arg_count, ctx)
         if resolved:
             return resolved
-
+        #check parent class
         for parent_class_id in ctx.implements_map.get(class_id, []):
             resolved = self._find_method_in_class(
                 parent_class_id, target_name, arg_count, ctx
@@ -254,21 +258,21 @@ class EdgeResolver:
         self, receiver_name, caller_id, ctx: GraphLookupContext
     ) -> list:
         candidates = []
-
+        # check if  imported in the current module
         if caller_id and "@" in caller_id:
             module_id = caller_id.split("@")[0]
             mod_imports = self._module_imports_map.get(module_id, {})
             if receiver_name in mod_imports:
                 candidates.append(mod_imports[receiver_name])
-
+        # check global name-to-id mapping
         if not candidates:
             candidates = list(ctx.name_to_id.get(receiver_name, []))
-
+        # check using short name
         if not candidates:
             short_name = self._get_short_name(receiver_name)
             if short_name != receiver_name:
                 candidates = list(ctx.name_to_id.get(short_name, []))
-
+        # try appending supported file extensions
         if not candidates:
             for ext in self.supported_extensions:
                 cand_ids = ctx.name_to_id.get(f"{receiver_name}{ext}", [])
@@ -286,7 +290,7 @@ class EdgeResolver:
         ctx: GraphLookupContext,
     ):
         r_type = ctx.node_lookup.get(receiver_id, {}).get("type")
-
+        #if receiver is class-like
         if r_type in ("class", "abstractclass", "interface", "extclass"):
             resolved = self._find_method_in_class(
                 receiver_id, target_name, arg_count, ctx
@@ -309,7 +313,7 @@ class EdgeResolver:
                 receiver_name,
             ):
                 return receiver_id
-
+        #if receiver is module
         elif r_type == "module":
             for child_id in ctx.contains_map.get(receiver_id, []):
                 child = ctx.node_lookup.get(child_id)
@@ -363,6 +367,7 @@ class EdgeResolver:
     def _resolve_func_call(
         self, caller_id, target_name, arg_count, ctx: GraphLookupContext
     ):
+        #check if the function call is class instantation
         class_candidates = ctx.name_to_id.get(target_name, [])
         if not class_candidates:
             class_candidates = ctx.name_to_id.get(self._get_short_name(target_name), [])
@@ -376,13 +381,13 @@ class EdgeResolver:
                 "extclass",
             ) and self._is_same_language(caller_id, c_id, ctx):
                 return c_id
-
+        # check local module imports
         if caller_id and "@" in caller_id:
             module_id = caller_id.split("@")[0]
             mod_imports = self._module_imports_map.get(module_id, {})
             if target_name in mod_imports:
                 return mod_imports[target_name]
-
+        # ceck global function and method registries
         for lookup in (ctx.func_lookup, ctx.method_lookup):
             candidates = lookup.get(target_name, [])
             if not candidates:

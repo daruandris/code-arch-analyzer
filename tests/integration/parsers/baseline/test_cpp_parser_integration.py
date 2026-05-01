@@ -1,7 +1,7 @@
 from tests.helpers.graph import analyze_project, normalize_raw_result, find_node
 
 
-def test_cpp_raw_parser_class_kinds_and_nested_class(cpp_parser, read_fixture_file):
+def test_cpp_parser_class_kinds_and_nested_class(cpp_parser, read_fixture_file):
     nodes, _ = normalize_raw_result(
         cpp_parser.analyze_file(
             "foo.hpp", read_fixture_file("legacy_equivalent", "cpp", "foo.hpp")

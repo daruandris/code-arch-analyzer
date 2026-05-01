@@ -1,7 +1,7 @@
 from tests.helpers.graph import analyze_project, normalize_raw_result, find_node
 
 
-def test_typescript_raw_parser_class_attribute_and_unresolved_ref(
+def test_typescript_parser_class_attribute_and_unresolved_ref(
     ts_parser, read_fixture_file
 ):
     nodes, edges = normalize_raw_result(

@@ -1,7 +1,7 @@
 from tests.helpers.graph import analyze_project, normalize_raw_result, find_node
 
 
-def test_csharp_raw_parser_file_scoped_namespace_and_class_kinds(
+def test_csharp_parser_file_scoped_namespace_and_class_kinds(
     cs_parser, read_fixture_file
 ):
     nodes, _ = normalize_raw_result(

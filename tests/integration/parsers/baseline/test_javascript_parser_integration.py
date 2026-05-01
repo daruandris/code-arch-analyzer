@@ -1,7 +1,7 @@
 from tests.helpers.graph import analyze_project, normalize_raw_result, find_node
 
 
-def test_javascript_raw_parser_exports_require_and_unresolved_attr_ref(
+def test_javascript_parser_exports_require_and_unresolved_attr_ref(
     js_parser, read_fixture_file
 ):
     nodes, edges = normalize_raw_result(

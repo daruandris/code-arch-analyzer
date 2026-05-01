@@ -1,7 +1,7 @@
 from tests.helpers.graph import analyze_project, normalize_raw_result, find_node
 
 
-def test_python_raw_parser_class_attr_and_reference(py_parser, read_fixture_file):
+def test_python_parser_class_attr_and_reference(py_parser, read_fixture_file):
     nodes, edges = normalize_raw_result(
         py_parser.analyze_file(
             "main_app.py",
