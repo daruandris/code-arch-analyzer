@@ -10,12 +10,13 @@ class NodeMetric(ABC):
         self.graph_index = get_graph_index(graph)
 
     @abstractmethod
-    def calculate(self, vertex_id: int) -> float:
+    def calculate(self, id: int) -> float:
         pass
 
 
-class NodeMetricWithInheritance(NodeMetric):
+class NodeMetricWithAttributes(NodeMetric):
     def _get_all_attributes(self, class_id: int) -> set[int]:
+        #bfs for collecting attributes
         attributes: set[int] = set()
         queue = deque([class_id])
         visited = {class_id}
@@ -23,14 +24,14 @@ class NodeMetricWithInheritance(NodeMetric):
         while queue:
             curr = queue.popleft()
 
-            for child_id in self.graph_index.contains_children[curr]:
-                if self.graph_index.vertex_types[child_id] == "attribute":
-                    attributes.add(child_id)
+            for id in self.graph_index.contains_children[curr]:
+                if self.graph_index.vertex_types[id] == "attribute":
+                    attributes.add(id)
 
-            for edge_id in self.graph_index.out_edge_ids_by_label[curr].get(
+            for id in self.graph_index.out_edge_ids_by_label[curr].get(
                 "inherits", []
             ):
-                parent_id = self.graph.es[edge_id].target
+                parent_id = self.graph.es[id].target
                 if parent_id not in visited:
                     visited.add(parent_id)
                     queue.append(parent_id)

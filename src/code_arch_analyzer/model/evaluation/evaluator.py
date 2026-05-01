@@ -1,5 +1,5 @@
 import igraph as ig
-import json
+#import json
 from code_arch_analyzer.model.evaluation.score_calculator import ScoreCalculator
 from code_arch_analyzer.model.evaluation.config import (
     METRIC_TARGET_TYPES,
@@ -95,12 +95,12 @@ class Evaluator:
     def _calculate_node_metrics(self):
         for metric, metric_calculator in self.node_metrics.items():
             types = METRIC_TARGET_TYPES.get(metric, set())
-            target_nodes = self.graph_index.get_vertices_of_types(types)
-            for id in target_nodes:
+            targets = self.graph_index.get_vertices_of_types(types)
+            for id in targets:
                 value = metric_calculator.calculate(id)
                 if value is not None:
                     self.graph.vs[id][metric] = value
-        # mark cache as dirty so it gets refreshed before global metrics/rules use it
+        #so cache gets refreshed before global metrics/rules use it
         self.score_calculator.mark_criticality_cache_dirty()
 
     def _calculate_global_metrics(self):
@@ -382,8 +382,8 @@ class Evaluator:
         penalties = self._build_penalties()
         
         antipattern_details = self._build_antipattern_details()
-        with open("antipattern_details.txt", "w", encoding="utf-8") as f:
-            json.dump(antipattern_details, f, indent=4, ensure_ascii=False)
+        #with open("antipattern_details.txt", "w", encoding="utf-8") as f:
+            #json.dump(antipattern_details, f, indent=4, ensure_ascii=False)
 
         return {
             "schema_version": 2,
