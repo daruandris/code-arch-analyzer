@@ -3,11 +3,6 @@ from code_arch_analyzer.model.evaluation.config import CONFIG
 from code_arch_analyzer.model.evaluation.graph_utils import get_module_category
 from code_arch_analyzer.model.evaluation.metrics.base_metric import GlobalMetric
 
-
-def modul_of(metric: GlobalMetric, node_id: int) -> int | None:
-    return metric.graph_index.get_enclosing_module(node_id)
-
-
 class PCMetric(GlobalMetric):
     #calculates changing a node, how affect the other nodes
     def calculate(self) -> float | None:
@@ -35,8 +30,8 @@ class PCMetric(GlobalMetric):
                 "imports",
             ]:
                 continue
-            source = modul_of(self, edge.source)
-            target = modul_of(self, edge.target)
+            source = self.graph_index.get_enclosing_module(edge.source)
+            target = self.graph_index.get_enclosing_module(edge.target)
             if source in mod_to_id and target in mod_to_id and source != target:
                 edges.add((mod_to_id[source], mod_to_id[target]))
 
