@@ -16,7 +16,8 @@ from code_arch_analyzer.model.evaluation.metrics.global_metrics import (
 
 
 class TheBlobAntiPattern(BaseAntiPattern):
-    def get_occurrence_details(self) -> list[dict]:
+    #find big classes, with poor neighbouring classes
+    def _get_details(self) -> list[dict]:
         if not hasattr(self, "_occurrence_details"):
             self.detect()
         return getattr(self, "_occurrence_details", [])
@@ -29,8 +30,8 @@ class TheBlobAntiPattern(BaseAntiPattern):
         nom_critical = 22
         index = self.graph_index
 
-        for vertex_id in index.vertices_by_type.get("class", ()):
-            v = self.graph.vs[vertex_id]
+        for v_id in index.vertices_by_type.get("class", ()):
+            v = self.graph.vs[v_id]
             nom = v.attributes().get("NOM", 0) or 0
             cbo = v.attributes().get("CBO", 0) or 0
 
@@ -38,31 +39,36 @@ class TheBlobAntiPattern(BaseAntiPattern):
             if tcc is None:
                 tcc = 1.0
 
+            #risk1 - size
             s_size = (
                 min(1.0, max(0.0, (nom - nom_max) / nom_max)) if nom_max > 0 else 0.0
             )
+            #risk2 -coupling
             s_coup = (
                 min(1.0, max(0.0, (cbo - cbo_max) / cbo_max)) if cbo_max > 0 else 0.0
             )
+            #risk3-cohesion
             s_coh = 1.0 - tcc
 
-            coupled_class_ids = {
-                index.get_other_endpoint(edge_id, vertex_id)
-                for edge_id in index.all_edge_ids[vertex_id]
-                if index.vertex_types[index.get_other_endpoint(edge_id, vertex_id)]
+            coupled_classes = {
+                index.get_other_endpoint(edge_id, v_id)
+                for edge_id in index.all_edge_ids[v_id]
+                if index.vertex_types[index.get_other_endpoint(edge_id, v_id)]
                 == "class"
             }
-            coupled_class_ids.discard(vertex_id)
+            coupled_classes.discard(v_id)
 
+            # calculate average NOM of coupled classes
             mu_n = 0.0
-            if coupled_class_ids:
+            if coupled_classes:
                 mu_n = sum(
                     (self.graph.vs[n].attributes().get("NOM", 0) or 0)
-                    for n in coupled_class_ids
-                ) / len(coupled_class_ids)
-
+                    for n in coupled_classes
+                ) / len(coupled_classes)
+            #risk 4 - surrounding is degragated
             s_surr = max(0.0, 1.0 - (2 * mu_n) / nom_max) if nom_max > 0 else 0.0
 
+            # set weights based on the size of the class
             if nom >= nom_critical:
                 w_size, w_coup, w_coh, w_surr = 0.50, 0.25, 0.15, 0.10
             elif nom >= nom_max:
@@ -74,11 +80,11 @@ class TheBlobAntiPattern(BaseAntiPattern):
 
             v["AntiPattern_TheBlob_Risk"] = r
             if r >= 0.75:
-                violations.append(vertex_id)
+                violations.append(v_id)
 
                 self._occurrence_details.append(
                     {
-                        "node_ids": [vertex_id],
+                        "node_ids": [v_id],
                         "edge_specs": [],
                         "include_edges_between_nodes": False,
                         "risk": r,
@@ -107,7 +113,8 @@ class TheBlobAntiPattern(BaseAntiPattern):
 
 
 class LavaFlowAntiPattern(BaseAntiPattern):
-    def get_occurrence_details(self) -> list[dict]:
+    # find dead code
+    def _get_details(self) -> list[dict]:
         node_ids = sorted(set(self.detect() or []))
         if not node_ids:
             return []
@@ -124,30 +131,7 @@ class LavaFlowAntiPattern(BaseAntiPattern):
         targets = index.get_vertices_of_types(
             ("function", "method", "class", "abstractclass", "interface")
         )
-
-        safe_nodes = set()
-        queue = deque()
-
-        ai_edge_labels = {"internal_api_call", "interop_call"}
-        for v in self.graph.vs:
-            if v.attributes().get("is_entry_point", False):
-                queue.append(v.index)
-            else:
-                in_edges = self.graph.incident(v.index, mode="in")
-                for e_idx in in_edges:
-                    if self.graph.es[e_idx]["label"] in ai_edge_labels:
-                        queue.append(v.index)
-                        break
-        while queue:
-            curr = queue.popleft()
-            if curr in safe_nodes:
-                continue
-            safe_nodes.add(curr)
-            for child_id in index.contains_children[curr]:
-                if child_id not in safe_nodes:
-                    queue.append(child_id)
-
-        use_edge_labels = {
+        use_edges = {
             "calls",
             "references",
             "internal_api_call",
@@ -157,60 +141,83 @@ class LavaFlowAntiPattern(BaseAntiPattern):
             "inherits",
             "implements",
         }
+        # identify safe nodes (entrypoints)
+        safe_nodes = set()
+        q = deque()
+        ai_edge_labels = {"internal_api_call", "interop_call"}
+        for v in self.graph.vs:
+            if v.attributes().get("is_entry_point", False):
+                q.append(v.index)
+            else:
+                in_edges = self.graph.incident(v.index, mode="in")
+                for e_idx in in_edges:
+                    if self.graph.es[e_idx]["label"] in ai_edge_labels:
+                        q.append(v.index)
+                        break
+        #bfs to propagate safety to children
+        while q:
+            curr = q.popleft()
+            if curr in safe_nodes:
+                continue
+            safe_nodes.add(curr)
+            for child_id in index.contains_children[curr]:
+                if child_id not in safe_nodes:
+                    q.append(child_id)
 
+        # map classes to their methods
         class_methods: dict[int, set[str]] = {}
         for cls_id in index.get_vertices_of_types(
             ("class", "abstractclass", "interface")
         ):
             methods = set()
-            for child_id in index.contains_children[cls_id]:
-                if index.vertex_types[child_id] in ("method", "function"):
-                    m_name = self.graph.vs[child_id].attributes().get("name")
+            for c in index.contains_children[cls_id]:
+                if index.vertex_types[c] in ("method", "function"):
+                    m_name = self.graph.vs[c].attributes().get("name")
                     if m_name:
                         methods.add(m_name)
             class_methods[cls_id] = methods
 
+        #calculate how many times target is used
         use_in_degree: dict[int, int] = {
-            node_id: sum(
+            n: sum(
                 1
-                for edge_id in index.in_edge_ids[node_id]
-                if index.edge_labels[edge_id] in use_edge_labels
+                for e in index.in_edge_ids[n]
+                if index.edge_labels[e] in use_edges
             )
-            for node_id in targets
+            for n in targets
         }
 
-        for vertex_id in targets:
-            v = self.graph.vs[vertex_id]
-            in_deg_use = use_in_degree[vertex_id]
-
-            is_entry = vertex_id in safe_nodes
+        for v_id in targets:
+            v = self.graph.vs[v_id]
+            in_deg_use = use_in_degree[v_id]
+            is_entry = v_id in safe_nodes
             v_name = v.attributes().get("name")
-
             is_polymorphic = False
-            if index.vertex_types[vertex_id] in ("method", "function") and v_name:
-                for edge_id in index.in_edge_ids_by_label[vertex_id].get(
+            # overriding counts as using
+            if index.vertex_types[v_id] in ("method", "function") and v_name:
+                for e in index.in_edge_ids_by_label[v_id].get(
                     "contains", ()
                 ):
-                    parent_cls_idx = index.edge_sources[edge_id]
-                    anc_queue = deque([parent_cls_idx])
+                    parent_cls_idx = index.edge_sources[e]
+                    aq = deque([parent_cls_idx])
                     visited_anc = {parent_cls_idx}
-
-                    while anc_queue and not is_polymorphic:
-                        curr_anc = anc_queue.popleft()
-                        for p_edge_id in index.out_edge_ids[curr_anc]:
-                            if index.edge_labels[p_edge_id] not in (
+                    # go up in inharitance tree, to see overrides
+                    while aq and not is_polymorphic:
+                        curr_anc = aq.popleft()
+                        for f in index.out_edge_ids[curr_anc]:
+                            if index.edge_labels[f] not in (
                                 "inherits",
                                 "implements",
                             ):
                                 continue
-                            ancestor_idx = index.edge_targets[p_edge_id]
-                            if ancestor_idx in visited_anc:
+                            ancestor_id = index.edge_targets[f]
+                            if ancestor_id in visited_anc:
                                 continue
-                            visited_anc.add(ancestor_idx)
-                            anc_queue.append(ancestor_idx)
+                            visited_anc.add(ancestor_id)
+                            aq.append(ancestor_id)
                             if (
-                                ancestor_idx in class_methods
-                                and v_name in class_methods[ancestor_idx]
+                                ancestor_id in class_methods
+                                and v_name in class_methods[ancestor_id]
                             ):
                                 is_polymorphic = True
                                 break
@@ -226,76 +233,75 @@ class LavaFlowAntiPattern(BaseAntiPattern):
             else:
                 v["AntiPattern_LavaFlow_Risk"] = 0.0
 
-        max_iterations = CONFIG["thresholds"]["LavaFlow_iterations"]
-
-        for _ in range(max_iterations):
+        #spread useness
+        for _ in range(CONFIG["thresholds"]["LavaFlow_iterations"]):
             changed = False
             new_risks = {}
 
-            for vertex_id in targets:
-                in_deg_use = use_in_degree[vertex_id]
+            for vid in targets:
+                in_deg_use = use_in_degree[vid]
                 if in_deg_use == 0:
                     continue
 
                 risk_sum = 0.0
-                for label in use_edge_labels:
-                    for edge_id in index.in_edge_ids_by_label[vertex_id].get(label, ()):
-                        source_id = index.edge_sources[edge_id]
+                for label in use_edges:
+                    for e in index.in_edge_ids_by_label[vid].get(label, ()):
+                        source_id = index.edge_sources[e]
                         source_v = self.graph.vs[source_id]
                         risk_sum += (
                             source_v.attributes().get("AntiPattern_LavaFlow_Risk", 0.0)
                             or 0.0
                         )
-
+                # average risks
                 new_risk = min(1.0, risk_sum / in_deg_use)
                 current_risk = (
-                    self.graph.vs[vertex_id]
+                    self.graph.vs[vid]
                     .attributes()
                     .get("AntiPattern_LavaFlow_Risk", 0.0)
                     or 0.0
                 )
 
                 if abs(new_risk - current_risk) > 1e-5:
-                    new_risks[vertex_id] = new_risk
+                    new_risks[vid] = new_risk
                     changed = True
 
-            for idx, risk in new_risks.items():
-                self.graph.vs[idx]["AntiPattern_LavaFlow_Risk"] = risk
+            for i, risk in new_risks.items():
+                self.graph.vs[i]["AntiPattern_LavaFlow_Risk"] = risk
 
             if not changed:
                 break
-
-        raw_violations = set()
-        for vertex_id in targets:
+        # get violations
+        violations = set()
+        for v in targets:
             if (
-                self.graph.vs[vertex_id]
+                self.graph.vs[v]
                 .attributes()
                 .get("AntiPattern_LavaFlow_Risk", 0.0)
                 or 0.0
             ) >= 0.7:
-                raw_violations.add(vertex_id)
+                violations.add(v)
+        # check parent classes arent detected, if they contains used methods
+        for v in list(violations):
+            if index.vertex_types[v] in ("class", "abstractclass", "interface"):
+                has_used_method = False
 
-        for vertex_id in list(raw_violations):
-            if index.vertex_types[vertex_id] in ("class", "abstractclass", "interface"):
-                has_alive_method = False
-
-                for child_id in index.contains_children[vertex_id]:
+                for c in index.contains_children[v]:
                     if (
-                        index.vertex_types[child_id] in ("method", "function")
-                        and child_id not in raw_violations
+                        index.vertex_types[c] in ("method", "function")
+                        and c not in violations
                     ):
-                        has_alive_method = True
+                        has_used_method = True
                         break
 
-                if has_alive_method:
-                    raw_violations.remove(vertex_id)
-                    self.graph.vs[vertex_id]["AntiPattern_LavaFlow_Risk"] = 0.0
+                if has_used_method:
+                    violations.remove(v)
+                    self.graph.vs[v]["AntiPattern_LavaFlow_Risk"] = 0.0
 
-        return list(raw_violations)
+        return list(violations)
 
 
 class FunctionalDecompositionAntiPattern(BaseAntiPattern):
-    def get_occurrence_details(self) -> list[dict]:
+    def _get_details(self) -> list[dict]:
         if not hasattr(self, "_occurrence_details"):
             self.detect()
         return list(self._occurrence_details)
@@ -304,27 +310,27 @@ class FunctionalDecompositionAntiPattern(BaseAntiPattern):
         config = CONFIG["antipatterns"]["FunctionalDecomp"]
         index = self.graph_index
 
-        risk_threshold = float(config.get("risk_threshold", 0.5) or 0.5)
-        candidate_types = set(config.get("candidate_types", ("class", "abstractclass")))
-
+        risk_threshold = float(config.get("risk_threshold"))
+        candidate_types = set(config.get("candidate_types"))
         self._occurrence_details = []
 
-        data_class_ids = {
+        #data classes
+        dcs = {
             class_id
             for class_id in index.get_vertices_of_types(
                 config.get("data_class_types", ("class",))
             )
             if self._is_structural_data_class(class_id)
         }
-
+        #mapping from child to dataclass
         data_member_to_class: dict[int, int] = {}
-        for data_class_id in data_class_ids:
-            for child_id in index.contains_children[data_class_id]:
-                data_member_to_class[child_id] = data_class_id
+        for dc in dcs:
+            for c in index.contains_children[dc]:
+                data_member_to_class[c] = dc
 
         violations: list[int] = []
 
-        # some typical proceduraé keywords
+        # some typical procedural keywords
         procedural_keywords = (
             "handler",
             "processor",
@@ -340,87 +346,87 @@ class FunctionalDecompositionAntiPattern(BaseAntiPattern):
             "detector",
             "traverser",
         )
-
-        for class_id in index.get_vertices_of_types(candidate_types):
-            vertex = self.graph.vs[class_id]
+        #check if its fd
+        for c in index.get_vertices_of_types(candidate_types):
+            vertex = self.graph.vs[c]
             attrs = vertex.attributes()
             name = str(attrs.get("name") or "")
 
-            methods = self._class_methods(class_id)
+            methods = self._class_methods(c)
             nom = self._to_float(attrs.get("NOM"), default=float(len(methods)))
-
-            if class_id in data_class_ids or nom < 2:
+            #skip dataclasses
+            if c in dcs or nom < 2:
                 continue
-
             has_project_local_inheritance = self._has_project_local_inheritance(
-                class_id
+                c
             )
 
             attributes = [
                 child
-                for child in index.contains_children[class_id]
+                for child in index.contains_children[c]
                 if index.vertex_types[child] == "attribute"
             ]
             noa = len(attributes)
 
             used_data_class_ids = self._collect_used_data_classes(
-                owner_class_id=class_id,
+                owner_class_id=c,
                 method_ids=methods,
-                data_class_ids=data_class_ids,
+                data_class_ids=dcs,
                 data_member_to_class=data_member_to_class,
             )
-            normalized_name = name.lower().replace("_", "").replace("-", "")
-
+            #check for procedural names
             is_procedural_name = any(
-                normalized_name.endswith(kw) for kw in procedural_keywords
+                name.lower().replace("_", "").replace("-", "").endswith(kw) for kw in procedural_keywords
             )
-
-            case1_risk = 0.0
+            #high nom, low noa
+            risk1 = 0.0
             if noa <= 2 and nom >= 5:
-                case1_risk = min(1.0, nom / 15.0)
+                risk1 = min(1.0, nom / 15.0)
                 if is_procedural_name:
-                    case1_risk = min(1.0, case1_risk + 0.3)
-
-            case2_risk = 0.0
+                    risk1 = min(1.0, risk1 + 0.3)
+            # uses lot of dc, low noa
+            risk2 = 0.0
             if len(used_data_class_ids) >= 3 and noa <= 3:
-                case2_risk = min(1.0, len(used_data_class_ids) / 6.0)
+                risk2 = min(1.0, len(used_data_class_ids) / 6.0)
                 if is_procedural_name:
-                    case2_risk = min(1.0, case2_risk + 0.2)
-
-            case3_risk = 0.0
+                    risk2 = min(1.0, risk2 + 0.2)
+            # procedrual name, and high nom
+            risk3 = 0.0
             if is_procedural_name and nom >= 4:
-                case3_risk = 0.7 + min(0.3, nom / 20.0)
+                risk3 = 0.7 + min(0.3, nom / 20.0)
                 if noa > 5:
-                    case3_risk -= 0.3
-            case4_risk = 0.0
+                    risk3 -= 0.3
+            #high nom, no inheritance, low noa
+            risk4 = 0.0
             if nom >= 15 and not has_project_local_inheritance and noa <= 2:
-                case4_risk = min(1.0, nom / 20.0)
+                risk4 = min(1.0, nom / 20.0)
 
-            max_risk = max(case1_risk, case2_risk, case3_risk, case4_risk)
+            max_risk = max(risk1, risk2, risk3, risk4)
 
             if max_risk >= risk_threshold:
+                #explanation for ai
                 reasons = []
-                if case1_risk >= risk_threshold:
+                if risk1 >= risk_threshold:
                     reasons.append(
                         f"High method count ({nom}) with low attribute count ({noa})"
                     )
-                if case2_risk >= risk_threshold:
+                if risk2 >= risk_threshold:
                     reasons.append(
                         f"Strong coupling to external data structures ({len(used_data_class_ids)} data classes used) with low internal state"
                     )
-                if case3_risk >= risk_threshold:
+                if risk3 >= risk_threshold:
                     reasons.append(
                         f"Name indicates procedural subroutine ('{name}') combined with behavior"
                     )
-                if case4_risk >= risk_threshold:
+                if risk4 >= risk_threshold:
                     reasons.append(
                         f"High method count ({nom}) without project-level abstraction and very low state"
                     )
 
-                violations.append(class_id)
+                violations.append(c)
                 self._occurrence_details.append(
                     {
-                        "node_ids": [class_id],
+                        "node_ids": [c],
                         "edge_specs": [],
                         "include_edges_between_nodes": False,
                         "risk": max_risk,
@@ -443,109 +449,112 @@ class FunctionalDecompositionAntiPattern(BaseAntiPattern):
         if len(attributes) == 0:
             return False
 
-        behavior_method_count = 0
-        for method_id in methods:
+        #count how many methods have real logic(not getters, setters)
+        complex_methods = 0
+        for m in methods:
             external_calls = 0
-            for edge_id in index.out_edge_ids_by_label[method_id].get("calls", []):
-                target_id = index.edge_targets[edge_id]
+            for e in index.out_edge_ids_by_label[m].get("calls", []):
+                target_id = index.edge_targets[e]
                 target_owner = index.get_enclosing_class(target_id)
                 if target_owner != class_id:
                     external_calls += 1
 
             if external_calls > 1:
-                behavior_method_count += 1
-
-        allowed_behavior_methods = max(2, int(len(methods) * 0.2))
-
-        return behavior_method_count <= allowed_behavior_methods
+                complex_methods += 1
+        return complex_methods <= max(2, int(len(methods) * 0.2))
 
     def _class_methods(self, class_id: int) -> list[int]:
-        index = self.graph_index
         return [
-            child_id
-            for child_id in index.contains_children[class_id]
-            if index.vertex_types[child_id] == "method"
+            c
+            for c in self.graph_index.contains_children[class_id]
+            if self.graph_index.vertex_types[c] == "method"
         ]
 
     def _has_project_local_inheritance(self, class_id: int) -> bool:
+        # checks if a class participates in not external inheritance
         index = self.graph_index
-        for edge_id in index.out_edge_ids[class_id]:
+        vcount = self.graph.vcount()
+        
+        for e in index.out_edge_ids[class_id]:
             if (
-                index.edge_labels[edge_id]
+                index.edge_labels[e]
                 not in CONFIG["antipatterns"]["FunctionalDecomp"][
                     "local_inheritance_edge_labels"
                 ]
             ):
                 continue
-            target_id = index.edge_targets[edge_id]
-            if self._is_project_local_type(target_id):
-                return True
+                
+            target_id = index.edge_targets[e]
+            
+            # checks if node is internal
+            if not (0 <= target_id < vcount):
+                continue
+            if (
+                index.vertex_types[target_id]
+                not in CONFIG["antipatterns"]["FunctionalDecomp"]["project_local_types"]
+            ):
+                continue
+            attrs = self.graph.vs[target_id].attributes()
+            if attrs.get("is_external") or attrs.get("external"):
+                continue
+            return True
         return False
 
-    def _is_project_local_type(self, vertex_id: int) -> bool:
-        if not (0 <= vertex_id < self.graph.vcount()):
+    def _is_project_local_type(self, id: int) -> bool:
+        #checks if node is internal
+        if not (0 <= id < self.graph.vcount()):
             return False
         index = self.graph_index
         if (
-            index.vertex_types[vertex_id]
+            index.vertex_types[id]
             not in CONFIG["antipatterns"]["FunctionalDecomp"]["project_local_types"]
         ):
             return False
-        attrs = self.graph.vs[vertex_id].attributes()
+        attrs = self.graph.vs[id].attributes()
         if attrs.get("is_external") or attrs.get("external"):
             return False
-        return index.get_enclosing_module(vertex_id) is not None
+        return index.get_enclosing_module(id) is not None
 
     def _collect_used_data_classes(
         self,
         *,
-        owner_class_id: int,
-        method_ids: list[int],
-        data_class_ids: set[int],
+        owner: int,
+        methods: list[int],
+        dcs: set[int],
         data_member_to_class: dict[int, int],
     ) -> set[int]:
         index = self.graph_index
         used_data_class_ids: set[int] = set()
-        source_ids = [owner_class_id, *method_ids]
+        source_ids = [owner, *methods]
 
         for source_id in source_ids:
+            allow_member_resolution = (source_id != owner)
+            
             for edge_id in index.out_edge_ids[source_id]:
                 if (
                     index.edge_labels[edge_id]
-                    not in CONFIG["antipatterns"]["FunctionalDecomp"]["use_edge_labels"]
+                    not in CONFIG["antipatterns"]["FunctionalDecomp"]["use_edges"]
                 ):
                     continue
+                
                 target_id = index.edge_targets[edge_id]
-                data_class_id = self._resolve_data_class_target(
-                    target_id=target_id,
-                    data_class_ids=data_class_ids,
-                    data_member_to_class=data_member_to_class,
-                    allow_member_resolution=(source_id != owner_class_id),
-                )
-                if data_class_id is None or data_class_id == owner_class_id:
+                data_class_id = None
+                if target_id in dcs:
+                    data_class_id = target_id
+                elif allow_member_resolution:
+                    direct_owner = data_member_to_class.get(target_id)
+                    if direct_owner in dcs:
+                        data_class_id = direct_owner
+                    else:
+                        enclosing_class = self.graph_index.get_enclosing_class(target_id)
+                        if enclosing_class in dcs:
+                            data_class_id = enclosing_class
+                if data_class_id is None or data_class_id == owner:
                     continue
+                
                 used_data_class_ids.add(data_class_id)
+                
         return used_data_class_ids
-
-    def _resolve_data_class_target(
-        self,
-        *,
-        target_id: int,
-        data_class_ids: set[int],
-        data_member_to_class: dict[int, int],
-        allow_member_resolution: bool = True,
-    ) -> int | None:
-        if target_id in data_class_ids:
-            return target_id
-        if not allow_member_resolution:
-            return None
-        direct_owner = data_member_to_class.get(target_id)
-        if direct_owner in data_class_ids:
-            return direct_owner
-        enclosing_class = self.graph_index.get_enclosing_class(target_id)
-        if enclosing_class in data_class_ids:
-            return enclosing_class
-        return None
 
     @staticmethod
     def _to_float(value, *, default: float = 0.0) -> float:
@@ -558,7 +567,7 @@ class FunctionalDecompositionAntiPattern(BaseAntiPattern):
 
 
 class SpaghettiCodeAntiPattern(BaseAntiPattern):
-    def get_occurrence_details(self) -> list[dict]:
+    def _get_details(self) -> list[dict]:
         if not hasattr(self, "_occurrence_details"):
             self.detect()
         return getattr(self, "_occurrence_details", [])
@@ -829,7 +838,7 @@ class SpaghettiCodeAntiPattern(BaseAntiPattern):
 
 
 class SwissArmyKnifeAntiPattern(BaseAntiPattern):
-    def get_occurrence_details(self) -> list[dict]:
+    def _get_details(self) -> list[dict]:
         if not hasattr(self, "_occurrence_details"):
             self.detect()
         return getattr(self, "_occurrence_details", [])

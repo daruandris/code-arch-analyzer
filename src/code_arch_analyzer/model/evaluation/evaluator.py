@@ -81,8 +81,8 @@ class Evaluator:
 
             violations = sorted(set(ap_instance.detect() or []))
             details = (
-                ap_instance.get_occurrence_details()
-                if hasattr(ap_instance, "get_occurrence_details")
+                ap_instance._get_details()
+                if hasattr(ap_instance, "_get_details")
                 else []
             )
             self._antipattern_count[ap_name] = violations
