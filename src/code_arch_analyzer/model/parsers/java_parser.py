@@ -65,17 +65,23 @@ class JAVAParser(BaseParser):
         if pkg_node:
             name_node = next(
                 (
-                    c for c in pkg_node.children 
+                    c
+                    for c in pkg_node.children
                     if c.type in ("scoped_identifier", "identifier")
-                ), 
-                None
+                ),
+                None,
             )
             if name_node:
                 pkg_text = name_node.text.decode("utf8").strip()
             else:
-                raw_text = pkg_node.text.decode("utf8").replace("package", "").replace(";", "").strip()
+                raw_text = (
+                    pkg_node.text.decode("utf8")
+                    .replace("package", "")
+                    .replace(";", "")
+                    .strip()
+                )
                 # because of @NullMarked
-                pkg_text = raw_text.split('\n')[-1].strip()
+                pkg_text = raw_text.split("\n")[-1].strip()
 
             parts = pkg_text.split(".")
             parts = pkg_text.split(".")
@@ -155,7 +161,8 @@ class JAVAParser(BaseParser):
 
         name_node = next(
             (
-                c for c in pkg_node.children
+                c
+                for c in pkg_node.children
                 if c.type in ("scoped_identifier", "identifier")
             ),
             None,
@@ -164,13 +171,10 @@ class JAVAParser(BaseParser):
             return name_node.text.decode("utf8").strip()
 
         raw = (
-            pkg_node.text.decode("utf8")
-            .replace("package", "")
-            .replace(";", "")
-            .strip()
+            pkg_node.text.decode("utf8").replace("package", "").replace(";", "").strip()
         )
 
-        # annoted packages 
+        # annoted packages
         lines = [line.strip() for line in raw.splitlines() if line.strip()]
         non_annotation_lines = [line for line in lines if not line.startswith("@")]
         return non_annotation_lines[-1] if non_annotation_lines else None

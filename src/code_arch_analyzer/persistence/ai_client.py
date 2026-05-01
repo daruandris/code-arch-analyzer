@@ -48,9 +48,7 @@ class GeminiClient(BaseAIClient):
             if self.current_calls > self.max_tool_calls:
                 return "Error: Maximum tool call limit reached to save tokens."
             full_path = self._file_system.join_path(project_path, file_path)
-            print(
-                f"Reading file ({self.current_calls}): {full_path}"
-            )
+            print(f"Reading file ({self.current_calls}): {full_path}")
             content = self._file_system.read_file(full_path)
             return (
                 content if content else f"Error: File not found or empty: {full_path}"

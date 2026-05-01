@@ -5,15 +5,13 @@ from code_arch_analyzer.model.evaluation.metrics.base_metric import NodeMetric
 
 
 class FOMetric(NodeMetric):
-    #get the call number of a function
+    # get the call number of a function
     def calculate(self, id: int) -> float | None:
         if self.graph_index.vertex_types[id] not in ("function", "method"):
             return None
 
         count = 0
-        for e in self.graph_index.out_edge_ids_by_label[id].get(
-            "calls", []
-        ):
+        for e in self.graph_index.out_edge_ids_by_label[id].get("calls", []):
             target = self.graph.es[e].target
             if self.graph_index.vertex_types[target] in (
                 "function",
@@ -43,11 +41,9 @@ class ClustCoefMetric(NodeMetric):
         if self.graph_index.vertex_types[id] not in ("function", "method"):
             return None
 
-        #find all neighbours
+        # find all neighbours
         neighbors: set[int] = set()
-        for edgeid in self.graph_index.all_edge_ids_by_label[id].get(
-            "calls", []
-        ):
+        for edgeid in self.graph_index.all_edge_ids_by_label[id].get("calls", []):
             edge = self.graph.es[edgeid]
             other_id = edge.target if edge.source == id else edge.source
             if self.graph_index.vertex_types[other_id] in (
@@ -93,11 +89,8 @@ class FunctionNRMetric(NodeMetric):
         callgraph.add_vertices(len(functions))
         original_ids = {f: i for i, f in enumerate(functions)}
 
-        
         for f in functions:
-            for edge_id in self.graph_index.out_edge_ids_by_label[f].get(
-                "calls", []
-            ):
+            for edge_id in self.graph_index.out_edge_ids_by_label[f].get("calls", []):
                 target_id = self.graph.es[edge_id].target
                 if target_id in original_ids:
                     edges.append((original_ids[f], original_ids[target_id]))

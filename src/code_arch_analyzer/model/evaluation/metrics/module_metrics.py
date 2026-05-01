@@ -16,13 +16,14 @@ def _get_class_of_node(metric: NodeMetric, node: int) -> int | None:
         current = metric.graph_index.contains_parent[current]
     return None
 
+
 class ModuleMetricBase(NodeMetric):
     def _get_module_nodes(self, module_id: int) -> set[int]:
         return set(self.graph_index.get_module_nodes(module_id))
 
 
 class CaMetric(ModuleMetricBase):
-    #calculate incoming depedencies
+    # calculate incoming depedencies
     def calculate(self, id: int) -> float | None:
         if self.graph_index.vertex_types[id] != "module":
             return None
@@ -44,7 +45,7 @@ class CaMetric(ModuleMetricBase):
 
 
 class CeMetric(ModuleMetricBase):
-    #calculate outgoing depedencies
+    # calculate outgoing depedencies
     def calculate(self, id: int) -> float | None:
         if self.graph_index.vertex_types[id] != "module":
             return None
@@ -80,13 +81,13 @@ class InstabilityMetric(ModuleMetricBase):
 
 
 class AbstractnessMetric(ModuleMetricBase):
-    #calculate the ratio of abstract classes of the module
+    # calculate the ratio of abstract classes of the module
     def calculate(self, id: int) -> float | None:
         if self.graph_index.vertex_types[id] != "module":
             return None
 
         classes = set(self.graph_index.get_module_classes(id))
-        #exclude data classes
+        # exclude data classes
         valid_classes = [
             class_id for class_id in classes if not is_data_class(self.graph, class_id)
         ]
@@ -103,7 +104,7 @@ class AbstractnessMetric(ModuleMetricBase):
 
 class DistanceMetric(ModuleMetricBase):
     def calculate(self, id: int) -> float | None:
-        #only modules that contain code
+        # only modules that contain code
         if (
             self.graph_index.vertex_types[id] != "module"
             or get_module_category(self.graph, id) != "code_bearing"
@@ -129,32 +130,33 @@ class ModuleBCMetric(ModuleMetricBase):
             return None
 
         if self._all_bc is None:
-            #only modelues that contains code
+            # only modelues that contains code
             cb = [
                 module_id
                 for module_id in self.graph_index.vertices_by_type.get("module", [])
                 if get_module_category(self.graph, module_id) == "code_bearing"
             ]
-            
+
             if not cb:
                 self._all_bc = {}
             else:
-                #module to module depedency graph
+                # module to module depedency graph
                 depgraph = ig.Graph(directed=True)
                 depgraph.add_vertices(len(cb))
                 mod_to_ids = {m: i for i, m in enumerate(cb)}
-                node_to_mod = {
-                    n: m
-                    for m in cb
-                    for n in self._get_module_nodes(m)
-                }
-                
+                node_to_mod = {n: m for m in cb for n in self._get_module_nodes(m)}
+
                 # aggregate calls references inherits impleemnts into weighted edges
                 weights: dict[tuple[int, int], float] = {}
                 for src_node, src_mod in node_to_mod.items():
                     for e in self.graph_index.out_edge_ids[src_node]:
                         edge = self.graph.es[e]
-                        if edge.attributes().get("label") not in {"calls", "references", "inherits", "implements"}:
+                        if edge.attributes().get("label") not in {
+                            "calls",
+                            "references",
+                            "inherits",
+                            "implements",
+                        }:
                             continue
                         target_n = edge.target
                         if target_n in node_to_mod:
@@ -165,7 +167,7 @@ class ModuleBCMetric(ModuleMetricBase):
 
                 edges = list(weights.keys())
                 weights = [1.0 / w for w in weights.values()]
-                
+
                 if edges:
                     depgraph.add_edges(edges)
 
@@ -173,12 +175,15 @@ class ModuleBCMetric(ModuleMetricBase):
                 if edges:
                     bc_values = depgraph.betweenness(weights=weights, directed=True)
                     for i, m in enumerate(cb):
-                        self._all_bc[m] = float(bc_values[i]) / max(1.0, float((len(cb) - 1) * (len(cb) - 2)))
+                        self._all_bc[m] = float(bc_values[i]) / max(
+                            1.0, float((len(cb) - 1) * (len(cb) - 2))
+                        )
                 else:
                     for m in cb:
                         self._all_bc[m] = 0.0
 
         return self._all_bc.get(id, 0.0)
+
 
 class ModuleNRMetric(ModuleMetricBase):
     def __init__(self, graph: ig.Graph):
@@ -213,9 +218,7 @@ class ModuleNRMetric(ModuleMetricBase):
         if edges:
             g_imp.add_edges(edges)
         pr_values = g_imp.pagerank(damping=CONFIG["params"]["node_rank_damping"])
-        self._all_nr = {
-            m: float(pr_values[i]) for i, m in enumerate(modules)
-        }
+        self._all_nr = {m: float(pr_values[i]) for i, m in enumerate(modules)}
 
     def calculate(self, id: int) -> float | None:
         if get_module_category(self.graph, id) != "code_bearing":
@@ -234,7 +237,7 @@ class CorenessMetric(ModuleMetricBase):
 
     def _get_all(self) -> None:
         edges: set[tuple[int, int]] = set()
-        #only code bearing modules
+        # only code bearing modules
         modules = [
             module_id
             for module_id in self.graph_index.vertices_by_type.get("module", [])
@@ -243,7 +246,7 @@ class CorenessMetric(ModuleMetricBase):
         if not modules:
             self.all_coreness = {}
             return
-        #undirected graph
+        # undirected graph
         g_undir = ig.Graph(directed=False)
         g_undir.add_vertices(len(modules))
         mod_to_id = {module_id: i for i, module_id in enumerate(modules)}

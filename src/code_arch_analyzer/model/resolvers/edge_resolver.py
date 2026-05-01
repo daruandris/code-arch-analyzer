@@ -7,9 +7,9 @@ class EdgeResolver:
     def __init__(self, file_system):
         self._file_system = file_system
         self.supported_extensions = SUPPORTED_EXTENSIONS
-        #maps nodeid to their resolveds
+        # maps nodeid to their resolveds
         self._resolution_map = {}
-        #maps module ids to items, they report
+        # maps module ids to items, they report
         self._module_imports_map = {}
         # caches for ext dependencies
         self._external_modules = {}
@@ -55,7 +55,7 @@ class EdgeResolver:
         self._resolve_dynamic_edges(graph_builder, progress_callback)
 
     def _resolve_dynamic_edges(self, graph_builder, progress_callback=None):
-        #process edges that parsers couldnt
+        # process edges that parsers couldnt
         if progress_callback:
             progress_callback(45, "Resolving dynamic edges...")
         ctx = GraphLookupContext(graph_builder.iter_nodes(), graph_builder.iter_edges())
@@ -216,11 +216,11 @@ class EdgeResolver:
         class_id = ctx.parent_map.get(caller_id)
         if not class_id:
             return None
-        #check current class
+        # check current class
         resolved = self._find_method_in_class(class_id, target_name, arg_count, ctx)
         if resolved:
             return resolved
-        #check parent class
+        # check parent class
         for parent_class_id in ctx.implements_map.get(class_id, []):
             resolved = self._find_method_in_class(
                 parent_class_id, target_name, arg_count, ctx
@@ -290,7 +290,7 @@ class EdgeResolver:
         ctx: GraphLookupContext,
     ):
         r_type = ctx.node_lookup.get(receiver_id, {}).get("type")
-        #if receiver is class-like
+        # if receiver is class-like
         if r_type in ("class", "abstractclass", "interface", "extclass"):
             resolved = self._find_method_in_class(
                 receiver_id, target_name, arg_count, ctx
@@ -313,7 +313,7 @@ class EdgeResolver:
                 receiver_name,
             ):
                 return receiver_id
-        #if receiver is module
+        # if receiver is module
         elif r_type == "module":
             for child_id in ctx.contains_map.get(receiver_id, []):
                 child = ctx.node_lookup.get(child_id)
@@ -367,7 +367,7 @@ class EdgeResolver:
     def _resolve_func_call(
         self, caller_id, target_name, arg_count, ctx: GraphLookupContext
     ):
-        #check if the function call is class instantation
+        # check if the function call is class instantation
         class_candidates = ctx.name_to_id.get(target_name, [])
         if not class_candidates:
             class_candidates = ctx.name_to_id.get(self._get_short_name(target_name), [])

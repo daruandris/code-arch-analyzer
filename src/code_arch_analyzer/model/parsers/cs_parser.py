@@ -363,7 +363,7 @@ class CSParser(BaseParser):
             # Some C# member access nodes inside properties/local functions are not
             # direct descendants of the class declaration in the temporary TS-node
             # mapping. In that case we recover the class from the caller ID so that
-            # this.Id still resolves to the conrcete class property 
+            # this.Id still resolves to the conrcete class property
             if not class_id and caller_id and "@" in caller_id:
                 candidate_class = caller_id.split("@", maxsplit=1)[0]
                 if candidate_class.startswith("class_"):

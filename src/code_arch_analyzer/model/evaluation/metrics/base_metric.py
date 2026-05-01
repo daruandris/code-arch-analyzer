@@ -16,7 +16,7 @@ class NodeMetric(ABC):
 
 class NodeMetricWithAttributes(NodeMetric):
     def _get_all_attributes(self, class_id: int) -> set[int]:
-        #bfs for collecting attributes
+        # bfs for collecting attributes
         attributes: set[int] = set()
         queue = deque([class_id])
         visited = {class_id}
@@ -28,9 +28,7 @@ class NodeMetricWithAttributes(NodeMetric):
                 if self.graph_index.vertex_types[id] == "attribute":
                     attributes.add(id)
 
-            for id in self.graph_index.out_edge_ids_by_label[curr].get(
-                "inherits", []
-            ):
+            for id in self.graph_index.out_edge_ids_by_label[curr].get("inherits", []):
                 parent_id = self.graph.es[id].target
                 if parent_id not in visited:
                     visited.add(parent_id)

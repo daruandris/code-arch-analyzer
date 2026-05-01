@@ -12,11 +12,11 @@ class BaseParser(ABC):
         self._query = None
         self._module_name = ""
 
-        #for final graph
+        # for final graph
         self._graph_nodes = []
         self._graph_edges = set()
 
-        #for quick lookup
+        # for quick lookup
         self._collected_nodes = []
         self._nodes_by_id = {}
         self._nodes_by_name = {}
@@ -76,18 +76,18 @@ class BaseParser(ABC):
 
     def _register_node(self, node: dict):
         self._collected_nodes.append(node)
-        #map node by id
+        # map node by id
         node_id = node.get("id")
         if node_id:
             self._nodes_by_id[node_id] = node
-        #map nod by name
+        # map nod by name
         name = node.get("name")
         if name:
             self._nodes_by_name.setdefault(name, []).append(node)
             short_name = self._get_short_name(name)
             if short_name != name:
                 self._nodes_by_name.setdefault(short_name, []).append(node)
-        #map ts node to graph id
+        # map ts node to graph id
         ts_node = node.get("ts_node")
         if ts_node:
             self._ts_id_to_graph_id[ts_node.id] = node_id
@@ -161,7 +161,7 @@ class BaseParser(ABC):
         return None
 
     def _find_target_by_name(self, name: str) -> str | None:
-        #try find target by name, then by short name
+        # try find target by name, then by short name
         target_id = self._find_node_by_name_and_type(
             name, ("function", "method", "class", "attribute")
         )
@@ -176,7 +176,7 @@ class BaseParser(ABC):
         return None
 
     def _ensure_external_node(self, name: str, extra_nodes: list) -> str:
-        #creates external node, making sure its only created once
+        # creates external node, making sure its only created once
         ext_id = f"ext_item_{name}"
         if ext_id not in self._nodes_by_id and not any(
             n["id"] == ext_id for n in extra_nodes
@@ -235,13 +235,13 @@ class BaseParser(ABC):
         arg_count: int | None = None,
         is_new: bool = False,
     ):
-        #generates placeholder nodes and calls edges for external items
+        # generates placeholder nodes and calls edges for external items
         target_id = None
 
-        #try to resolve
+        # try to resolve
         if receiver_name is None and arg_count is None and not is_new:
             target_id = self._find_target_by_name(target_name)
-        #if cant, then genarete unresolve tag
+        # if cant, then genarete unresolve tag
         if not target_id:
             self_keywords = ("this", "self")
             super_keywords = ("super", "base")
@@ -286,7 +286,7 @@ class BaseParser(ABC):
         prefix: str = "",
         start_parent_id: str | None = None,
     ) -> str | None:
-        #create nodes of folder structure
+        # create nodes of folder structure
         if not parts:
             return start_parent_id
 
@@ -358,7 +358,7 @@ class BaseParser(ABC):
 
         cc = 1
         stack = [ts_node]
-        #DFS over AST
+        # DFS over AST
         while stack:
             current = stack.pop()
             if current.type in branching_types:

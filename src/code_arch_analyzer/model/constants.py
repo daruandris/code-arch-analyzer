@@ -51,13 +51,13 @@ WEIGHTED_EDGE_TYPES = {
 STRUCTURAL_NODE_TYPES = {"module", "class", "abstractclass", "interface"}
 
 DEFAULT_EXCLUDES = [
-    #Version control and os
+    # Version control and os
     ".git",
     ".svn",
     ".hg",
     ".DS_Store",
     "__MACOSX",
-    #IDE
+    # IDE
     ".idea",
     ".vscode",
     ".vs",
@@ -112,7 +112,7 @@ DEFAULT_EXCLUDES = [
     "eslint.config.*",
     "prettier.config.*",
     "karma.config.*",
-    #Java
+    # Java
     "target",
     # "build",
     # "out",
@@ -174,7 +174,7 @@ DEFAULT_EXCLUDES = [
     "doc",
     "javadoc",
     "site",
-    #temp and log
+    # temp and log
     "tmp",
     "temp",
     "logs",

@@ -8,7 +8,7 @@ from code_arch_analyzer.model.evaluation.metrics.base_metric import (
 
 
 class NOMMetric(NodeMetric):
-    #number of methods
+    # number of methods
     def calculate(self, id: int) -> float | None:
         if self.graph_index.vertex_types[id] not in [
             "class",
@@ -24,7 +24,8 @@ class NOMMetric(NodeMetric):
         )
         return float(count)
 
-#number of childrens
+
+# number of childrens
 class NOCMetric(NodeMetric):
     def calculate(self, vertex_id: int) -> float | None:
         if self.graph_index.vertex_types[vertex_id] not in [
@@ -34,10 +35,12 @@ class NOCMetric(NodeMetric):
         ]:
             return None
 
-        return float(len(
-            self.graph_index.in_edge_ids_by_label[vertex_id].get("inherits", [])))
+        return float(
+            len(self.graph_index.in_edge_ids_by_label[vertex_id].get("inherits", []))
+        )
 
-#depth of inheritance tree
+
+# depth of inheritance tree
 class DITMetric(NodeMetric):
     def calculate(self, id: int) -> float | None:
         if self.graph_index.vertex_types[id] not in [
@@ -67,7 +70,7 @@ class DITMetric(NodeMetric):
 
 
 class CBOMetric(NodeMetric):
-    #measuers coupling between classes
+    # measuers coupling between classes
     def calculate(self, id: int) -> float | None:
         if self.graph_index.vertex_types[id] not in [
             "class",
@@ -87,7 +90,7 @@ class CBOMetric(NodeMetric):
                     "implements",
                 ]:
                     continue
-                
+
                 # if the other node is in another class ->coupling
                 other_id = edge.target if edge.source == c else edge.source
                 other_class_id = self._get_class_of(other_id)
@@ -125,14 +128,12 @@ class RFCMetric(NodeMetric):
             if self.graph_index.vertex_types[child_id] == "method"
         }
 
-        #bfs for collecting inherited methods
+        # bfs for collecting inherited methods
         q = deque([id])
         visited = {id}
         while q:
             curr = q.popleft()
-            for eid in self.graph_index.out_edge_ids_by_label[curr].get(
-                "inherits", []
-            ):
+            for eid in self.graph_index.out_edge_ids_by_label[curr].get("inherits", []):
                 parent_id = self.graph.es[eid].target
                 if parent_id not in visited:
                     visited.add(parent_id)
@@ -141,12 +142,10 @@ class RFCMetric(NodeMetric):
                         if self.graph_index.vertex_types[child] == "method":
                             methods.add(child)
 
-        #get all external functions,methods called by the methods
+        # get all external functions,methods called by the methods
         rfc_set = set(methods)
         for m in methods:
-            for e in self.graph_index.out_edge_ids_by_label[m].get(
-                "calls", []
-            ):
+            for e in self.graph_index.out_edge_ids_by_label[m].get("calls", []):
                 target = self.graph.es[e].target
                 if self.graph_index.vertex_types[target] in ["method", "function"]:
                     rfc_set.add(target)
@@ -173,7 +172,7 @@ class LCOM4Metric(NodeMetricWithAttributes):
         if self.graph_index.vertex_types[id] not in ["class", "abstractclass"]:
             return None
 
-        #only regulars
+        # only regulars
         methods = [
             c
             for c in self.graph_index.contains_children[id]
@@ -184,7 +183,7 @@ class LCOM4Metric(NodeMetricWithAttributes):
             return None
 
         attributes = self._get_all_attributes(id)
-        #get the referenced attributes
+        # get the referenced attributes
         refs = {
             m_id: {
                 self.graph.es[e].target
@@ -198,10 +197,10 @@ class LCOM4Metric(NodeMetricWithAttributes):
         if self._pairs is None:
             self.get_pairs()
 
-        #graph for methods
+        # graph for methods
         lcom_graph = ig.Graph(directed=False)
         lcom_graph.add_vertices(len(methods))
-        #to get the original graph id
+        # to get the original graph id
         get_ids = {method_id: i for i, method_id in enumerate(methods)}
 
         # make edges for methods if they call each other or share attribute
@@ -211,9 +210,9 @@ class LCOM4Metric(NodeMetricWithAttributes):
                 m1, m2 = methods[i], methods[j]
                 pair = (m1, m2) if m1 <= m2 else (m2, m1)
                 connected = pair in self._pairs
-                if not connected and refs[m1].intersection(
-                    refs[m2]
-                ).intersection(attributes):
+                if not connected and refs[m1].intersection(refs[m2]).intersection(
+                    attributes
+                ):
                     connected = True
                 if connected:
                     edges.append((get_ids[m1], get_ids[m2]))
@@ -226,22 +225,24 @@ class LCOM4Metric(NodeMetricWithAttributes):
 
 class TCCMetric(NodeMetricWithAttributes):
     def calculate(self, id: int) -> float | None:
-        #only classes without dataclasses
-        if self.graph_index.vertex_types[id] not in ["class", "abstractclass"] or is_data_class(self.graph, id):
+        # only classes without dataclasses
+        if self.graph_index.vertex_types[id] not in [
+            "class",
+            "abstractclass",
+        ] or is_data_class(self.graph, id):
             return None
-        #only regular PUBLIC methods
+        # only regular PUBLIC methods
         methods = [
             c
             for c in self.graph_index.contains_children[id]
             if self.graph_index.vertex_types[c] == "method"
             and self.graph_index.is_regular_method(c)
-            and self.graph.vs[c].attributes().get("visibility", "public")
-            == "public"
+            and self.graph.vs[c].attributes().get("visibility", "public") == "public"
         ]
 
         attributes = self._get_all_attributes(id)
         n_m = len(methods)
-        #maximum connections between methods
+        # maximum connections between methods
         max = (n_m * (n_m - 1)) / 2.0
         if max <= 0:
             return None
@@ -249,9 +250,7 @@ class TCCMetric(NodeMetricWithAttributes):
         method_refs = {
             m: {
                 self.graph.es[e].target
-                for e in self.graph_index.out_edge_ids_by_label[m].get(
-                    "references", []
-                )
+                for e in self.graph_index.out_edge_ids_by_label[m].get("references", [])
             }
             for m in methods
         }
@@ -272,7 +271,7 @@ class TCCMetric(NodeMetricWithAttributes):
 
 
 class ClassBCMetric(NodeMetric):
-    #calculate betweenes centrality of a class
+    # calculate betweenes centrality of a class
     def __init__(self, graph: ig.Graph):
         super().__init__(graph)
         self.all_bc: dict[int, float | None] | None = None
@@ -297,22 +296,23 @@ class ClassBCMetric(NodeMetric):
         if len(classes) <= 2:
             self.all_bc = {c: None for c in classes}
             return
-        
+
         # graph, only class-class depedencies, meaning calls, references, inheritance, implementation
         dep_graph = ig.Graph(directed=True)
         dep_graph.add_vertices(len(classes))
         class_to_id = {class_id: i for i, class_id in enumerate(classes)}
         weights: dict[tuple[int, int], float] = {}
         for edge in self.graph.es:
-            if edge.attributes().get("label") not in {"calls", "references", "inherits", "implements"}:
+            if edge.attributes().get("label") not in {
+                "calls",
+                "references",
+                "inherits",
+                "implements",
+            }:
                 continue
             src = self._get_class_of(edge.source)
             targets = self._get_class_of(edge.target)
-            if (
-                src is not None
-                and targets is not None
-                and src != targets
-            ):
+            if src is not None and targets is not None and src != targets:
                 pair = (class_to_id[src], class_to_id[targets])
                 weights[pair] = weights.get(pair, 0.0) + 1.0
 
@@ -325,7 +325,9 @@ class ClassBCMetric(NodeMetric):
         if edges:
             bc_values = dep_graph.betweenness(weights=weights, directed=True)
             for i, classid in enumerate(classes):
-                self.all_bc[classid] = float(bc_values[i]) / max(1.0, float((n - 1) * (n - 2)))
+                self.all_bc[classid] = float(bc_values[i]) / max(
+                    1.0, float((n - 1) * (n - 2))
+                )
         else:
             for classid in classes:
                 self.all_bc[classid] = 0.0

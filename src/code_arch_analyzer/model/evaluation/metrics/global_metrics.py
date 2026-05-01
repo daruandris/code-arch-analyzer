@@ -3,10 +3,11 @@ from code_arch_analyzer.model.evaluation.config import CONFIG
 from code_arch_analyzer.model.evaluation.graph_utils import get_module_category
 from code_arch_analyzer.model.evaluation.metrics.base_metric import GlobalMetric
 
+
 class PCMetric(GlobalMetric):
-    #calculates changing a node, how affect the other nodes
+    # calculates changing a node, how affect the other nodes
     def calculate(self) -> float | None:
-        #modules only that contains code
+        # modules only that contains code
         modules = [
             m
             for m in self.graph_index.vertices_by_type.get("module", [])
@@ -17,7 +18,7 @@ class PCMetric(GlobalMetric):
         if n <= 1:
             return None
 
-        #node only graph
+        # node only graph
         g_mod = ig.Graph(directed=True)
         g_mod.add_vertices(n)
         mod_to_id = {module_id: i for i, module_id in enumerate(modules)}
@@ -50,9 +51,9 @@ class ClustCostMetric(GlobalMetric):
         func_to_module, counts = self._map_functions_to_modules()
         v_func_internal = set(func_to_module.keys())
         n = len(v_func_internal)
-        
+
         if n == 0:
-            return None        
+            return None
         clc = 0.0
         # only direct calls
         unique_calls = {
@@ -66,18 +67,18 @@ class ClustCostMetric(GlobalMetric):
         for src, tgt in unique_calls:
             mod_src = func_to_module[src]
             mod_tgt = func_to_module[tgt]
-            
+
             if mod_src == mod_tgt:
                 n_m = counts[mod_src]
-                #in-module calls
+                # in-module calls
                 clc += n_m**lam
             else:
-                #between module calls
+                # between module calls
                 clc += n**lam
         return float(clc)
 
     def _map_functions_to_modules(self) -> tuple[dict[int, int], dict[int, int]]:
-        #which function is in which module, and sizes.
+        # which function is in which module, and sizes.
         func_to_module: dict[int, int] = {}
         modules = list(self.graph_index.vertices_by_type.get("module", []))
         counts = {module_id: 0 for module_id in modules}
@@ -89,7 +90,8 @@ class ClustCostMetric(GlobalMetric):
                     counts[module_id] += 1
 
         return func_to_module, counts
-  
+
+
 class MQMetric(GlobalMetric):
     def calculate(self) -> float | None:
         modules = [
@@ -99,9 +101,7 @@ class MQMetric(GlobalMetric):
         ]
         if len(modules) <= 1:
             return None
-        return float(
-            sum(self.get_cf(module_id) for module_id in modules)
-        )
+        return float(sum(self.get_cf(module_id) for module_id in modules))
 
     def _is_leaf_module(self, module_id: int) -> bool:
         valid_types = {
@@ -145,10 +145,10 @@ class MQMetric(GlobalMetric):
 
 class QMetric(GlobalMetric):
     def calculate(self) -> float | None:
-        #need to import here, because if not it crashes process
+        # need to import here, because if not it crashes process
         import numpy as np
 
-        #classes and functions
+        # classes and functions
         lu = [
             v
             for v in self.graph_index.get_vertices_of_types(
@@ -215,7 +215,7 @@ class QMetric(GlobalMetric):
         sum = 1.0 - sum
         if sum <= 0.0:
             return 0.0
-        return max(0.0, float( q / sum))
+        return max(0.0, float(q / sum))
 
     def _get_logical_unit_of(self, id: int) -> int | None:
         current = id
@@ -232,7 +232,7 @@ class QMetric(GlobalMetric):
 
 class DegeneracyMetric(GlobalMetric):
     def calculate(self) -> float | None:
-        #all modules tha contain code
+        # all modules tha contain code
         modules = [
             self.graph.vs[module_id]
             for module_id in self.graph_index.vertices_by_type.get("module", [])

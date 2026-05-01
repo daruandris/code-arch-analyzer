@@ -402,7 +402,9 @@ function renderAffectedNodes(item, highlightAttr, isAntipattern = false) {
 			? '<div class="item-subtle mt-2">No concrete affected node was found for this antipattern in the current analysis.</div>'
 			: '<div class="item-subtle mt-2">The backend did not provide a precise affected node list for this rule, or there is no affected element.</div>';
 	}
-  const targetId = isAntipattern ? antipatternInfoTarget(item.label) : ruleInfoTarget(item.label);
+	const targetId = isAntipattern
+		? antipatternInfoTarget(item.label)
+		: ruleInfoTarget(item.label);
 
 	return `
       <ul class="entity-list">

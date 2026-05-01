@@ -34,22 +34,10 @@ def _merge_details(graph: ig.Graph, details: list[dict]) -> list[dict]:
 
     for d in details:
         node_ids = tuple(
-            sorted(
-                {
-                    n
-                    for n in d.get("node_ids", [])
-                    if isinstance(n, int)
-                }
-            )
+            sorted({n for n in d.get("node_ids", []) if isinstance(n, int)})
         )
         primary_node_ids = tuple(
-            sorted(
-                {
-                    n
-                    for n in d.get("primary_node_ids", [])
-                    if isinstance(n, int)
-                }
-            )
+            sorted({n for n in d.get("primary_node_ids", []) if isinstance(n, int)})
         )
         # extract and sort edge informations
         edge_specs = []
@@ -68,10 +56,8 @@ def _merge_details(graph: ig.Graph, details: list[dict]) -> list[dict]:
             )
         edge_specs = tuple(sorted(set(edge_specs)))
 
-        include_edges_between_nodes = bool(
-            d.get("include_edges_between_nodes", False)
-        )
-        #create unque key
+        include_edges_between_nodes = bool(d.get("include_edges_between_nodes", False))
+        # create unque key
         key = (
             d.get("kind"),
             node_ids,
@@ -123,8 +109,8 @@ class ADPRule(BaseRule):
         if len(modules) <= 1:
             return []
 
-        #create mapping between global and this local graph
-        #graph contains only modules and imports
+        # create mapping between global and this local graph
+        # graph contains only modules and imports
         module_to_local = {module_id: i for i, module_id in enumerate(modules)}
         local_to_module = {i: module_id for module_id, i in module_to_local.items()}
         module_graph = ig.Graph(directed=True)
@@ -142,19 +128,16 @@ class ADPRule(BaseRule):
 
         if import_edges:
             module_graph.add_edges(
-                [
-                    (module_to_local[s], module_to_local[t])
-                    for s, t in import_edges
-                ]
+                [(module_to_local[s], module_to_local[t]) for s, t in import_edges]
             )
 
-        #find sccs
+        # find sccs
         details = []
         for component in module_graph.components(mode="STRONG"):
             component = list(component)
             if not component:
                 continue
-            
+
             # check for self imports
             if len(component) == 1:
                 local_id = component[0]
@@ -185,7 +168,7 @@ class ADPRule(BaseRule):
 
 
 class SDPRule(BaseRule):
-    #modules must depend on another, that is more stable
+    # modules must depend on another, that is more stable
     def check(self) -> bool:
         return len(self.get_violations()) == 0
 
@@ -201,7 +184,10 @@ class SDPRule(BaseRule):
                 or index.vertex_types[tgt] != "module"
             ):
                 continue
-            i_u, i_v = self.graph.vs[src].attributes().get("I"), self.graph.vs[tgt].attributes().get("I")
+            i_u, i_v = (
+                self.graph.vs[src].attributes().get("I"),
+                self.graph.vs[tgt].attributes().get("I"),
+            )
             if i_u is not None and i_v is not None and i_u < i_v:
                 violating_edges.append((src, tgt))
 
@@ -256,7 +242,7 @@ class DIPRule(BaseRule):
 
         if src_id is None or target_id is None or src_id == target_id:
             return []
-        #classes of sourec and target
+        # classes of sourec and target
         c_u = self.graph.vs[src_id]
         c_v = self.graph.vs[target_id]
         details = []
@@ -311,9 +297,7 @@ class DIPRule(BaseRule):
             for child_id in index.contains_children[class_index]
         )
 
-    def _find_module_import_path(
-        self, source: int, target: int
-    ) -> list[int]:
+    def _find_module_import_path(self, source: int, target: int) -> list[int]:
         # bfs for finding the shortest import path
         index = get_graph_index(self.graph)
         if source == target:
@@ -334,9 +318,7 @@ class DIPRule(BaseRule):
                 visited.add(v)
                 queue.append((v, [*path, v]))
 
-        if index.has_directed_labeled_edge(
-            source, target, "imports"
-        ):
+        if index.has_directed_labeled_edge(source, target, "imports"):
             return [source, target]
         return []
 
@@ -370,7 +352,7 @@ class ISPRule(BaseRule):
         for interface_id in interfaces:
             i_node = self.graph.vs[interface_id]
             nom = i_node.attributes().get("NOM", 0) or 0
-            #ignore small interfaces
+            # ignore small interfaces
             if nom < 3:
                 continue
             # risk1 - size
@@ -404,12 +386,16 @@ class ISPRule(BaseRule):
                     edge_specs.append(
                         _edge_deatils(self.graph, class_id, interface_id, edge_label)
                     )
-            #risk2 -fragmentation
+            # risk2 -fragmentation
             s2_fragmentation = 1.0 - (ur_sum / impl_count) if impl_count > 0 else 0.0
-            #risk3 - fan in
-            s3_in_degree = min(1.0, len(index.in_edge_ids[interface_id]) / ca_max) if ca_max > 0 else 0.0
+            # risk3 - fan in
+            s3_in_degree = (
+                min(1.0, len(index.in_edge_ids[interface_id]) / ca_max)
+                if ca_max > 0
+                else 0.0
+            )
 
-            #less confidence, if less implementors
+            # less confidence, if less implementors
             if impl_count == 0:
                 confidence = 0.4
             elif impl_count == 1:
@@ -455,7 +441,7 @@ class ISPRule(BaseRule):
         index = get_graph_index(self.graph)
         used_count = 0
         i_method_indices = set(i_methods)
-        #interface method names
+        # interface method names
         i_method_names = {
             self.graph.vs[method_id].attributes().get("name")
             for method_id in i_methods
@@ -466,9 +452,7 @@ class ISPRule(BaseRule):
             # gather all outgoing call and reference edges from the class method
             active_edges = index.out_edge_ids_by_label[m].get("calls", [])
             if not active_edges:
-                active_edges = index.out_edge_ids_by_label[m].get(
-                    "references", []
-                )
+                active_edges = index.out_edge_ids_by_label[m].get("references", [])
             else:
                 active_edges = active_edges + index.out_edge_ids_by_label[m].get(
                     "references", []
@@ -476,8 +460,8 @@ class ISPRule(BaseRule):
 
             if not active_edges:
                 continue
-            
-            #cCheck if method is directly implementing/inheriting the interface method
+
+            # cCheck if method is directly implementing/inheriting the interface method
             direct_resolution = False
             for label in ("implements", "inherits"):
                 for t in index.get_out_neighbors(m, label):

@@ -56,9 +56,7 @@ class AIManager:
         if not suspects or not self._active_session:
             return set()
 
-        print(
-            f"{len(suspects)} Functional Decomposition suspect validating with LLM"
-        )
+        print(f"{len(suspects)} Functional Decomposition suspect validating with LLM")
 
         prompt_template = self._load_prompt("fd_validation_user.txt")
         suspects_json = json.dumps(suspects, indent=2)
