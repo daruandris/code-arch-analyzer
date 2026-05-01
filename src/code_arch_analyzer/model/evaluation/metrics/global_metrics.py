@@ -4,26 +4,28 @@ from code_arch_analyzer.model.evaluation.graph_utils import get_module_category
 from code_arch_analyzer.model.evaluation.metrics.base_metric import GlobalMetric
 
 
-def _get_module_of_node(metric: GlobalMetric, node_id: int) -> int | None:
+def modul_of(metric: GlobalMetric, node_id: int) -> int | None:
     return metric.graph_index.get_enclosing_module(node_id)
 
 
 class PCMetric(GlobalMetric):
+    #calculates changing a node, how affect the other nodes
     def calculate(self) -> float | None:
+        #modules only that contains code
         modules = [
-            module_id
-            for module_id in self.graph_index.vertices_by_type.get("module", [])
-            if get_module_category(self.graph, module_id) == "code_bearing"
+            m
+            for m in self.graph_index.vertices_by_type.get("module", [])
+            if get_module_category(self.graph, m) == "code_bearing"
         ]
+        edges: set[tuple[int, int]] = set()
         n = len(modules)
         if n <= 1:
             return None
 
+        #node only graph
         g_mod = ig.Graph(directed=True)
         g_mod.add_vertices(n)
-        mod_to_idx = {module_id: i for i, module_id in enumerate(modules)}
-
-        edges: set[tuple[int, int]] = set()
+        mod_to_id = {module_id: i for i, module_id in enumerate(modules)}
         for edge in self.graph.es:
             if edge.attributes().get("label") not in [
                 "calls",
@@ -33,10 +35,10 @@ class PCMetric(GlobalMetric):
                 "imports",
             ]:
                 continue
-            src_mod = _get_module_of_node(self, edge.source)
-            tgt_mod = _get_module_of_node(self, edge.target)
-            if src_mod in mod_to_idx and tgt_mod in mod_to_idx and src_mod != tgt_mod:
-                edges.add((mod_to_idx[src_mod], mod_to_idx[tgt_mod]))
+            source = modul_of(self, edge.source)
+            target = modul_of(self, edge.target)
+            if source in mod_to_id and target in mod_to_id and source != target:
+                edges.add((mod_to_id[source], mod_to_id[target]))
 
         if edges:
             g_mod.add_edges(list(edges))
@@ -44,47 +46,20 @@ class PCMetric(GlobalMetric):
         reachable_counts = g_mod.neighborhood_size(
             vertices=g_mod.vs, order=n, mode="out"
         )
-        total_reachable_pairs = sum(reachable_counts)
-        max_possible_pairs = n * n
-        raw_pc = total_reachable_pairs / float(max_possible_pairs)
-        return raw_pc
+        return sum(reachable_counts) / float(n * n)
 
 
 class ClustCostMetric(GlobalMetric):
     def calculate(self) -> float | None:
-        func_to_module, module_func_counts = self._map_functions_to_modules()
+        lam = CONFIG["params"]["lambda_cost"]
+        func_to_module, counts = self._map_functions_to_modules()
         v_func_internal = set(func_to_module.keys())
         n = len(v_func_internal)
+        
         if n == 0:
-            return None
-
-        return self._calculate_clustering_cost(
-            func_to_module, module_func_counts, v_func_internal, n
-        )
-
-    def _map_functions_to_modules(self) -> tuple[dict[int, int], dict[int, int]]:
-        func_to_module: dict[int, int] = {}
-        modules = list(self.graph_index.vertices_by_type.get("module", []))
-        module_func_counts = {module_id: 0 for module_id in modules}
-
-        for module_id in modules:
-            for node_id in self.graph_index.get_module_nodes(module_id):
-                if self.graph_index.vertex_types[node_id] in ("function", "method"):
-                    func_to_module[node_id] = module_id
-                    module_func_counts[module_id] += 1
-
-        return func_to_module, module_func_counts
-
-    def _calculate_clustering_cost(
-        self,
-        func_to_module: dict[int, int],
-        module_func_counts: dict[int, int],
-        v_func_internal: set[int],
-        n: int,
-    ) -> float:
-        lam = CONFIG["params"]["lambda_cost"]
+            return None        
         clc = 0.0
-
+        # only direct calls
         unique_calls = {
             (edge.source, edge.target)
             for edge in self.graph.es
@@ -96,26 +71,41 @@ class ClustCostMetric(GlobalMetric):
         for src, tgt in unique_calls:
             mod_src = func_to_module[src]
             mod_tgt = func_to_module[tgt]
+            
             if mod_src == mod_tgt:
-                n_m = module_func_counts[mod_src]
+                n_m = counts[mod_src]
+                #in-module calls
                 clc += n_m**lam
             else:
+                #between module calls
                 clc += n**lam
-
         return float(clc)
 
+    def _map_functions_to_modules(self) -> tuple[dict[int, int], dict[int, int]]:
+        #which function is in which module, and sizes.
+        func_to_module: dict[int, int] = {}
+        modules = list(self.graph_index.vertices_by_type.get("module", []))
+        counts = {module_id: 0 for module_id in modules}
 
+        for module_id in modules:
+            for node_id in self.graph_index.get_module_nodes(module_id):
+                if self.graph_index.vertex_types[node_id] in ("function", "method"):
+                    func_to_module[node_id] = module_id
+                    counts[module_id] += 1
+
+        return func_to_module, counts
+  
 class MQMetric(GlobalMetric):
     def calculate(self) -> float | None:
-        leaf_modules = [
-            module_id
-            for module_id in self.graph_index.vertices_by_type.get("module", [])
-            if self._is_leaf_module(module_id)
+        modules = [
+            m
+            for m in self.graph_index.vertices_by_type.get("module", [])
+            if self._is_leaf_module(m)
         ]
-        if len(leaf_modules) <= 1:
+        if len(modules) <= 1:
             return None
         return float(
-            sum(self._calculate_module_cf(module_id) for module_id in leaf_modules)
+            sum(self.get_cf(module_id) for module_id in modules)
         )
 
     def _is_leaf_module(self, module_id: int) -> bool:
@@ -132,16 +122,13 @@ class MQMetric(GlobalMetric):
             for child_id in self.graph_index.contains_children[module_id]
         )
 
-    def _get_module_nodes(self, module_id: int) -> set[int]:
-        return set(self.graph_index.get_module_nodes(module_id))
+    def get_cf(self, module_id: int) -> float:
+        v_m = set(self.graph_index.get_module_nodes(module_id))
+        coh = 0
+        coup = 0
 
-    def _calculate_module_cf(self, module_id: int) -> float:
-        v_m = self._get_module_nodes(module_id)
-        coh_m = 0
-        coup_m = 0
-
-        for node_id in v_m:
-            for edge_id in self.graph_index.all_edge_ids[node_id]:
+        for n in v_m:
+            for edge_id in self.graph_index.all_edge_ids[n]:
                 edge = self.graph.es[edge_id]
                 if edge.attributes().get("label") == "contains":
                     continue
@@ -149,31 +136,36 @@ class MQMetric(GlobalMetric):
                 src = edge.source
                 tgt = edge.target
                 if src in v_m and tgt in v_m:
-                    coh_m += 1
+                    # both in the module
+                    coh += 1
                 elif src in v_m or tgt in v_m:
-                    coup_m += 1
-
-        coh_m //= 2
-        if coh_m > 0:
-            return (2.0 * coh_m) / ((2.0 * coh_m) + coup_m)
+                    # no both in the module
+                    coup += 1
+        # because we iterate through all nodes, internal edges are counted twice
+        coh //= 2
+        if coh > 0:
+            return (2.0 * coh) / ((2.0 * coh) + coup)
         return 0.0
 
 
 class QMetric(GlobalMetric):
     def calculate(self) -> float | None:
+        #need to import here, because if not it crashes process
         import numpy as np
 
-        logical_units = [
-            vertex_id
-            for vertex_id in self.graph_index.get_vertices_of_types(
+        #classes and functions
+        lu = [
+            v
+            for v in self.graph_index.get_vertices_of_types(
                 ("abstractclass", "class", "function")
             )
         ]
-        n = len(logical_units)
+        n = len(lu)
         if n <= 1:
             return None
 
-        c_to_idx = {logical_unit: i for i, logical_unit in enumerate(logical_units)}
+        c_to_id = {l: i for i, l in enumerate(lu)}
+        # adjacency matrix to represent all connections between lus
         A = np.zeros((n, n))
 
         for edge in self.graph.es:
@@ -186,55 +178,52 @@ class QMetric(GlobalMetric):
                 continue
             src_lu = self._get_logical_unit_of(edge.source)
             tgt_lu = self._get_logical_unit_of(edge.target)
-            if src_lu in c_to_idx and tgt_lu in c_to_idx and src_lu != tgt_lu:
-                i, j = c_to_idx[src_lu], c_to_idx[tgt_lu]
+            if src_lu in c_to_id and tgt_lu in c_to_id and src_lu != tgt_lu:
+                i, j = c_to_id[src_lu], c_to_id[tgt_lu]
                 weight = float(edge.attributes().get("weight", 1.0))
                 A[i, j] += weight
                 A[j, i] += weight
 
-        M_total = np.sum(A) / 2.0
-        if M_total <= 0:
+        total = np.sum(A) / 2.0
+        if total <= 0:
             return None
 
-        # Only keep logical units that are actually assigned to a module.
-        unit_modules = [self._get_module_of(lu) for lu in logical_units]
+        # nly keep logical units that are actually assigned to a module.
+        unit_modules = [self._get_module_of(lu) for lu in lu]
         valid_modules = {m for m in unit_modules if m is not None}
 
-        # Q is not meaningful if there are not at least 2 real modules.
         if len(valid_modules) < 2:
             return None
 
         deg = np.sum(A, axis=1)
         q_mod = 0.0
         for i in range(n):
-            mod_i = self._get_module_of(logical_units[i])
+            mod_i = self._get_module_of(lu[i])
             for j in range(n):
-                mod_j = self._get_module_of(logical_units[j])
+                mod_j = self._get_module_of(lu[j])
                 if mod_i is not None and mod_i == mod_j:
-                    expected_edges = (deg[i] * deg[j]) / (2.0 * M_total)
+                    expected_edges = (deg[i] * deg[j]) / (2.0 * total)
                     q_mod += A[i, j] - expected_edges
 
-        raw_q = float(q_mod / (2.0 * M_total))
+        q = float(q_mod / (2.0 * total))
 
         module_degrees: dict[int, float] = {}
         for i in range(n):
-            mod_i = self._get_module_of(logical_units[i])
+            mod_i = self._get_module_of(lu[i])
             if mod_i is not None:
                 module_degrees[mod_i] = module_degrees.get(mod_i, 0.0) + deg[i]
 
-        sum_expected_mod_edges = 0.0
+        sum = 0.0
         for k_m in module_degrees.values():
-            sum_expected_mod_edges += (k_m / (2.0 * M_total)) ** 2
+            sum += (k_m / (2.0 * total)) ** 2
 
-        normalization_factor = 1.0 - sum_expected_mod_edges
-        if normalization_factor <= 0.0:
+        sum = 1.0 - sum
+        if sum <= 0.0:
             return 0.0
+        return max(0.0, float( q / sum))
 
-        zanetti_q = raw_q / normalization_factor
-        return max(0.0, float(zanetti_q))
-
-    def _get_logical_unit_of(self, node_id: int) -> int | None:
-        current = node_id
+    def _get_logical_unit_of(self, id: int) -> int | None:
+        current = id
         while current is not None:
             current_type = self.graph_index.vertex_types[current]
             if current_type in ["class", "abstractclass", "function"]:
@@ -248,6 +237,7 @@ class QMetric(GlobalMetric):
 
 class DegeneracyMetric(GlobalMetric):
     def calculate(self) -> float | None:
+        #all modules tha contain code
         modules = [
             self.graph.vs[module_id]
             for module_id in self.graph_index.vertices_by_type.get("module", [])
