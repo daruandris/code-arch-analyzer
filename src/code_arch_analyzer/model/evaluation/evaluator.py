@@ -53,21 +53,22 @@ class Evaluator:
         self._evaluate_antipatterns(use_ai)
 
     def _evaluate_rules(self):
-        for rule_name, rule_instance in self.rules.items():
+        for rule, rule_instance in self.rules.items():
             violations = sorted(set(rule_instance.get_violations() or []))
+            self._rule_violations[rule] = violations
+
             details = (
                 rule_instance.get_violation_details()
                 if hasattr(rule_instance, "get_violation_details")
                 else []
             )
-            self._rule_violations[rule_name] = violations
-            self._rule_violation_details[rule_name] = details or []
-            self.graph[f"{rule_name}_passed"] = len(violations) == 0
+            self._rule_violation_details[rule] = details or []
+            self.graph[f"{rule}_passed"] = len(violations) == 0
 
-            for v_index in violations:
-                v = self.graph.vs[v_index]
-                existing_violations = v.attributes().get("violations") or []
-                v["violations"] = list(set([*existing_violations, rule_name]))
+            for v in violations:
+                node = self.graph.vs[v]
+                existing_violations = node.attributes().get("violations") or []
+                node["violations"] = list(set([*existing_violations, rule]))
 
     def _evaluate_antipatterns(self, use_ai: bool = False):
         for ap_name, ap_instance in self.antipatterns_node.items():
@@ -87,10 +88,10 @@ class Evaluator:
             self._antipattern_count[ap_name] = violations
             self._node_antipattern_details[ap_name] = details or []
 
-            for v_index in violations:
-                v = self.graph.vs[v_index]
-                existing_violations = v.attributes().get("violations") or []
-                v["violations"] = list(set([*existing_violations, ap_name]))
+            for v in violations:
+                node = self.graph.vs[v]
+                existing_violations = node.attributes().get("violations") or []
+                node["violations"] = list(set([*existing_violations, ap_name]))
 
     def _calculate_node_metrics(self):
         for metric, metric_calculator in self.node_metrics.items():
@@ -104,26 +105,25 @@ class Evaluator:
         self.score_calculator.mark_criticality_cache_dirty()
 
     def _calculate_global_metrics(self):
-        for metric_name, metric_calculator in self.global_metrics.items():
-            self.graph[metric_name] = metric_calculator.calculate()
+        for metric, metric_calculator in self.global_metrics.items():
+            self.graph[metric] = metric_calculator.calculate()
 
-    def _build_penalty_bundle(
+    def get_penalty(
         self,
-        metric_or_rule_name: str,
+        name: str,
         *,
-        metric_threshold: float | None = None,
+        threshold: float | None = None,
         node_types: list[str],
     ) -> dict:
-        sc = self.score_calculator
         method = (
-            sc.get_global_metric_penalty
-            if metric_threshold is not None
-            else sc.get_global_rule_penalty
+            self.score_calculator.get_global_metric_penalty
+            if threshold is not None
+            else self.score_calculator.get_global_rule_penalty
         )
         args = (
-            [metric_or_rule_name, metric_threshold, node_types]
-            if metric_threshold is not None
-            else [metric_or_rule_name, node_types]
+            [name, threshold, node_types]
+            if threshold is not None
+            else [name, node_types]
         )
 
         return {
@@ -141,89 +141,88 @@ class Evaluator:
             return float(value) if value is not None else default
         except (TypeError, ValueError):
             return default
-    #because its ugly, we difene utility functions for igraph
-    def _get_frontend_node_id(self, vertex_id: int):
-        return self.graph.vs[vertex_id].attributes().get("id", vertex_id)
+        
+    def _get_id(self, id: int):
+        return self.graph.vs[id].attributes().get("id", id)
 
-    def _get_enclosing_module_id(self, vertex_id: int):
-        return self.graph_index.get_enclosing_module(vertex_id)
-
-    def _get_vertex_payload(self, vertex_id: int) -> dict:
-        vertex = self.graph.vs[vertex_id]
-        attrs = vertex.attributes()
-        frontend_id = self._get_frontend_node_id(vertex_id)
-        module_vertex_id = self._get_enclosing_module_id(vertex_id)
-
-        module_payload = None
-        if module_vertex_id is not None and 0 <= module_vertex_id < self.graph.vcount():
-            m_attrs = self.graph.vs[module_vertex_id].attributes()
-            module_payload = {
-                "vertex_index": module_vertex_id,
-                "frontend_id": m_attrs.get("id", module_vertex_id),
-                "name": str(
-                    m_attrs.get("name") or m_attrs.get("label") or module_vertex_id
-                ),
-            }
-
-        try:
-            criticality = self.score_calculator._get_x_value(vertex)
-        except Exception:
-            criticality = None
-
-        return {
-            "vertex_index": vertex_id,
-            "frontend_id": frontend_id,
-            "name": str(attrs.get("name") or attrs.get("label") or frontend_id),
-            "label": str(attrs.get("label") or attrs.get("name") or frontend_id),
-            "type": attrs.get("type"),
-            "criticality": criticality,
-            "module": module_payload,
-        }
-
-    def _summarize_vertices(self, vertex_ids: list[int]) -> list[dict]:
+    def _get_nodes(self, ids: list[int]) -> list[dict]:
+        #get payload of nodes
         unique_ids = list(
-            set(vid for vid in vertex_ids if 0 <= vid < self.graph.vcount())
+            set(vid for vid in ids if 0 <= vid < self.graph.vcount())
         )
-        return [self._get_vertex_payload(vid) for vid in unique_ids]
+        
+        result = []
+        for vid in unique_ids:
+            v = self.graph.vs[vid]
+            attrs = v.attributes()
+            
+            frontend_id = self._get_id(vid)
+            mid = self.graph_index.get_enclosing_module(vid)
 
-    def _build_edge_payload(self, spec: dict) -> dict | None:
-        src, tgt = spec.get("source_vertex_index"), spec.get("target_vertex_index")
-        if (
-            not isinstance(src, int)
-            or not isinstance(tgt, int)
-            or not (0 <= src < self.graph.vcount())
-            or not (0 <= tgt < self.graph.vcount())
-        ):
-            return None
-        return {
-            "source_vertex_index": src,
-            "target_vertex_index": tgt,
-            "source_frontend_id": self._get_frontend_node_id(src),
-            "target_frontend_id": self._get_frontend_node_id(tgt),
-            "label": spec.get("label"),
-            "directed": bool(spec.get("directed", True)),
-        }
+            module_payload = None
+            if mid is not None and 0 <= mid < self.graph.vcount():
+                m_attrs = self.graph.vs[mid].attributes()
+                module_payload = {
+                    "vertex_index": mid,
+                    "frontend_id": m_attrs.get("id", mid),
+                    "name": str(
+                        m_attrs.get("name") or m_attrs.get("label") or mid
+                    ),
+                }
 
-    def _merge_occurrence_details(self, details: list[dict]) -> dict:
+            try:
+                criticality = self.score_calculator._get_x_value(v)
+            except Exception:
+                criticality = None
+
+            result.append({
+                "vertex_index": vid,
+                "frontend_id": frontend_id,
+                "name": str(attrs.get("name") or attrs.get("label") or frontend_id),
+                "label": str(attrs.get("label") or attrs.get("name") or frontend_id),
+                "type": attrs.get("type"),
+                "criticality": criticality,
+                "module": module_payload,
+            })
+            
+        return result
+
+    def _merge_details(self, details: list[dict]) -> dict:
         merged_nodes, merged_edges, seen_edges = set(), [], set()
+        vcount = self.graph.vcount() 
+
         for detail in details or []:
             merged_nodes.update(
                 vid
                 for vid in detail.get("node_ids", [])
-                if isinstance(vid, int) and 0 <= vid < self.graph.vcount()
+                if isinstance(vid, int) and 0 <= vid < vcount
             )
+            
             for spec in detail.get("edge_specs", []):
-                payload = self._build_edge_payload(spec)
-                if payload:
-                    key = (
-                        payload["source_vertex_index"],
-                        payload["target_vertex_index"],
-                        payload.get("label"),
-                        payload.get("directed", True),
-                    )
-                    if key not in seen_edges:
-                        seen_edges.add(key)
-                        merged_edges.append(payload)
+                src = spec.get("source_vertex_index")
+                tgt = spec.get("target_vertex_index")
+                if (
+                    not isinstance(src, int)
+                    or not isinstance(tgt, int)
+                    or not (0 <= src < vcount)
+                    or not (0 <= tgt < vcount)
+                ):
+                    continue
+
+                label = spec.get("label")
+                directed = bool(spec.get("directed", True))
+                key = (src, tgt, label, directed)
+                
+                if key not in seen_edges:
+                    seen_edges.add(key)
+                    merged_edges.append({
+                        "source_vertex_index": src,
+                        "target_vertex_index": tgt,
+                        "source_frontend_id": self._get_id(src),
+                        "target_frontend_id": self._get_id(tgt),
+                        "label": label,
+                        "directed": directed,
+                    })
 
         return {
             "node_ids": list(merged_nodes),
@@ -234,10 +233,10 @@ class Evaluator:
             ),
         }
 
-    def _build_highlight_payload(self, selection: dict) -> dict:
+    def _get_highlights(self, selection: dict) -> dict:
         return {
             "node_ids": [
-                self._get_frontend_node_id(vid) for vid in selection.get("node_ids", [])
+                self._get_id(vid) for vid in selection.get("node_ids", [])
             ],
             "edge_specs": selection.get("edge_specs", []),
             "include_edges_between_nodes": bool(
@@ -245,76 +244,30 @@ class Evaluator:
             ),
         }
 
-    def _build_rule_details(self, penalties: dict) -> dict:
-        details = {}
-        for rule_name in self.rules:
-            selection = self._merge_occurrence_details(
-                self._rule_violation_details.get(rule_name, [])
-            )
-            affected_ids = selection["node_ids"] or self._rule_violations.get(
-                rule_name, []
-            )
-
-            passed = (
-                self.graph[f"{rule_name}_passed"]
-                if f"{rule_name}_passed" in self.graph.attributes()
-                else False
-            )
-
-            details[rule_name] = {
-                "id": rule_name,
-                "label": RULE_LABELS.get(rule_name, rule_name),
-                "passed": passed,
-                "penalty": penalties.get(
-                    rule_name, {"with_criticality": 0.0, "without_criticality": 0.0}
-                ),
-                "affected_node_count": len(affected_ids),
-                "affected_frontend_node_ids": [
-                    self._get_frontend_node_id(vid) for vid in affected_ids
-                ],
-                "affected_nodes": self._summarize_vertices(affected_ids),
-                "affected_edge_count": len(selection["edge_specs"]),
-                "affected_edges": selection["edge_specs"],
-                "highlight": self._build_highlight_payload(selection),
-            }
-        return details
-
-    def _build_antipattern_details(self) -> dict:
-        mapping = {
+    def get_frontend_metrics(self) -> dict:
+        self.score_calculator.refresh_criticality_cache()
+        sc = self.score_calculator
+        t = CONFIG["thresholds"]
+        ap_mapping = {
             "Node_FunctionalDecomp_Count": "AntiPattern_FunctionalDecomp",
             "Node_TheBlob_Count": "AntiPattern_TheBlob",
             "Node_LavaFlow_Count": "AntiPattern_LavaFlow",
             "Node_SwissArmyKnife_Count": "AntiPattern_SwissArmyKnife",
             "Node_Spaghetti_Count": "AntiPattern_Spaghetti",
         }
-        details = {}
-        for front_name, int_name in mapping.items():
-            occurrences = self._antipattern_count.get(int_name, [])
-            selection = self._merge_occurrence_details(
-                self._node_antipattern_details.get(int_name, [])
-            )
-            affected_ids = selection["node_ids"] or occurrences
 
-            details[front_name] = {
-                "id": front_name,
-                "label": ANTIPATTERN_LABELS.get(front_name, front_name),
-                "violated": len(occurrences) > 0,
-                "risk": float(len(occurrences)),
-                "count": len(occurrences),
-                "affected_node_count": len(affected_ids),
-                "affected_frontend_node_ids": [
-                    self._get_frontend_node_id(vid) for vid in affected_ids
-                ],
-                "affected_nodes": self._summarize_vertices(affected_ids),
-                "affected_edge_count": len(selection["edge_specs"]),
-                "affected_edges": selection["edge_specs"],
-                "highlight": self._build_highlight_payload(selection),
-            }
-        return details
+        #groups 
+        groups = {
+            "P1_Modularity": sc.calculate_p1_modularity(),
+            "P2_StructuralComplexity": sc.calculate_p2_structural_complexity(apply_criticality=True),
+            "P3_OODesignQuality": sc.calculate_p3_oo_design_quality(apply_criticality=True),
+            "P4_Resilience": sc.calculate_p4_resilience(apply_criticality=True),
+        }
+        for key, value in groups.items():
+            self.graph[key] = value
 
-    def _build_percentage_scores(self) -> dict:
-        sc = self.score_calculator
-        return {
+        # normalized metrics
+        metrics = {
             "P_ClustCoef": sc.calculate_p_clustcoef(),
             "P_LCOM4": sc.calculate_p_lcom4(),
             "P_TCC": sc.calculate_p_tcc(),
@@ -326,83 +279,79 @@ class Evaluator:
             "P_Q": sc.calculate_p_q(),
         }
 
-    def _build_penalties(self) -> dict:
-        t = CONFIG["thresholds"]
-        return {
-            "Metric_CBO": self._build_penalty_bundle(
-                "CBO", metric_threshold=t["CBO_max"], node_types=["class"]
-            ),
-            "Metric_RFC": self._build_penalty_bundle(
-                "RFC", metric_threshold=t["RFC_max"], node_types=["class"]
-            ),
-            "Metric_NOM": self._build_penalty_bundle(
-                "NOM",
-                metric_threshold=t["NOM_max"],
-                node_types=["class", "interface", "abstractclass"],
-            ),
-            "Metric_DIT": self._build_penalty_bundle(
-                "DIT", metric_threshold=t["DIT_max"], node_types=["class"]
-            ),
-            "Metric_NOC": self._build_penalty_bundle(
-                "NOC", metric_threshold=t["NOC_max"], node_types=["class"]
-            ),
-            "Rule_ADP": self._build_penalty_bundle("Rule_ADP", node_types=["module"]),
-            "Rule_SDP": self._build_penalty_bundle("Rule_SDP", node_types=["module"]),
-            "Rule_DIP": self._build_penalty_bundle(
-                "Rule_DIP", node_types=["class", "module"]
-            ),
-            "Rule_ISP": self._build_penalty_bundle(
-                "Rule_ISP", node_types=["interface", "abstractclass"]
-            ),
-        }
-
-    def _build_group_scores(
-        self, *, apply_criticality: bool = True, store_on_graph: bool = True
-    ) -> dict:
-        sc = self.score_calculator
-        groups = {
-            "P1_Modularity": sc.calculate_p1_modularity(),
-            "P2_StructuralComplexity": sc.calculate_p2_structural_complexity(
-                apply_criticality=apply_criticality
-            ),
-            "P3_OODesignQuality": sc.calculate_p3_oo_design_quality(
-                apply_criticality=apply_criticality
-            ),
-            "P4_Resilience": sc.calculate_p4_resilience(
-                apply_criticality=apply_criticality
-            ),
-        }
-        if store_on_graph:
-            for key, value in groups.items():
-                self.graph[key] = value
-        return groups
-
-    def get_frontend_metrics(self) -> dict:
-        self.score_calculator.refresh_criticality_cache()
-        penalties = self._build_penalties()
+        # penalties
         
-        antipattern_details = self._build_antipattern_details()
-        #with open("antipattern_details.txt", "w", encoding="utf-8") as f:
-            #json.dump(antipattern_details, f, indent=4, ensure_ascii=False)
+        penalties = {
+            "Metric_CBO": self.get_penalty("CBO", threshold=t["CBO_max"], node_types=["class"]),
+            "Metric_RFC": self.get_penalty("RFC", threshold=t["RFC_max"], node_types=["class"]),
+            "Metric_NOM": self.get_penalty("NOM", threshold=t["NOM_max"], node_types=["class", "interface", "abstractclass"]),
+            "Metric_DIT": self.get_penalty("DIT", threshold=t["DIT_max"], node_types=["class"]),
+            "Metric_NOC": self.get_penalty("NOC", threshold=t["NOC_max"], node_types=["class"]),
+            "Rule_ADP": self.get_penalty("Rule_ADP", node_types=["module"]),
+            "Rule_SDP": self.get_penalty("Rule_SDP", node_types=["module"]),
+            "Rule_DIP": self.get_penalty("Rule_DIP", node_types=["class", "module"]),
+            "Rule_ISP": self.get_penalty("Rule_ISP", node_types=["interface", "abstractclass"]),
+        }
 
+        penalties_formatted = {
+            k: {
+                "value": self._to_float(v.get("with_criticality")),
+                "baseline": self._to_float(v.get("without_criticality")),
+            }
+            for k, v in penalties.items()
+        }
+
+        # rules
+        rules = {}
+        for rule_name in self.rules:
+            selection = self._merge_details(self._rule_violation_details.get(rule_name, []))
+            affected_ids = selection["node_ids"] or self._rule_violations.get(rule_name, [])
+            passed = self.graph[f"{rule_name}_passed"] if f"{rule_name}_passed" in self.graph.attributes() else False
+
+            rules[rule_name] = {
+                "id": rule_name,
+                "label": RULE_LABELS.get(rule_name, rule_name),
+                "passed": passed,
+                "penalty": penalties.get(rule_name, {"with_criticality": 0.0, "without_criticality": 0.0}),
+                "affected_node_count": len(affected_ids),
+                "affected_frontend_node_ids": [self._get_id(vid) for vid in affected_ids],
+                "affected_nodes": self._get_nodes(affected_ids),
+                "affected_edge_count": len(selection["edge_specs"]),
+                "affected_edges": selection["edge_specs"],
+                "highlight": self._get_highlights(selection),
+            }
+
+        # --- antipatterns
+        
+        antipatterns = {}
+        for front_name, int_name in ap_mapping.items():
+            occurrences = self._antipattern_count.get(int_name, [])
+            selection = self._merge_details(self._node_antipattern_details.get(int_name, []))
+            affected_ids = selection["node_ids"] or occurrences
+
+            antipatterns[front_name] = {
+                "id": front_name,
+                "label": ANTIPATTERN_LABELS.get(front_name, front_name),
+                "violated": len(occurrences) > 0,
+                "risk": float(len(occurrences)),
+                "count": len(occurrences),
+                "affected_node_count": len(affected_ids),
+                "affected_frontend_node_ids": [self._get_id(vid) for vid in affected_ids],
+                "affected_nodes": self._get_nodes(affected_ids),
+                "affected_edge_count": len(selection["edge_specs"]),
+                "affected_edges": selection["edge_specs"],
+                "highlight": self._get_highlights(selection),
+            }
+
+        # final
         return {
             "schema_version": 2,
-            "groups": self._build_group_scores(
-                apply_criticality=True, store_on_graph=True
-            ),
-            "metrics": self._build_percentage_scores(),
-            "penalties": {
-                k: {
-                    "value": self._to_float(v.get("with_criticality")),
-                    "baseline": self._to_float(v.get("without_criticality")),
-                }
-                for k, v in penalties.items()
-            },
-            "rules": self._build_rule_details(penalties),
-            "antipatterns": antipattern_details,
-            "top_critical_modules": self.score_calculator.get_top_critical_modules(
-                limit=5
-            ),
+            "groups": groups,
+            "metrics": metrics,
+            "penalties": penalties_formatted,
+            "rules": rules,
+            "antipatterns": antipatterns,
+            "top_critical_modules": self.score_calculator.get_top_critical_modules(limit=5),
             "metadata": {
                 "node_count": self.graph.vcount(),
                 "edge_count": self.graph.ecount(),
