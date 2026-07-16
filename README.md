@@ -2,9 +2,9 @@
 
 # Code Architecture Analyzer
 
-Ez a projekt a Bsc szakdolgozatom keretében készült. Az alkalmazás célja szoftverprojektek forráskódjának statikus elemzése, komponens-gráfok generálása és architekturális metrikák vizsgálata, továbbá a gráf vizalizálása.
+Ez a projekt a Bsc szakdolgozatom keretében készült. Az alkalmazás célja szoftverprojektek forráskódjának leképezése gráffá, ennek a gráfnak az elemzése, architekturális metrikák számítása, és antipattern-ek detektálása. A program képes elemezni C, C++, C#, Java, Javascript, Python, Typescript nyelveket.
 
-## Telepítés és Beállítás
+## Telepítés
 
 A projekt futtatásához Python 3.10 vagy újabb verzió szükséges.
 
@@ -16,7 +16,7 @@ A projekt futtatásához Python 3.10 vagy újabb verzió szükséges.
 
 ```bash
 # Cseréld ki a fájl nevét az aktuális verzióra!
-pip install szakdoga_analyzer-1.0.0-py3-none-any.whl
+pip install current_version.whl
 ```
 4. Indítsd el az alkalmazást
 ```bash
