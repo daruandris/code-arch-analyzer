@@ -417,22 +417,6 @@ function renderAffectedNodes(item, highlightAttr, isAntipattern = false) {
       </div>`;
 }
 
-function renderAffectedNode(item) {
-	return `<li><strong>${escapeHtml(item.label)}</strong> <span class="item-subtle">(${escapeHtml(item.type)})</span></li>`;
-}
-
-function highlightPayloadAttr(selection, affectedNodeIds) {
-	return escapeHtmlAttr(
-		JSON.stringify(
-			selection || {
-				nodeIds: affectedNodeIds,
-				edgeSpecs: [],
-				includeEdgesBetweenNodes: false,
-			},
-		),
-	);
-}
-
 function infoButton(target, title) {
 	if (!target) return "";
 

@@ -159,7 +159,7 @@ class QMetric(GlobalMetric):
         if n <= 1:
             return None
 
-        c_to_id = {l: i for i, l in enumerate(lu)}
+        c_to_id = {j: i for i, j in enumerate(lu)}
         # adjacency matrix to represent all connections between lus
         A = np.zeros((n, n))
 

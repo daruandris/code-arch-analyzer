@@ -25,7 +25,9 @@ export class UIManager {
 
 	setUIState(state, message = "", details = "") {
 		//elrejteni  minden panelt
-		GRAPH_STATE_KEYS.forEach((key) => this.dom[key]?.classList.add("d-none"));
+		GRAPH_STATE_KEYS.forEach((key) => {
+			this.dom[key]?.classList.add("d-none");
+		});
 
 		if (this.dom.errorDetailsContainer)
 			this.dom.errorDetailsContainer.classList.add("d-none");

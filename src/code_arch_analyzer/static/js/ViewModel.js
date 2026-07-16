@@ -107,8 +107,6 @@ export class ViewModel {
 	_onToggleChange() {
 		if (this.isSyncing) return;
 		this.isSyncing = true;
-		const d = this.ui.dom;
-
 		if (
 			this.ui.dom.tglEdgeImport.checked &&
 			!this.ui.dom.tglNodeModule.checked &&
@@ -370,7 +368,6 @@ export class ViewModel {
 	}
 
 	_syncViewMode() {
-		const d = this.ui.dom;
 		const currentToggles = {
 			m: this.ui.dom.tglNodeModule.checked ? 1 : 0,
 			c: this.ui.dom.tglNodeClass.checked ? 1 : 0,
